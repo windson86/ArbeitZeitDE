@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>ArbeitsZeit</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f2f2f2;
+        }
+
+        .app {
+            max-width: 600px;
+            margin: auto;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 14px;
+            font-size: 18px;
+            margin-bottom: 15px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 16px;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .start {
+            background: #20a044;
+        }
+
+        .stop {
+            background: #d62828;
+        }
+
+        .output {
+            margin-top: 25px;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: center;
+        }
+
+        th {
+            background: #eee;
+        }
+
+        .start-text {
+            color: #20a044;
+            font-weight: bold;
+        }
+
+        .stop-text {
+            color: #d62828;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="app">
+
+    <h1>ArbeitsZeit</h1>
+
+    <input
+        type="text"
+        id="name"
+        placeholder="Unesite ime"
+    >
+
+    <div class="buttons">
+
+        <button
+            class="start"
+            onclick="addRecord('START')">
+            🟢 START
+        </button>
+
+        <button
+            class="stop"
+            onclick="addRecord('STOP')">
+            🔴 STOP
+        </button>
+
+    </div>
+
+    <div class="output">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Ime</th>
+                    <th>Datum</th>
+                    <th>Oznaka</th>
+                </tr>
+            </thead>
+
+            <tbody id="records">
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<script>
+
+function addRecord(type) {
+
+    const nameInput = document.getElementById("name");
+
+    const name = nameInput.value.trim();
+
+    if (name === "") {
+        alert("Unesite ime.");
+        return;
+    }
+nameInput.value = "";
+
+    const now = new Date();
+
+    const day = String(now.getDate()).padStart(2, "0");
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const year = now.getFullYear();
+
+    const hours = String(now.getHours()).padStart(2, "0");
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+
+    const dateTime =
+        `${day}/${month}/${year} ${hours}:${minutes}`;
+
+    const table = document.getElementById("records");
+
+    const row = document.createElement("tr");
+
+    row.innerHTML = `
+        <td>${name}</td>
+        <td>${dateTime}</td>
+        <td class="${type === 'START' ? 'start-text' : 'stop-text'}">
+            ${type === 'START' ? '🟢 START' : '🔴 STOP'}
+        </td>
+    `;
+
+    table.appendChild(row);
+}
+
+</script>
+
+</body>
+</html>
