@@ -8,6 +8,61 @@
 
 <style>
 body {
+  
+  .login-screen {
+    position: fixed;
+    inset: 0;
+    background: #f2f2f2;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.login-box {
+    width: 90%;
+    max-width: 400px;
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    box-sizing: border-box;
+    text-align: center;
+}
+
+.login-box h2 {
+    margin-bottom: 5px;
+}
+
+.login-box p {
+    color: #555;
+}
+
+.login-button,
+.google-button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.login-button {
+    background: #555;
+    color: white;
+}
+
+.google-button {
+    background: white;
+    color: #333;
+    border: 1px solid #ccc;
+}
+
+#loginStatus {
+    margin-top: 15px;
+    font-size: 14px;
+}
 font-family: Arial, sans-serif;
 margin: 0;
 padding: 20px;
@@ -104,7 +159,42 @@ font-weight: bold;
 </head>
 
 <body>
+<div id="loginScreen" class="login-screen">
 
+    <div class="login-box">
+
+        <h2>ArbeitsZeit</h2>
+        <p>Anmelden</p>
+
+        <input
+            type="email"
+            id="loginEmail"
+            placeholder="E-Mail"
+        >
+
+        <input
+            type="password"
+            id="loginPassword"
+            placeholder="Passwort"
+        >
+
+        <button
+            class="login-button"
+            onclick="login()">
+            ANMELDEN
+        </button>
+
+        <button
+            class="google-button"
+            onclick="loginWithGoogle()">
+            Mit Google anmelden
+        </button>
+
+        <div id="loginStatus"></div>
+
+    </div>
+
+</div>
 <div class="app">
 
 <h1>ArbeitsZeit</h1>
@@ -161,7 +251,73 @@ onclick="loadMemory()">
 </div>
 
 </div>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
+    import {
+        getAuth,
+        signInWithEmailAndPassword,
+        onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 
+    const firebaseConfig = {
+        apiKey: "AIzaSyBO_FIpSGEWdOJQB6uRm2cAszxO6weZ0P4",
+        authDomain: "arbeitzeitde.firebaseapp.com",
+        databaseURL: "https://arbeitzeitde-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "arbeitzeitde",
+        storageBucket: "arbeitzeitde.firebasestorage.app",
+        messagingSenderId: "186505142346",
+        appId:  "1:186505142346:web:9eb14ae93af3b93ac286b3",
+
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    onAuthStateChanged(auth, (user) => {
+
+    if (user) {
+
+        console.log("Korisnik je već prijavljen:", user.email);
+        document.getElementById("loginScreen").style.display = "none";
+
+    } else {
+
+        console.log("Korisnik nije prijavljen.");
+        document.getElementById("loginScreen").style.display = "flex";
+
+    }
+
+});
+    
+    window.login = async function() {
+
+    const email = document.getElementById("loginEmail").value;
+    const password = document.getElementById("loginPassword").value;
+    const status = document.getElementById("loginStatus");
+
+    status.textContent = "Anmeldung läuft...";
+
+    try {
+
+        const userCredential =
+            await signInWithEmailAndPassword(auth, email, password);
+
+        const user = userCredential.user;
+
+        console.log("Benutzer angemeldet:", user.uid);
+
+        status.textContent = "Anmeldung erfolgreich!";
+
+        document.getElementById("loginScreen").style.display = "none";
+
+    } catch (error) {
+
+        console.error(error);
+
+        status.textContent = "Login fehlgeschlagen.";
+
+    }
+};
+</script>
 <script>
 
 /*
