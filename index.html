@@ -1,185 +1,339 @@
 <!DOCTYPE html>
 <html lang="hr">
+
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ArbeitsZeit</title>
 
-    <title>ArbeitsZeit</title>
+<style>
+body {
+font-family: Arial, sans-serif;
+margin: 0;
+padding: 20px;
+background: #f2f2f2;
+}
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 20px;
-            background: #f2f2f2;
-        }
+.app {
+max-width: 600px;
+margin: auto;
+background: white;
+padding: 20px;
+border-radius: 12px;
+}
 
-        .app {
-            max-width: 600px;
-            margin: auto;
-            background: white;
-            padding: 20px;
-            border-radius: 12px;
-        }
+h1 {
+text-align: center;
+}
 
-        h1 {
-            text-align: center;
-        }
+input {
+width: 100%;
+box-sizing: border-box;
+padding: 14px;
+font-size: 18px;
+margin-bottom: 15px;
+border: 1px solid #ccc;
+border-radius: 8px;
+}
 
-        input {
-            width: 100%;
-            box-sizing: border-box;
-            padding: 14px;
-            font-size: 18px;
-            margin-bottom: 15px;
-            border: 1px solid #ccc;
-            border-radius: 8px;
-        }
+.buttons {
+display: flex;
+gap: 10px;
+flex-wrap: wrap;
+}
 
-        .buttons {
-            display: flex;
-            gap: 10px;
-        }
+button {
+flex: 1;
+padding: 16px;
+border: none;
+border-radius: 8px;
+color: white;
+font-size: 18px;
+font-weight: bold;
+}
 
-        button {
-            flex: 1;
-            padding: 16px;
-            border: none;
-            border-radius: 8px;
-            color: white;
-            font-size: 18px;
-            font-weight: bold;
-        }
+.start {
+background: #20a044;
+}
 
-        .start {
-            background: #20a044;
-        }
+.stop {
+background: #d62828;
+}
 
-        .stop {
-            background: #d62828;
-        }
+.memory {
+background: #555;
+flex-basis: 100%;
+}
 
-        .output {
-            margin-top: 25px;
-            overflow-x: auto;
-        }
+.status {
+margin-top: 15px;
+text-align: center;
+font-size: 14px;
+}
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
+.output {
+margin-top: 25px;
+overflow-x: auto;
+}
 
-        th, td {
-            border: 1px solid #ccc;
-            padding: 10px;
-            text-align: center;
-        }
+table {
+width: 100%;
+border-collapse: collapse;
+}
 
-        th {
-            background: #eee;
-        }
+th, td {
+border: 1px solid #ccc;
+padding: 10px;
+text-align: center;
+}
 
-        .start-text {
-            color: #20a044;
-            font-weight: bold;
-        }
+th {
+background: #eee;
+}
 
-        .stop-text {
-            color: #d62828;
-            font-weight: bold;
-        }
-    </style>
+.start-text {
+color: #20a044;
+font-weight: bold;
+}
+
+.stop-text {
+color: #d62828;
+font-weight: bold;
+}
+</style>
 </head>
 
 <body>
 
 <div class="app">
 
-    <h1>ArbeitsZeit</h1>
+<h1>ArbeitsZeit</h1>
 
-    <input
-        type="text"
-        id="name"
-        placeholder="Unesite ime"
-    >
+<input
+type="text"
+id="name"
+placeholder="Unesite ime"
+>
 
-    <div class="buttons">
+<div class="buttons">
 
-        <button
-            class="start"
-            onclick="addRecord('START')">
-            🟢 START
-        </button>
+<button
+class="start"
+onclick="addRecord('START')">
+🟢 START
+</button>
 
-        <button
-            class="stop"
-            onclick="addRecord('STOP')">
-            🔴 STOP
-        </button>
+<button
+class="stop"
+onclick="addRecord('STOP')">
+🔴 STOP
+</button>
 
-    </div>
+<button
+class="memory"
+onclick="loadMemory()">
+🧠 MEMORIJA
+</button>
 
-    <div class="output">
+</div>
 
-        <table>
+<div id="status" class="status"></div>
 
-            <thead>
-                <tr>
-                    <th>Ime</th>
-                    <th>Datum</th>
-                    <th>Oznaka</th>
-                </tr>
-            </thead>
+<div class="output">
 
-            <tbody id="records">
-            </tbody>
+<table>
+<thead>
+<tr>
+<th>Ime</th>
+<th>Datum</th>
+<th>Oznaka</th>
+</tr>
+</thead>
 
-        </table>
+<tbody id="records">
+</tbody>
 
-    </div>
+</table>
+
+</div>
 
 </div>
 
 <script>
 
-function addRecord(type) {
+/*
+ * Firebase Realtime Database
+ * Podaci se spremaju na server, ne u browser.
+ */
+const FIREBASE_URL =
+"https://arbeitszeitde-default-rtdb.europe-west1.firebasedatabase.app";
 
-    const nameInput = document.getElementById("name");
+function setStatus(message, error = false) {
+const status = document.getElementById("status");
+status.textContent = message;
+status.style.color = error ? "#d62828" : "#555";
+}
 
-    const name = nameInput.value.trim();
+async function addRecord(type) {
 
-    if (name === "") {
-        alert("Unesite ime.");
-        return;
-    }
+const nameInput = document.getElementById("name");
+const name = nameInput.value.trim();
+
+if (name === "") {
+alert("Unesite ime.");
+return;
+}
+
+const now = new Date();
+
+const day = String(now.getDate()).padStart(2, "0");
+const month = String(now.getMonth() + 1).padStart(2, "0");
+const year = now.getFullYear();
+
+const hours = String(now.getHours()).padStart(2, "0");
+const minutes = String(now.getMinutes()).padStart(2, "0");
+
+const dateTime =
+`${day}/${month}/${year} ${hours}:${minutes}`;
+
+const record = {
+name: name,
+dateTime: dateTime,
+type: type,
+timestamp: Date.now()
+};
+
+try {
+
+setStatus("Spremam u memoriju...");
+
+const response = await fetch(
+`${FIREBASE_URL}/memory.json`,
+{
+method: "POST",
+headers: {
+"Content-Type": "application/json"
+},
+body: JSON.stringify(record)
+}
+);
+
+if (!response.ok) {
+throw new Error("Firebase nije prihvatio zapis.");
+}
+
 nameInput.value = "";
 
-    const now = new Date();
+appendRecord(record);
 
-    const day = String(now.getDate()).padStart(2, "0");
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const year = now.getFullYear();
+setStatus("✓ Spremljeno na server.");
 
-    const hours = String(now.getHours()).padStart(2, "0");
-    const minutes = String(now.getMinutes()).padStart(2, "0");
+} catch (error) {
 
-    const dateTime =
-        `${day}/${month}/${year} ${hours}:${minutes}`;
+console.error(error);
+setStatus("Greška pri spremanju u memoriju.", true);
 
-    const table = document.getElementById("records");
+alert("Nije moguće spremiti zapis u Firebase.");
 
-    const row = document.createElement("tr");
-
-    row.innerHTML = `
-        <td>${name}</td>
-        <td>${dateTime}</td>
-        <td class="${type === 'START' ? 'start-text' : 'stop-text'}">
-            ${type === 'START' ? '🟢 START' : '🔴 STOP'}
-        </td>
-    `;
-
-    table.appendChild(row);
 }
+
+}
+
+async function loadMemory() {
+
+try {
+
+setStatus("Učitavam memoriju...");
+
+const response = await fetch(
+`${FIREBASE_URL}/memory.json`
+);
+
+if (!response.ok) {
+throw new Error("Firebase nije vratio podatke.");
+}
+
+const data = await response.json();
+
+const table = document.getElementById("records");
+table.innerHTML = "";
+
+if (!data) {
+setStatus("Memorija je prazna.");
+return;
+}
+
+const entries = Object.values(data);
+
+/*
+ * Najnoviji zapisi prvi.
+ */
+entries.reverse();
+
+entries.forEach(record => {
+
+if (record.name && record.dateTime && record.type) {
+appendRecord(record);
+} else if (record.text) {
+appendRecord({
+name: "Test",
+dateTime: record.date || "",
+type: record.text
+});
+}
+
+});
+
+setStatus(`✓ Učitano ${entries.length} zapisa sa servera.`);
+
+} catch (error) {
+
+console.error(error);
+setStatus("Greška pri učitavanju memorije.", true);
+
+alert("Nije moguće učitati memoriju iz Firebasea.");
+
+}
+
+}
+
+function appendRecord(record) {
+
+const table = document.getElementById("records");
+const row = document.createElement("tr");
+
+const nameCell = document.createElement("td");
+nameCell.textContent = record.name || "";
+
+const dateCell = document.createElement("td");
+dateCell.textContent = record.dateTime || "";
+
+const typeCell = document.createElement("td");
+typeCell.textContent =
+record.type === "START"
+? "🟢 START"
+: record.type === "STOP"
+? "🔴 STOP"
+: record.type || "";
+
+if (record.type === "START") {
+typeCell.className = "start-text";
+} else if (record.type === "STOP") {
+typeCell.className = "stop-text";
+}
+
+row.appendChild(nameCell);
+row.appendChild(dateCell);
+row.appendChild(typeCell);
+
+table.appendChild(row);
+
+}
+
+/*
+ * Automatski učitaj memoriju kada se stranica otvori.
+ */
+window.addEventListener("load", loadMemory);
 
 </script>
 
