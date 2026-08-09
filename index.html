@@ -29,6 +29,9 @@ body {
     text-align: center;
 }
 
+
+
+
 .login-box h2 {
     margin-bottom: 5px;
 }
@@ -296,7 +299,9 @@ window.currentUser = null;
 
 });
     
-    window.login = async function() {
+    };
+    };
+window.loginWithGoogle = async function() {
       window.loginWithGoogle = async function() {
 
     const status = document.getElementById("loginStatus");
@@ -347,6 +352,23 @@ window.currentUser = null;
 
         status.textContent = "Login fehlgeschlagen.";
 
+    }
+};
+window.logout = async function() {
+
+    try {
+
+        await signOut(auth);
+
+        document.getElementById("records").innerHTML = "";
+
+        console.log("Benutzer abgemeldet.");
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert("Abmeldung fehlgeschlagen.");
     }
 };
 </script>
