@@ -199,11 +199,7 @@ font-weight: bold;
 
 <h1>ArbeitsZeit</h1>
 
-<input
-type="text"
-id="name"
-placeholder="Unesite ime"
->
+
 
 <div class="buttons">
 
@@ -275,12 +271,12 @@ onclick="loadMemory()">
     onAuthStateChanged(auth, (user) => {
 
     if (user) {
-
+window.currentUser = user;
         console.log("Korisnik je već prijavljen:", user.email);
         document.getElementById("loginScreen").style.display = "none";
 
     } else {
-
+window.currentUser = null;
         console.log("Korisnik nije prijavljen.");
         document.getElementById("loginScreen").style.display = "flex";
 
@@ -335,13 +331,14 @@ status.style.color = error ? "#d62828" : "#555";
 
 async function addRecord(type) {
 
-const nameInput = document.getElementById("name");
-const name = nameInput.value.trim();
+const user = window.currentUser;
 
-if (name === "") {
-alert("Unesite ime.");
-return;
+if (!user) {
+    alert("Niste prijavljeni.");
+    return;
 }
+
+const userId = user.uid;
 
 const now = new Date();
 
@@ -356,7 +353,7 @@ const dateTime =
 `${day}/${month}/${year} ${hours}:${minutes}`;
 
 const record = {
-name: name,
+userId: userId,
 dateTime: dateTime,
 type: type,
 timestamp: Date.now()
@@ -380,7 +377,7 @@ body: JSON.stringify(record)
 if (!response.ok) {
 throw new Error("Firebase nije prihvatio zapis.");
 }
-await loadMemory(name);
+await loadMemory();
 
 setStatus("✓ Spremljeno na server.");
 
@@ -397,7 +394,7 @@ alert("Nije moguće spremiti zapis u Firebase.");
 
 }
 
-async function loadMemory(workerName) {
+async function loadMemory() {
 
 try {
 
@@ -424,11 +421,18 @@ return;
 const entries = Object.values(data);
 
 
-const currentName = document.getElementById("name").value.trim();
+const user = window.currentUser;
+
+if (!user) {
+    setStatus("Niste prijavljeni.", true);
+    return;
+}
 
 const filteredEntries = entries.filter(record =>
-    record.name &&
-    record.name.toLowerCase() === currentName.toLowerCase()
+    record.userId === user.uid
+);
+
+
 );
 /*
  * Najnoviji zapisi prvi.
@@ -437,8 +441,9 @@ entries.reverse();
 
 filteredEntries.forEach(record => {
 
-if (record.name && record.dateTime && record.type) {
-appendRecord(record);
+if (record.userId && record.dateTime && record.type) {
+    appendRecord(record);
+}
 } else if (record.text) {
 appendRecord({
 name: "Test",
@@ -495,18 +500,10 @@ table.appendChild(row);
 
 }
 
-const nameInput = document.getElementById("name");
 const memoryButton = document.getElementById("memoryButton");
 
-function updateMemoryButton() {
-    const name = nameInput.value.trim();
 
-    if (name === "") {
-        memoryButton.textContent = "🧠 MEINE ZEIT ";
-    } else {
-        memoryButton.textContent = `🧠 MEINE ZEIT – ${name}`;
-    }
-}
+
 
 nameInput.addEventListener("input", updateMemoryButton);
 
