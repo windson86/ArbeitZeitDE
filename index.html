@@ -134,7 +134,7 @@ class="memory"
 id="memoryButton"
 onclick="loadMemory()">
 
-🧠 MOJE VRIJEME
+🧠Meine Zeit
 
 </button>
 
@@ -266,10 +266,7 @@ return;
 }
 
 const entries = Object.values(data);
-const filteredEntries = entries.filter(record =>
-    record.name &&
-    record.name.toLowerCase() === workerName.toLowerCase()
-);
+
 
 const currentName = document.getElementById("name").value.trim();
 
