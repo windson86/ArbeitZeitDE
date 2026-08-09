@@ -119,7 +119,10 @@ background: #d62828;
 background: #555;
 flex-basis: 100%;
 }
-
+.logout {
+    background: #777;
+    flex-basis: 100%;
+}
 .status {
 margin-top: 15px;
 text-align: center;
@@ -223,6 +226,11 @@ onclick="loadMemory()">
 🧠 MEINE ZEIT
 
 </button>
+<button
+    class="logout"
+    onclick="logout()">
+    ABMELDEN
+</button>
 
 </div>
 
@@ -249,11 +257,14 @@ onclick="loadMemory()">
 </div>
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
-    import {
-        getAuth,
-        signInWithEmailAndPassword,
-        onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
+import {
+    getAuth,
+    signInWithEmailAndPassword,
+    signInWithPopup,
+    GoogleAuthProvider,
+    signOut,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyBO_FIpSGEWdOJQB6uRm2cAszxO6weZ0P4",
@@ -268,6 +279,7 @@ onclick="loadMemory()">
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
     onAuthStateChanged(auth, (user) => {
 
     if (user) {
@@ -285,6 +297,30 @@ window.currentUser = null;
 });
     
     window.login = async function() {
+      window.loginWithGoogle = async function() {
+
+    const status = document.getElementById("loginStatus");
+
+    status.textContent = "Google-Anmeldung läuft...";
+
+    try {
+
+        const result = await signInWithPopup(auth, googleProvider);
+        const user = result.user;
+
+        console.log("Google Benutzer angemeldet:", user.uid);
+
+        status.textContent = "Google-Anmeldung erfolgreich!";
+
+        document.getElementById("loginScreen").style.display = "none";
+
+    } catch (error) {
+
+        console.error(error);
+
+        status.textContent = "Google-Anmeldung fehlgeschlagen.";
+    }
+};
 
     const email = document.getElementById("loginEmail").value;
     const password = document.getElementById("loginPassword").value;
