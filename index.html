@@ -131,8 +131,11 @@ onclick="addRecord('STOP')">
 
 <button
 class="memory"
+id="memoryButton"
 onclick="loadMemory()">
-🧠 MEMORIJA
+
+🧠 MOJE VRIJEME
+
 </button>
 
 </div>
@@ -334,7 +337,22 @@ table.appendChild(row);
  * Automatski učitaj memoriju kada se stranica otvori.
  */
 window.addEventListener("load", loadMemory);
+const nameInput = document.getElementById("name");
+const memoryButton = document.getElementById("memoryButton");
 
+function updateMemoryButton() {
+    const name = nameInput.value.trim();
+
+    if (name === "") {
+        memoryButton.textContent = "🧠 MOJE VRIJEME";
+    } else {
+        memoryButton.textContent = `🧠 MOJE VRIJEME – ${name}`;
+    }
+}
+
+nameInput.addEventListener("input", updateMemoryButton);
+
+updateMemoryButton();
 </script>
 
 </body>
