@@ -433,28 +433,19 @@ const filteredEntries = entries.filter(record =>
 );
 
 
-
 /*
  * Najnoviji zapisi prvi.
  */
-entries.reverse();
+filteredEntries.reverse();
 
 filteredEntries.forEach(record => {
-
-if (record.userId && record.dateTime && record.type) {
-    appendRecord(record);
-}
-} else if (record.text) {
-appendRecord({
-name: "Test",
-dateTime: record.date || "",
-type: record.text
-});
-}
-
+    if (record.userId && record.dateTime && record.type) {
+        appendRecord(record);
+    }
 });
 
-setStatus(`✓ Učitano ${entries.length} zapisa sa servera.`);
+setStatus(`✓ Učitano ${filteredEntries.length} zapisa sa servera.`);
+
 
 } catch (error) {
 
@@ -505,9 +496,7 @@ const memoryButton = document.getElementById("memoryButton");
 
 
 
-nameInput.addEventListener("input", updateMemoryButton);
 
-updateMemoryButton();
 </script>
 
 </body>
