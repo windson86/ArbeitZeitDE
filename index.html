@@ -463,8 +463,7 @@ function appendRecord(record) {
 const table = document.getElementById("records");
 const row = document.createElement("tr");
 
-const nameCell = document.createElement("td");
-nameCell.textContent = record.name || "";
+
 
 const dateCell = document.createElement("td");
 dateCell.textContent = record.dateTime || "";
@@ -483,7 +482,7 @@ typeCell.className = "start-text";
 typeCell.className = "stop-text";
 }
 
-row.appendChild(nameCell);
+
 row.appendChild(dateCell);
 row.appendChild(typeCell);
 
