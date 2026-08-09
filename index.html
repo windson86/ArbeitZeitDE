@@ -224,12 +224,11 @@ body: JSON.stringify(record)
 if (!response.ok) {
 throw new Error("Firebase nije prihvatio zapis.");
 }
-
-nameInput.value = "";
-
-appendRecord(record);
+await loadMemory(name);
 
 setStatus("✓ Spremljeno na server.");
+
+
 
 } catch (error) {
 
@@ -242,7 +241,7 @@ alert("Nije moguće spremiti zapis u Firebase.");
 
 }
 
-async function loadMemory() {
+async function loadMemory(workerName) {
 
 try {
 
@@ -267,13 +266,23 @@ return;
 }
 
 const entries = Object.values(data);
+const filteredEntries = entries.filter(record =>
+    record.name &&
+    record.name.toLowerCase() === workerName.toLowerCase()
+);
 
+const currentName = document.getElementById("name").value.trim();
+
+const filteredEntries = entries.filter(record =>
+    record.name &&
+    record.name.toLowerCase() === currentName.toLowerCase()
+);
 /*
  * Najnoviji zapisi prvi.
  */
 entries.reverse();
 
-entries.forEach(record => {
+filteredEntries.forEach(record => {
 
 if (record.name && record.dateTime && record.type) {
 appendRecord(record);
@@ -333,10 +342,6 @@ table.appendChild(row);
 
 }
 
-/*
- * Automatski učitaj memoriju kada se stranica otvori.
- */
-window.addEventListener("load", loadMemory);
 const nameInput = document.getElementById("name");
 const memoryButton = document.getElementById("memoryButton");
 
