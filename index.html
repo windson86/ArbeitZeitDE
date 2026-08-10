@@ -303,7 +303,6 @@ window.currentUser = null;
     
 window.loginWithGoogle = async function() {
       
-
     const status = document.getElementById("loginStatus");
 
     status.textContent = "Google-Anmeldung läuft...";
@@ -326,7 +325,7 @@ window.loginWithGoogle = async function() {
         status.textContent = "Google-Anmeldung fehlgeschlagen.";
     }
 };
-
+window.login = async function() {
     const email = document.getElementById("loginEmail").value;
     const password = document.getElementById("loginPassword").value;
     const status = document.getElementById("loginStatus");
@@ -353,7 +352,7 @@ window.loginWithGoogle = async function() {
         status.textContent = "Login fehlgeschlagen.";
 
     }
-
+}
 window.logout = async function() {
 
     try {
