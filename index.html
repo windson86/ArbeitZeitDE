@@ -314,25 +314,17 @@ window.currentUser = null;
   
     
 window.loginWithGoogle = async function() {
-      
+
     const status = document.getElementById("loginStatus");
 
     status.textContent = "Google-Anmeldung läuft...";
 
     try {
         await signInWithRedirect(auth, googleProvider);
-        
-
-        console.log("Google Benutzer angemeldet:", user.uid);
-
-        status.textContent = "Google-Anmeldung erfolgreich!";
-
-        document.getElementById("loginScreen").style.display = "none";
 
     } catch (error) {
 
         console.error(error);
-
         status.textContent = "Google-Anmeldung fehlgeschlagen.";
     }
 };
