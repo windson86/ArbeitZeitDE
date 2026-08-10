@@ -334,17 +334,27 @@ window.currentUser = null;
   
     
 window.loginWithGoogle = async function() {
+alert("GOOGLE LOGIN: FUNKCIJA POKRENUTA");
 
     const status = document.getElementById("loginStatus");
 
     status.textContent = "Google-Anmeldung läuft...";
 
     try {
-        await signInWithRedirect(auth, googleProvider);
+      alert("GOOGLE LOGIN: POZIVAM signInWithRedirect");
+
+        await signInWithRedirect(auth, googleProvider
+        alert("GOOGLE LOGIN: signInWithRedirect ZAVRŠIO");
+        );
 
     } catch (error) {
 
         console.error(error);
+        alert(
+            "GOOGLE LOGIN: GREŠKA\n\n" +
+            "Code: " + error.code + "\n" +
+            "Message: " + error.message
+        );
         status.textContent = "Google-Anmeldung fehlgeschlagen.";
     }
 };
