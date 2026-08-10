@@ -207,7 +207,7 @@ font-weight: bold;
 <div class="app">
 
 <h1>ArbeitsZeit</h1>
-
+<div id="userInfo" class="user-info"></div>
 
 
 
@@ -343,9 +343,7 @@ alert("GOOGLE LOGIN: FUNKCIJA POKRENUTA");
     try {
       alert("GOOGLE LOGIN: POZIVAM signInWithRedirect");
 
-        await signInWithRedirect(auth, googleProvider
-        
-        );
+        await signInWithRedirect(auth, googleProvider);
       alert("GOOGLE LOGIN: signInWithRedirect ZAVRŠIO");
     } catch (error) {
 
