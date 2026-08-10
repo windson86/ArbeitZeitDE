@@ -268,6 +268,7 @@ import {
     getAuth,
     signInWithEmailAndPassword,
     signInWithRedirect,
+    signInWithPopup,
     getRedirectResult,
     GoogleAuthProvider,
     signOut,
@@ -341,10 +342,10 @@ alert("GOOGLE LOGIN: FUNKCIJA POKRENUTA");
     status.textContent = "Google-Anmeldung läuft...";
 
     try {
-      alert("GOOGLE LOGIN: POZIVAM signInWithRedirect");
+      alert("GOOGLE LOGIN: POZIVAM signInWithPopup");
 
-        await signInWithRedirect(auth, googleProvider);
-      alert("GOOGLE LOGIN: signInWithRedirect ZAVRŠIO");
+        await signInWithPopup(auth, googleProvider);
+      alert("GOOGLE LOGIN: signInWithPopup ZAVRŠIO");
     } catch (error) {
 
         console.error(error);
