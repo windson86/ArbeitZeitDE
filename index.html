@@ -305,10 +305,11 @@ import {
     });
 
     onAuthStateChanged(auth, (user) => {
-        document.getElementById("userInfo").textContent =
-    user.displayName + " (" + user.email + ")";
+        
 console.log("AUTH STATE:", user);
     if (user) {
+document.getElementById("userInfo").textContent =
+    user.displayName + " (" + user.email + ")";
       alert("AUTH STATE: USER POSTOJI\nID: " + user.uid + "\nEmail: " + user.email);
 
 window.currentUser = user;
