@@ -361,7 +361,7 @@ window.login = async function() {
 
         console.error(error);
 
-        status.textContent = "Login fehlgeschlagen.";
+        status.textContent = error.code;
 
     }
 };
