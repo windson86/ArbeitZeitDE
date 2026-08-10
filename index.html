@@ -13,7 +13,7 @@ body {
     position: fixed;
     inset: 0;
     background: #f2f2f2;
-    display: flex;
+    display: none;
     justify-content: center;
     align-items: center;
     z-index: 1000;
@@ -325,6 +325,7 @@ window.currentUser = user;
       alert("AUTH STATE: USER JE NULL");
 
 window.currentUser = null;
+document.getElementById("loginScreen").style.display = "flex";
         console.log("Korisnik nije prijavljen.");
         
 
