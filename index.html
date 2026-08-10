@@ -293,16 +293,11 @@ import {
     .then((result) => {
         if (result && result.user) {
             console.log("Google Benutzer angemeldet:", result.user.uid);
-            alert(
-    "GOOGLE LOGIN USPJEŠAN!\n\n" +
-    "ID korisnika: " + result.user.uid + "\n" +
-    "Email: " + result.user.email + "\n" +
-    "Ime: " + result.user.displayName
-);
+            
             document.getElementById("loginScreen").style.display = "none";
         }
     else {
-        alert("GOOGLE RESULT: RESULT JE NULL");
+        
     };
     })
     .catch((error) => {
@@ -315,14 +310,14 @@ console.log("AUTH STATE:", user);
     if (user) {
 document.getElementById("userInfo").textContent =
     user.displayName + " (" + user.email + ")";
-      alert("AUTH STATE: USER POSTOJI\nID: " + user.uid + "\nEmail: " + user.email);
+      
 
 window.currentUser = user;
         console.log("Korisnik je već prijavljen:", user.email);
         document.getElementById("loginScreen").style.display = "none";
 
     } else {
-      alert("AUTH STATE: USER JE NULL");
+      
 
 window.currentUser = null;
 document.getElementById("loginScreen").style.display = "flex";
@@ -336,25 +331,21 @@ document.getElementById("loginScreen").style.display = "flex";
   
     
 window.loginWithGoogle = async function() {
-alert("GOOGLE LOGIN: FUNKCIJA POKRENUTA");
+
 
     const status = document.getElementById("loginStatus");
 
     status.textContent = "Google-Anmeldung läuft...";
 
     try {
-      alert("GOOGLE LOGIN: POZIVAM signInWithPopup");
+      
 
         await signInWithPopup(auth, googleProvider);
-      alert("GOOGLE LOGIN: signInWithPopup ZAVRŠIO");
+      
     } catch (error) {
 
         console.error(error);
-        alert(
-            "GOOGLE LOGIN: GREŠKA\n\n" +
-            "Code: " + error.code + "\n" +
-            "Message: " + error.message
-        );
+        
         status.textContent = "Google-Anmeldung fehlgeschlagen.";
     }
 };
@@ -425,22 +416,12 @@ async function addRecord(type) {
 
 const user = window.currentUser;
 
-if (!user) {
-  const user = window.currentUser;
-
-alert(
-    "START PROVJERA\n\n" +
-    "currentUser: " + (user ? "POSTOJI" : "NULL") +
-    "\nID: " + (user ? user.uid : "NEMA")
-);
 
 if (!user) {
     alert("Niste prijavljeni.");
     return;
 }
-    alert("Niste prijavljeni.");
-    return;
-}
+  
 
 const userId = user.uid;
 
