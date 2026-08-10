@@ -204,7 +204,7 @@ font-weight: bold;
 <div class="app">
 
 <h1>ArbeitsZeit</h1>
-
+<div id="userInfo"></div>
 
 
 <div class="buttons">
@@ -296,13 +296,17 @@ import {
 );
             document.getElementById("loginScreen").style.display = "none";
         }
+    else {
+        alert("GOOGLE RESULT: RESULT JE NULL");
+    };
     })
     .catch((error) => {
         console.error("Google Redirect Fehler:", error);
     });
 
     onAuthStateChanged(auth, (user) => {
-        
+        document.getElementById("userInfo").textContent =
+    user.displayName + " (" + user.email + ")";
 console.log("AUTH STATE:", user);
     if (user) {
       alert("AUTH STATE: USER POSTOJI\nID: " + user.uid + "\nEmail: " + user.email);
