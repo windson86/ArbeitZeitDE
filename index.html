@@ -344,9 +344,9 @@ alert("GOOGLE LOGIN: FUNKCIJA POKRENUTA");
       alert("GOOGLE LOGIN: POZIVAM signInWithRedirect");
 
         await signInWithRedirect(auth, googleProvider
-        alert("GOOGLE LOGIN: signInWithRedirect ZAVRŠIO");
+        
         );
-
+      alert("GOOGLE LOGIN: signInWithRedirect ZAVRŠIO");
     } catch (error) {
 
         console.error(error);
@@ -426,6 +426,18 @@ async function addRecord(type) {
 const user = window.currentUser;
 
 if (!user) {
+  const user = window.currentUser;
+
+alert(
+    "START PROVJERA\n\n" +
+    "currentUser: " + (user ? "POSTOJI" : "NULL") +
+    "\nID: " + (user ? user.uid : "NEMA")
+);
+
+if (!user) {
+    alert("Niste prijavljeni.");
+    return;
+}
     alert("Niste prijavljeni.");
     return;
 }
