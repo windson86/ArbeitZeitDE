@@ -288,6 +288,12 @@ import {
     .then((result) => {
         if (result && result.user) {
             console.log("Google Benutzer angemeldet:", result.user.uid);
+            alert(
+    "GOOGLE LOGIN USPJEŠAN!\n\n" +
+    "ID korisnika: " + result.user.uid + "\n" +
+    "Email: " + result.user.email + "\n" +
+    "Ime: " + result.user.displayName
+);
             document.getElementById("loginScreen").style.display = "none";
         }
     })
