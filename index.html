@@ -302,13 +302,18 @@ import {
     });
 
     onAuthStateChanged(auth, (user) => {
+        
 console.log("AUTH STATE:", user);
     if (user) {
+      alert("AUTH STATE: USER POSTOJI\nID: " + user.uid + "\nEmail: " + user.email);
+
 window.currentUser = user;
         console.log("Korisnik je već prijavljen:", user.email);
         document.getElementById("loginScreen").style.display = "none";
 
     } else {
+      alert("AUTH STATE: USER JE NULL");
+
 window.currentUser = null;
         console.log("Korisnik nije prijavljen.");
         document.getElementById("loginScreen").style.display = "flex";
