@@ -263,7 +263,8 @@ onclick="loadMemory()">
 import {
     getAuth,
     signInWithEmailAndPassword,
-    signInWithPopup,
+    signInWithRedirect,
+    getRedirectResult,
     GoogleAuthProvider,
     signOut,
     onAuthStateChanged
@@ -283,6 +284,17 @@ import {
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
+    getRedirectResult(auth)
+    .then((result) => {
+        if (result && result.user) {
+            console.log("Google Benutzer angemeldet:", result.user.uid);
+            document.getElementById("loginScreen").style.display = "none";
+        }
+    })
+    .catch((error) => {
+        console.error("Google Redirect Fehler:", error);
+    });
+
     onAuthStateChanged(auth, (user) => {
 
     if (user) {
@@ -308,9 +320,8 @@ window.loginWithGoogle = async function() {
     status.textContent = "Google-Anmeldung läuft...";
 
     try {
-
-        const result = await signInWithPopup(auth, googleProvider);
-        const user = result.user;
+        await signInWithRedirect(auth, googleProvider);
+        
 
         console.log("Google Benutzer angemeldet:", user.uid);
 
@@ -325,6 +336,7 @@ window.loginWithGoogle = async function() {
         status.textContent = "Google-Anmeldung fehlgeschlagen.";
     }
 };
+
 window.login = async function() {
     const email = document.getElementById("loginEmail").value;
     const password = document.getElementById("loginPassword").value;
@@ -352,7 +364,8 @@ window.login = async function() {
         status.textContent = "Login fehlgeschlagen.";
 
     }
-}
+};
+
 window.logout = async function() {
 
     try {
