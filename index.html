@@ -330,6 +330,7 @@ document.getElementById("userInfo").textContent =
       
 
 window.currentUser = user;
+checkPauseState(user.uid);
         console.log("Korisnik je već prijavljen:", user.email);
         document.getElementById("loginScreen").style.display = "none";
 
@@ -424,6 +425,67 @@ const FIREBASE_URL =
 "https://arbeitzeitde-default-rtdb.europe-west1.firebasedatabase.app";
 
 let pauseActive = false;
+
+async function checkPauseState(userId) {
+    try {
+
+        const response = await fetch(
+            `${FIREBASE_URL}/memory.json`
+        );
+
+        if (!response.ok) {
+            throw new Error("Firebase nije vratio podatke.");
+        }
+
+        const data = await response.json();
+
+        if (!data) {
+            pauseActive = false;
+            console.log("Nema zapisa - korisnik nije na pauzi.");
+            return;
+        }
+
+        const entries = Object.values(data);
+
+        const userEntries = entries.filter(record =>
+            record.userId === userId
+        );
+
+        if (userEntries.length === 0) {
+            pauseActive = false;
+            console.log("Nema zapisa za ovog korisnika.");
+            return;
+        }
+
+        // Najnoviji zapis korisnika
+        userEntries.sort((a, b) =>
+            (b.timestamp || 0) - (a.timestamp || 0)
+        );
+
+        const latestRecord = userEntries[0];
+
+        if (latestRecord.type === "PAUSE") {
+
+            pauseActive = true;
+
+            console.log("Korisnik je trenutno NA PAUZI.");
+
+        } else {
+
+            pauseActive = false;
+
+            console.log(
+                "Korisnik NIJE na pauzi. Zadnji zapis:",
+                latestRecord.type
+            );
+        }
+
+    } catch (error) {
+
+        console.error("Greška pri provjeri pauze:", error);
+
+    }
+}
 
 function setStatus(message, error = false) {
 const status = document.getElementById("status");
