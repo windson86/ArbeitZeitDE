@@ -439,13 +439,7 @@ let pauseActive = false;
 
 let workActive = false;
 
-function updateWorkButtons() {
-    const startButton = document.querySelector(".start");
-    const stopButton = document.querySelector(".stop");
 
-    startButton.style.display = workActive ? "none" : "";
-stopButton.style.display = workActive ? "" : "none";
-}
 
 async function checkPauseState(userId) {
     try {
@@ -556,10 +550,25 @@ async function checkWorkState(userId) {
                      latestRecord.type === "ENDE_PAUSE";
 
         
-document.getElementById("userInfo").textContent =
-    window.currentUser.displayName + " - " +
-    (workActive ? "ArbaitZeit" : "ArbaitFraj");
+const userInfo = document.getElementById("userInfo");
 
+if (
+    latestRecord.type === "START" ||
+    latestRecord.type === "ENDE_PAUSE"
+) {
+    userInfo.textContent =
+        window.currentUser.displayName + " - 🟢 ArbaitZeit";
+
+} else if (latestRecord.type === "PAUSE") {
+
+    userInfo.textContent =
+        window.currentUser.displayName + " - 🟡 PAUZA";
+
+} else if (latestRecord.type === "STOP") {
+
+    userInfo.textContent =
+        window.currentUser.displayName + " - 🔴 STOP";
+}
 
         console.log(
             "Stanje rada:",
@@ -628,12 +637,12 @@ if (type === "STOP" && !workActive) {
 
 if (type === "START") {
     workActive = true;
-    updateWorkButtons();
+    
 }
 
 if (type === "STOP") {
     workActive = false;
-    updateWorkButtons();
+    
 }
 
 const now = new Date();
