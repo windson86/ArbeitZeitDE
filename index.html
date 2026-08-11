@@ -803,6 +803,7 @@ throw new Error("Firebase nije prihvatio zapis.");
 }
 await loadMemory();
 
+await checkWorkState(userId);
 
 
 setStatus("✓ Spremljeno na server.");
