@@ -546,6 +546,7 @@ const dateTime =
 `${day}/${month}/${year} ${hours}:${minutes}`;
 
 let location = null;
+let address = null;
 
 if (type === "START" || type === "STOP") {
     try {
@@ -570,7 +571,7 @@ if (type === "START" || type === "STOP") {
         console.log("GPS lokacija:", location);
         
         
-        const address = await getAddressFromCoordinates(
+address = await getAddressFromCoordinates(
     location.latitude,
     location.longitude
 );
@@ -594,16 +595,16 @@ location: location,
 address: address,
 };
 if (type === "START") {
-    alert(
-        "START PODACI\n\n" +
-        "Datum i vrijeme: " + dateTime + "\n" +
-        "User ID: " + userId + "\n" +
-        "Tip: " + type + "\n" +
-        "Timestamp: " + record.timestamp  + "\n" +
-        "Latitude: " + record.location.latitude + "\n" +
-        "Longitude: " + record.location.longitude +"\n" +
-        "Adresa: " + record.address
-    );
+     alert(
+    "START PODACI\n\n" +
+    "Datum i vrijeme: " + dateTime + "\n" +
+    "User ID: " + userId + "\n" +
+    "Tip: " + type + "\n" +
+    "Timestamp: " + record.timestamp + "\n" +
+    "Latitude: " + record.location.latitude + "\n" +
+    "Longitude: " + record.location.longitude + "\n" +
+    "Adresa: " + address
+);
 }
 
 try {
