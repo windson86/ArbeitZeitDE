@@ -555,7 +555,11 @@ async function checkWorkState(userId) {
                      latestRecord.type === "ENDE_PAUSE";
 
         updateWorkButtons();
+document.getElementById("userInfo").textContent =
+    window.currentUser.displayName + " - " +
+    (workActive ? "ArbaitZeit" : "ArbaitFraj");
 
+updateWorkButtons();
         console.log(
             "Stanje rada:",
             workActive ? "AKTIVNO" : "NIJE AKTIVNO",
