@@ -117,6 +117,9 @@ background: #20a044;
 .stop {
 background: #d62828;
 }
+.pause {
+    background: #e06b6b;
+}
 
 .memory {
 background: #555;
@@ -233,7 +236,13 @@ class="stop"
 onclick="addRecord('STOP')">
 🔴 STOP
 </button>
-
+<button
+class="pause"
+onpointerdown="startPausePress()"
+onpointerup="cancelPausePress()"
+onpointerleave="cancelPausePress()">
+🟠 PAUZA
+</button>
 <button
 class="memory"
 id="memoryButton"
@@ -421,7 +430,7 @@ status.textContent = message;
 status.style.color = error ? "#d62828" : "#555";
 }
 
-async function addRecord(type) {
+async function addRecord(type, pauseMinutes = null) {
 
 const user = window.currentUser;
 
@@ -450,12 +459,37 @@ const record = {
 userId: userId,
 dateTime: dateTime,
 type: type,
+pauseMinutes: pauseMinutes,
 timestamp: Date.now()
 };
 
 try {
 
 setStatus("Spremam u memoriju...");
+let pausePressTimer;
+
+function startPausePress() {
+    pausePressTimer = setTimeout(() => {
+        const minutes = prompt("Koliko minuta traje pauza?");
+
+        if (minutes === null) {
+            return;
+        }
+
+        const pauseMinutes = Number(minutes);
+
+        if (!Number.isInteger(pauseMinutes) || pauseMinutes <= 0) {
+            alert("Unesite broj minuta.");
+            return;
+        }
+
+        addRecord("PAUSE", pauseMinutes);
+    }, 700);
+}
+
+function cancelPausePress() {
+    clearTimeout(pausePressTimer);
+}
 
 const response = await fetch(
 `${FIREBASE_URL}/memory.json`,
