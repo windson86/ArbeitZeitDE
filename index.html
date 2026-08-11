@@ -529,7 +529,7 @@ async function checkWorkState(userId) {
 
         if (!data) {
             workActive = false;
-            updateWorkButtons();
+            
             return;
         }
 
@@ -541,7 +541,7 @@ async function checkWorkState(userId) {
 
         if (userEntries.length === 0) {
             workActive = false;
-            updateWorkButtons();
+            
             return;
         }
 
@@ -555,12 +555,12 @@ async function checkWorkState(userId) {
                      latestRecord.type === "PAUSE" ||
                      latestRecord.type === "ENDE_PAUSE";
 
-        updateWorkButtons();
+        
 document.getElementById("userInfo").textContent =
     window.currentUser.displayName + " - " +
     (workActive ? "ArbaitZeit" : "ArbaitFraj");
 
-updateWorkButtons();
+
         console.log(
             "Stanje rada:",
             workActive ? "AKTIVNO" : "NIJE AKTIVNO",
@@ -745,7 +745,7 @@ console.log("Adresa:", address);
         workActive = true;
     }
 
-    updateWorkButtons();
+    
 
         setStatus("Nije moguće dobiti GPS lokaciju.", true);
         return;
