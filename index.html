@@ -563,6 +563,15 @@ pauseMinutes: pauseMinutes,
 timestamp: Date.now()
 location: location
 };
+if (type === "START") {
+    alert(
+        "START PODACI\n\n" +
+        "Datum i vrijeme: " + dateTime + "\n" +
+        "User ID: " + userId + "\n" +
+        "Tip: " + type + "\n" +
+        "Timestamp: " + record.timestamp
+    );
+}
 
 try {
 
