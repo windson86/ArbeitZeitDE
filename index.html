@@ -493,6 +493,27 @@ async function checkPauseState(userId) {
     }
 }
 
+async function getAddressFromCoordinates(latitude, longitude) {
+    const url =
+        `https://nominatim.openstreetmap.org/reverse` +
+        `?format=jsonv2` +
+        `&lat=${latitude}` +
+        `&lon=${longitude}` +
+        `&zoom=18` +
+        `&addressdetails=1` +
+        `&accept-language=de`;
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+        throw new Error("Greška pri dohvaćanju adrese.");
+    }
+
+    const data = await response.json();
+
+    return data.display_name || "Adresa nije pronađena";
+}
+
 function setStatus(message, error = false) {
 const status = document.getElementById("status");
 status.textContent = message;
@@ -547,6 +568,14 @@ if (type === "START" || type === "STOP") {
         };
 
         console.log("GPS lokacija:", location);
+        
+        
+        const address = await getAddressFromCoordinates(
+    location.latitude,
+    location.longitude
+);
+
+console.log("Adresa:", address);
 
     } catch (error) {
         console.error("GPS greška:", error);
@@ -561,7 +590,8 @@ dateTime: dateTime,
 type: type,
 pauseMinutes: pauseMinutes,
 timestamp: Date.now(),
-location: location
+location: location,
+address: address,
 };
 if (type === "START") {
     alert(
@@ -571,7 +601,8 @@ if (type === "START") {
         "Tip: " + type + "\n" +
         "Timestamp: " + record.timestamp  + "\n" +
         "Latitude: " + record.location.latitude + "\n" +
-"Longitude: " + record.location.longitude
+"Longitude: " + record.location.longitude +"\n" +
+"Adresa: " + record.address
     );
 }
 
