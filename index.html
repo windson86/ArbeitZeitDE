@@ -268,6 +268,7 @@ onclick="loadMemory()">
 
 <th>Datum</th>
 <th>Meldung</th>
+
 </tr>
 </thead>
 
@@ -631,7 +632,7 @@ filteredEntries.reverse();
 
 filteredEntries.forEach(record => {
     if (record.userId && record.dateTime && record.type) {
-        appendRecord(record);
+        appendRecord(record, filteredEntries);
     }
 });
 
@@ -649,7 +650,7 @@ alert("Nije moguće učitati memoriju iz Firebasea.");
 
 }
 
-function appendRecord(record) {
+function appendRecord(record, allRecords) {
 
 const table = document.getElementById("records");
 const row = document.createElement("tr");
@@ -666,6 +667,24 @@ record.type === "START"
 : record.type === "STOP"
 ? "🔴 STOP"
 : record.type || "";
+if (record.type === "ENDE_PAUSE") {
+    const pauseRecord = allRecords
+        .filter(r =>
+            r.type === "PAUSE" &&
+            r.timestamp < record.timestamp
+        )
+        .sort((a, b) => b.timestamp - a.timestamp)[0];
+
+    if (pauseRecord) {
+        const difference = record.timestamp - pauseRecord.timestamp;
+        const totalMinutes = Math.floor(difference / 60000);
+        const hours = Math.floor(totalMinutes / 60);
+        const minutes = totalMinutes % 60;
+
+        typeCell.textContent =
+            `🟠 Pause ${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+    }
+}
 
 if (record.type === "START") {
 typeCell.className = "start-text";
