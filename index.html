@@ -783,10 +783,8 @@ typeCell.className = "stop-text";
 }
 const locationCell = document.createElement("td");
 
-if (record.type === "START") {
-    locationCell.textContent = "📍 Hauptstraße 25, 80331 München";
-} else if (record.type === "STOP") {
-    locationCell.textContent = "📍 Landsberger Straße 120, 80339 München";
+if (record.address) {
+    locationCell.textContent = "📍 " + record.address;
 } else {
     locationCell.textContent = "-";
 }
