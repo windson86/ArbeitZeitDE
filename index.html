@@ -124,6 +124,9 @@ background: #d62828;
 .pause {
     background: #e06b6b;
 }
+.pause.inactive {
+    opacity: 0.45;
+}
 
 .memory {
 background: #555;
@@ -438,7 +441,28 @@ let pauseActive = false;
 
 
 let workActive = false;
+function updateWorkButtons() {
+    const startButton = document.getElementById("startButton");
+    const stopButton = document.getElementById("stopButton");
+    const pauseButton = document.getElementById("pauseButton");
 
+    if (workActive) {
+        // Rad je aktivan
+        startButton.style.display = "none";
+        stopButton.style.display = "block";
+
+        pauseButton.disabled = false;
+        pauseButton.classList.remove("inactive");
+
+    } else {
+        // Rad nije aktivan
+        startButton.style.display = "block";
+        stopButton.style.display = "none";
+
+        pauseButton.disabled = true;
+        pauseButton.classList.add("inactive");
+    }
+}
 
 
 async function checkPauseState(userId) {
@@ -576,6 +600,7 @@ if (
             "Zadnji zapis:",
             latestRecord.type
         );
+        updateWorkButtons();
 
     } catch (error) {
 
