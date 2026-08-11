@@ -443,8 +443,8 @@ function updateWorkButtons() {
     const startButton = document.querySelector(".start");
     const stopButton = document.querySelector(".stop");
 
-    startButton.disabled = workActive;
-    stopButton.disabled = !workActive;
+    startButton.style.display = workActive ? "none" : "";
+stopButton.style.display = workActive ? "" : "none";
 }
 
 async function checkPauseState(userId) {
