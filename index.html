@@ -136,6 +136,59 @@ flex-basis: 100%;
     background: #777;
     flex-basis: 100%;
 }
+.admin {
+    background: #444;
+    flex-basis: 100%;
+}
+
+.user-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 2000;
+    justify-content: center;
+    align-items: center;
+}
+
+.user-modal-content {
+    width: 90%;
+    max-width: 500px;
+    max-height: 80vh;
+    overflow-y: auto;
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-sizing: border-box;
+}
+
+.user-modal-content h2 {
+    text-align: center;
+}
+
+.user-list-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.user-list-name {
+    flex: 1;
+    color: #333;
+}
+
+.user-edit-button {
+    flex: 0 0 auto;
+    padding: 10px 14px;
+    background: #555;
+}
+
+.user-close-button {
+    width: 100%;
+    margin-top: 15px;
+    background: #777;
+}
 .status {
 margin-top: 15px;
 text-align: center;
@@ -265,6 +318,14 @@ onclick="loadMemory()">
     ABMELDEN
 </button>
 
+<button
+    class="admin"
+    id="userManagementButton"
+    style="display: none;"
+    onclick="openUserManagement()">
+    👥 KORISNICI
+</button>
+
 </div>
 
 <div id="status" class="status"></div>
@@ -288,6 +349,25 @@ onclick="loadMemory()">
 </table>
 
 </div>
+
+</div>
+<div id="userManagementModal" class="user-modal">
+
+    <div class="user-modal-content">
+
+        <h2>UPRAVLJANJE KORISNICIMA</h2>
+
+        <div id="userList">
+            <!-- Korisnici će se ovdje učitati -->
+        </div>
+
+        <button
+            class="user-close-button"
+            onclick="closeUserManagement()">
+            ZATVORI
+        </button>
+
+    </div>
 
 </div>
 <script type="module">
@@ -333,6 +413,34 @@ import {
     });
 let authInitialized = false;
     onAuthStateChanged(auth, (user) => {
+      
+      async function loadUserRole(userId) {
+    try {
+        const response = await fetch(
+            `${FIREBASE_URL}/users/${userId}.json`
+        );
+
+        if (!response.ok) {
+            throw new Error("Nije moguće dohvatiti level korisnika.");
+        }
+
+        const data = await response.json();
+
+        if (!data || !data.role) {
+            window.currentUserRole = null;
+            console.log("Korisnik nema dodijeljen level.");
+            return;
+        }
+
+        window.currentUserRole = data.role;
+
+        console.log("Level korisnika:", window.currentUserRole);
+
+    } catch (error) {
+        console.error("Greška pri dohvaćanju levela:", error);
+        window.currentUserRole = null;
+    }
+}
         
 console.log("AUTH STATE:", user);
     if (user) {
@@ -341,6 +449,7 @@ document.getElementById("userInfo").textContent =
       
 
 window.currentUser = user;
+loadUserRole(user.uid);
 checkPauseState(user.uid);
 checkWorkState(user.uid);
 
@@ -1003,7 +1112,13 @@ const memoryButton = document.getElementById("memoryButton");
 
 
 
+function openUserManagement() {
+    document.getElementById("userManagementModal").style.display = "flex";
+}
 
+function closeUserManagement() {
+    document.getElementById("userManagementModal").style.display = "none";
+}
 
 </script>
 
