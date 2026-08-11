@@ -272,6 +272,7 @@ onclick="loadMemory()">
 
 <th>Datum</th>
 <th>Meldung</th>
+<th>Lokacija</th>
 
 </tr>
 </thead>
@@ -523,12 +524,44 @@ const minutes = String(now.getMinutes()).padStart(2, "0");
 const dateTime =
 `${day}/${month}/${year} ${hours}:${minutes}`;
 
+let location = null;
+
+if (type === "START" || type === "STOP") {
+    try {
+        const position = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(
+                resolve,
+                reject,
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        });
+
+        location = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy
+        };
+
+        console.log("GPS lokacija:", location);
+
+    } catch (error) {
+        console.error("GPS greška:", error);
+        setStatus("Nije moguće dobiti GPS lokaciju.", true);
+        return;
+    }
+}
+
 const record = {
 userId: userId,
 dateTime: dateTime,
 type: type,
 pauseMinutes: pauseMinutes,
 timestamp: Date.now()
+location: location
 };
 
 try {
@@ -704,10 +737,19 @@ typeCell.className = "start-text";
 } else if (record.type === "STOP") {
 typeCell.className = "stop-text";
 }
+const locationCell = document.createElement("td");
 
+if (record.type === "START") {
+    locationCell.textContent = "📍 Hauptstraße 25, 80331 München";
+} else if (record.type === "STOP") {
+    locationCell.textContent = "📍 Landsberger Straße 120, 80339 München";
+} else {
+    locationCell.textContent = "-";
+}
 
 row.appendChild(dateCell);
 row.appendChild(typeCell);
+row.appendChild(locationCell);
 
 table.appendChild(row);
 
