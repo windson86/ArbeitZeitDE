@@ -238,9 +238,8 @@ onclick="addRecord('STOP')">
 </button>
 <button
 class="pause"
-onpointerdown="startPausePress()"
-onpointerup="cancelPausePress()"
-onpointerleave="cancelPausePress()">
+id="pauseButton"
+onclick="togglePause()">
 🟠 PAUZA
 </button>
 <button
@@ -424,6 +423,8 @@ window.logout = async function() {
 const FIREBASE_URL =
 "https://arbeitzeitde-default-rtdb.europe-west1.firebasedatabase.app";
 
+let pauseActive = false;
+
 function setStatus(message, error = false) {
 const status = document.getElementById("status");
 status.textContent = message;
@@ -466,30 +467,7 @@ timestamp: Date.now()
 try {
 
 setStatus("Spremam u memoriju...");
-let pausePressTimer;
 
-function startPausePress() {
-    pausePressTimer = setTimeout(() => {
-        const minutes = prompt("Koliko minuta traje pauza?");
-
-        if (minutes === null) {
-            return;
-        }
-
-        const pauseMinutes = Number(minutes);
-
-        if (!Number.isInteger(pauseMinutes) || pauseMinutes <= 0) {
-            alert("Unesite broj minuta.");
-            return;
-        }
-
-        addRecord("PAUSE", pauseMinutes);
-    }, 300);
-}
-
-function cancelPausePress() {
-    clearTimeout(pausePressTimer);
-}
 
 const response = await fetch(
 `${FIREBASE_URL}/memory.json`,
@@ -521,6 +499,29 @@ alert("Nije moguće spremiti zapis u Firebase.");
 }
 
 }
+function togglePause() {
+
+    const button = document.getElementById("pauseButton");
+
+    if (!pauseActive) {
+
+        pauseActive = true;
+
+        button.textContent = "⏹ ENDE PAUSE";
+
+        addRecord("PAUSE");
+
+    } else {
+
+        pauseActive = false;
+
+        button.textContent = "🟠 PAUZA";
+
+        addRecord("ENDE_PAUSE");
+
+    }
+}
+
 
 async function loadMemory() {
 
