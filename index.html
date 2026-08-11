@@ -231,12 +231,14 @@ font-weight: bold;
 
 <button
 class="start"
+id="startButton"
 onclick="addRecord('START')">
 🟢 START
 </button>
 
 <button
 class="stop"
+id="stopButton"
 onclick="addRecord('STOP')">
 🔴 STOP
 </button>
@@ -727,7 +729,15 @@ if (!response.ok) {
 throw new Error("Firebase nije prihvatio zapis.");
 }
 await loadMemory();
+if (type === "START") {
+    document.getElementById("startButton").style.display = "none";
+    document.getElementById("stopButton").style.display = "block";
+}
 
+if (type === "STOP") {
+    document.getElementById("stopButton").style.display = "none";
+    document.getElementById("startButton").style.display = "block";
+}
 setStatus("✓ Spremljeno na server.");
 
 
