@@ -433,6 +433,10 @@ let authInitialized = false;
         }
 
         window.currentUserRole = data.role;
+        alert(
+    "UID: " + user.uid +
+    "\nROLE: " + data.role
+);
 
         console.log("Level korisnika:", window.currentUserRole);
 
