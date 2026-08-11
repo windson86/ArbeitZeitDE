@@ -370,6 +370,59 @@ onclick="loadMemory()">
     </div>
 
 </div>
+
+<div id="userEditModal" class="user-modal">
+
+    <div class="user-modal-content">
+
+        <h2>UREĐIVANJE KORISNIKA</h2>
+
+        <div id="userEditForm">
+
+            <label>Role</label>
+            <select id="editRole">
+                <option value="">Učitavanje...</option>
+            </select>
+
+            <label>Adresa</label>
+            <input
+                type="text"
+                id="editAddress"
+                placeholder="Adresa"
+            >
+
+            <label>Posao</label>
+            <select id="editJob">
+                <option value="">Odaberi posao</option>
+                <option value="Električar">Električar</option>
+                <option value="Mehaničar">Mehaničar</option>
+            </select>
+
+            <label>Oblast</label>
+            <select id="editJobArea">
+                <option value="">Odaberi oblast</option>
+                <option value="Elektroinstalacije">Elektroinstalacije</option>
+                <option value="KNX">KNX</option>
+                <option value="Industrija">Industrija</option>
+            </select>
+
+            <button
+                type="button"
+                class="admin"
+                onclick="addUserParameter()">
+                +
+            </button>
+
+        </div>
+
+        <button
+            class="user-close-button"
+            onclick="closeUserEdit()">
+            ZATVORI
+        </button>
+
+    </div>
+</div>
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
 import {
@@ -1116,8 +1169,57 @@ const memoryButton = document.getElementById("memoryButton");
 
 
 
-function openUserManagement() {
+async function openUserManagement() {
     document.getElementById("userManagementModal").style.display = "flex";
+
+    const userList = document.getElementById("userList");
+    userList.innerHTML = "Učitavam korisnike...";
+
+    try {
+        const response = await fetch(
+            `${FIREBASE_URL}/users.json`
+        );
+
+        if (!response.ok) {
+            throw new Error("Nije moguće dohvatiti korisnike.");
+        }
+
+        const data = await response.json();
+
+        userList.innerHTML = "";
+
+        if (!data) {
+            userList.textContent = "Nema korisnika.";
+            return;
+        }
+
+        Object.entries(data).forEach(([uid, user]) => {
+
+            const row = document.createElement("div");
+            row.className = "user-list-row";
+
+            const name = document.createElement("div");
+            name.className = "user-list-name";
+
+            name.textContent =
+                user.displayName ||
+                user.email ||
+                uid;
+
+            const editButton = document.createElement("button");
+            editButton.className = "user-edit-button";
+            editButton.textContent = "EDIT";
+
+            row.appendChild(name);
+            row.appendChild(editButton);
+
+            userList.appendChild(row);
+        });
+
+    } catch (error) {
+        console.error("Greška pri učitavanju korisnika:", error);
+        userList.textContent = "Greška pri učitavanju korisnika.";
+    }
 }
 
 function closeUserManagement() {
