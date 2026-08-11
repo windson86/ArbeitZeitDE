@@ -337,6 +337,7 @@ document.getElementById("userInfo").textContent =
 
 window.currentUser = user;
 checkPauseState(user.uid);
+checkWorkState(user.uid);
         console.log("Korisnik je već prijavljen:", user.email);
         document.getElementById("loginScreen").style.display = "none";
 
@@ -432,6 +433,17 @@ const FIREBASE_URL =
 
 let pauseActive = false;
 
+
+let workActive = false;
+
+function updateWorkButtons() {
+    const startButton = document.querySelector(".start");
+    const stopButton = document.querySelector(".stop");
+
+    startButton.disabled = workActive;
+    stopButton.disabled = !workActive;
+}
+
 async function checkPauseState(userId) {
     try {
 
@@ -493,6 +505,65 @@ async function checkPauseState(userId) {
     }
 }
 
+async function checkWorkState(userId) {
+    try {
+
+        const response = await fetch(
+            `${FIREBASE_URL}/memory.json`
+        );
+
+        if (!response.ok) {
+            throw new Error("Firebase nije vratio podatke.");
+        }
+
+        const data = await response.json();
+
+        if (!data) {
+            workActive = false;
+            updateWorkButtons();
+            return;
+        }
+
+        const entries = Object.values(data);
+
+        const userEntries = entries.filter(record =>
+            record.userId === userId
+        );
+
+        if (userEntries.length === 0) {
+            workActive = false;
+            updateWorkButtons();
+            return;
+        }
+
+        userEntries.sort((a, b) =>
+            (b.timestamp || 0) - (a.timestamp || 0)
+        );
+
+        const latestRecord = userEntries[0];
+
+        workActive = latestRecord.type === "START" ||
+                     latestRecord.type === "PAUSE" ||
+                     latestRecord.type === "ENDE_PAUSE";
+
+        updateWorkButtons();
+
+        console.log(
+            "Stanje rada:",
+            workActive ? "AKTIVNO" : "NIJE AKTIVNO",
+            "Zadnji zapis:",
+            latestRecord.type
+        );
+
+    } catch (error) {
+
+        console.error("Greška pri provjeri rada:", error);
+
+    }
+}
+
+
+
 async function getAddressFromCoordinates(latitude, longitude) {
     const url =
         `https://nominatim.openstreetmap.org/reverse` +
@@ -533,6 +604,24 @@ if (!user) {
   
 
 const userId = user.uid;
+
+if (type === "START" && workActive) {
+    return;
+}
+
+if (type === "STOP" && !workActive) {
+    return;
+}
+
+if (type === "START") {
+    workActive = true;
+    updateWorkButtons();
+}
+
+if (type === "STOP") {
+    workActive = false;
+    updateWorkButtons();
+}
 
 const now = new Date();
 
@@ -581,6 +670,16 @@ console.log("Adresa:", address);
 
     } catch (error) {
         console.error("GPS greška:", error);
+        if (type === "START") {
+        workActive = false;
+    }
+
+    if (type === "STOP") {
+        workActive = true;
+    }
+
+    updateWorkButtons();
+
         setStatus("Nije moguće dobiti GPS lokaciju.", true);
         return;
     }
