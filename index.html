@@ -340,6 +340,7 @@ document.getElementById("userInfo").textContent =
 window.currentUser = user;
 checkPauseState(user.uid);
 checkWorkState(user.uid);
+
         console.log("Korisnik je već prijavljen:", user.email);
         document.getElementById("loginScreen").style.display = "none";
 
@@ -792,10 +793,7 @@ if (!response.ok) {
 throw new Error("Firebase nije prihvatio zapis.");
 }
 await loadMemory();
-if (type === "START") {
-    document.getElementById("startButton").style.display = "none";
-    document.getElementById("stopButton").style.display = "block";
-}
+
 
 if (type === "STOP") {
     document.getElementById("stopButton").style.display = "none";
