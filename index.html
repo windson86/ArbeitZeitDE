@@ -510,8 +510,9 @@ async function getAddressFromCoordinates(latitude, longitude) {
     }
 
     const data = await response.json();
+const a = data.address;
 
-    return data.display_name || "Adresa nije pronađena";
+return `${a.road || ""} ${a.house_number || ""}, ${a.city || a.town || a.village || ""}, ${a.postcode || ""}`;
 }
 
 function setStatus(message, error = false) {
