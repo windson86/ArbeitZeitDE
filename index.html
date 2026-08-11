@@ -628,20 +628,29 @@ const filteredEntries = entries.filter(record =>
     record.userId === user.uid
 );
 
+const today = new Date();
+today.setHours(0, 0, 0, 0);
+
+const fourDaysAgo = new Date(today);
+fourDaysAgo.setDate(today.getDate() - 3);
+
+const filteredByDate = filteredEntries.filter(record => {
+    const recordDate = new Date(record.timestamp);
+    return recordDate >= fourDaysAgo;
+});
 
 /*
  * Najnoviji zapisi prvi.
  */
-filteredEntries.reverse();
+filteredByDate.reverse();
 
-filteredEntries.forEach(record => {
+filteredByDate.forEach(record => {
     if (record.userId && record.dateTime && record.type) {
         appendRecord(record, filteredEntries);
     }
 });
 
-setStatus(`✓ Učitano ${filteredEntries.length} zapisa sa servera.`);
-
+setStatus(`✓ Učitano ${filteredByDate.length} zapisa sa servera.`);
 
 } catch (error) {
 
