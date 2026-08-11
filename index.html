@@ -334,7 +334,7 @@ let authInitialized = false;
 console.log("AUTH STATE:", user);
     if (user) {
 document.getElementById("userInfo").textContent =
-    user.displayName + " (" + user.email + ")";
+     user.displayName + " - provjera stanja...";
       
 
 window.currentUser = user;
@@ -482,8 +482,14 @@ async function checkPauseState(userId) {
             (b.timestamp || 0) - (a.timestamp || 0)
         );
 
-        const latestRecord = userEntries[0];
+ const latestRecord = userEntries[0];
+const userInfo = document.getElementById("userInfo");
 
+if (latestRecord.type === "START") {
+    userInfo.textContent = user.displayName + " - ArbaitZeit";
+} else if (latestRecord.type === "STOP") {
+    userInfo.textContent = user.displayName + " - ArbaitFraj";
+}
         if (latestRecord.type === "PAUSE") {
 
             pauseActive = true;
