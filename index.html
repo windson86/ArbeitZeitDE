@@ -757,9 +757,9 @@ async function checkPauseState(userId) {
 const userInfo = document.getElementById("userInfo");
 
 if (latestRecord.type === "START") {
-    userInfo.textContent = user.displayName + " - ArbaitZeit";
+    userInfo.textContent = window.currentUser.displayName + " - ArbaitZeit";
 } else if (latestRecord.type === "STOP") {
-    userInfo.textContent = user.displayName + " - ArbaitFraj";
+    userInfo.textContent = window.currentUser.displayName + " - ArbaitFraj";
 }
         if (latestRecord.type === "PAUSE") {
 
@@ -1256,9 +1256,11 @@ const memoryButton = document.getElementById("memoryButton");
 
 
 async function openUserManagement() {
+  
+  alert("UID: " + uid + "\nUSER: " + JSON.stringify(user));
     document.getElementById("userManagementModal").style.display = "flex";
 
-    await loadRoles();
+   // await loadRoles();
     const userList = document.getElementById("userList");
     userList.innerHTML = "Učitavam korisnike...";
 
