@@ -1177,6 +1177,7 @@ const memoryButton = document.getElementById("memoryButton");
 async function openUserManagement() {
     document.getElementById("userManagementModal").style.display = "flex";
 
+    await loadRoles();
     const userList = document.getElementById("userList");
     userList.innerHTML = "Učitavam korisnike...";
 
