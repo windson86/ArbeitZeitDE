@@ -1260,7 +1260,7 @@ async function openUserManagement() {
   alert("UID: " + uid + "\nUSER: " + JSON.stringify(user));
     document.getElementById("userManagementModal").style.display = "flex";
 
-   // await loadRoles();
+    await loadRoles();
     const userList = document.getElementById("userList");
     userList.innerHTML = "Učitavam korisnike...";
 
