@@ -385,7 +385,7 @@ onclick="loadMemory()">
 
 <button
     class="admin"
-    data-permission="userManagement"
+    data-permission="positionManagement"
     style="display: none;"
     id="positionManagementButton"
     onclick="openPositionManagement()">
@@ -496,9 +496,28 @@ onclick="loadMemory()">
 
         <h2>SETUP</h2>
 
+        
         <div id="setupContent">
-            SETUP
-        </div>
+
+    <label for="setupRoleSelect">Uloga:</label>
+
+    <select id="setupRoleSelect" onchange="loadSetupPermissions()">
+        <option value="">Učitavam role...</option>
+    </select>
+
+    <div id="setupPermissionList" style="margin-top: 20px;">
+        Učitavam gumbe...
+    </div>
+
+    <button
+        type="button"
+        class="admin"
+        onclick="saveSetupPermissions()">
+        SPREMI
+    </button>
+
+</div>
+        
 
         <button
             class="user-close-button"
@@ -1406,9 +1425,96 @@ async function openUserManagement() {
     }
 }
 
-function openSetup() {
+async function openSetup() {
     document.getElementById("setupModal").style.display = "flex";
+    await loadSetupRoles();
 }
+
+async function loadSetupRoles() {
+
+    const roleSelect = document.getElementById("setupRoleSelect");
+
+    roleSelect.innerHTML =
+        '<option value="">Odaberi ulogu</option>';
+
+    try {
+
+        const response = await fetch(
+            `${FIREBASE_URL}/roles/roles.json`
+        );
+
+        if (!response.ok) {
+            throw new Error("Nije moguće dohvatiti role.");
+        }
+
+        const data = await response.json();
+
+        Object.entries(data || {}).forEach(([roleName, roleData]) => {
+
+            const option = document.createElement("option");
+
+            option.value = roleName;
+            option.textContent = roleName;
+
+            roleSelect.appendChild(option);
+        });
+
+    } catch (error) {
+
+        console.error(
+            "Greška pri učitavanju rola za SETUP:",
+            error
+        );
+
+        roleSelect.innerHTML =
+            '<option value="">Greška pri učitavanju</option>';
+    }
+}
+
+
+function loadSetupPermissions() {
+
+    const permissionList =
+        document.getElementById("setupPermissionList");
+
+    permissionList.innerHTML = "";
+
+    const adminButtons =
+        document.querySelectorAll(
+            ".admin[data-permission]"
+        );
+
+    adminButtons.forEach(button => {
+
+        const row = document.createElement("div");
+
+        row.style.display = "flex";
+        row.style.justifyContent = "space-between";
+        row.style.alignItems = "center";
+        row.style.padding = "10px 0";
+        row.style.borderBottom = "1px solid #ddd";
+
+        const label = document.createElement("span");
+
+        label.textContent =
+            button.textContent.trim();
+
+        const checkbox =
+            document.createElement("input");
+
+        checkbox.type = "checkbox";
+
+        checkbox.dataset.permission =
+            button.dataset.permission;
+
+        row.appendChild(label);
+        row.appendChild(checkbox);
+
+        permissionList.appendChild(row);
+    });
+}
+
+
 
 function closeSetup() {
     document.getElementById("setupModal").style.display = "none";
