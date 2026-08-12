@@ -204,7 +204,7 @@ flex-basis: 100%;
 
 .user-edit-row input,
 .user-edit-row select {
-    display: none;
+      display: block;
     flex: 1;
     width: auto;
     margin: 0;
@@ -1486,7 +1486,7 @@ async function openUserEdit(uid, user) {
         label.textContent = key + ":";
 
         let input;
-
+                console.log("TIP POLJA:", key);
         if (key === "role" || key === "position") {
 
             input = document.createElement("select");
@@ -1530,7 +1530,7 @@ async function openUserEdit(uid, user) {
             input.value = value;
             input.dataset.key = key;
         }
-
+console.log("NAPRAVLJEN ELEMENT:", key, input.tagName);
         row.appendChild(label);
         row.appendChild(input);
 
@@ -1588,15 +1588,27 @@ async function loadRoles() {
             '<option value="">Greška pri učitavanju</option>';
     }
 }
-async function saveUserEdit() {
+
+  async function saveUserEdit() {
+
     if (!window.editingUserId) return;
 
-    const role = document.getElementById("editRole").value;
-    const address = document.getElementById("editAddress").value;
-    const job = document.getElementById("editJob").value;
-    const jobArea = document.getElementById("editJobArea").value;
+    const fields = document.getElementById("userEditFields");
+    const inputs = fields.querySelectorAll("input, select");
+
+    const updates = {};
+
+    inputs.forEach(input => {
+
+        const key = input.dataset.key;
+
+        if (!key) return;
+
+        updates[key] = input.value;
+    });
 
     try {
+
         const response = await fetch(
             `${FIREBASE_URL}/users/${window.editingUserId}.json`,
             {
@@ -1604,12 +1616,7 @@ async function saveUserEdit() {
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({
-                    role: role,
-                    address: address,
-                    job: job,
-                    jobArea: jobArea
-                })
+                body: JSON.stringify(updates)
             }
         );
 
@@ -1617,15 +1624,64 @@ async function saveUserEdit() {
             throw new Error("Korisnika nije moguće spremiti.");
         }
 
+        alert("Korisnik je spremljen.");
+
         closeUserEdit();
         await openUserManagement();
 
     } catch (error) {
+
         console.error("Greška pri spremanju korisnika:", error);
         alert("Nije moguće spremiti korisnika.");
     }
 }
-  
+
+function addUserParameter() {
+
+    const fields = document.getElementById("userEditFields");
+
+    const key = prompt(
+        "Koji podatak želiš dodati?\n\n" +
+        "Primjeri: address, email, job, jobArea, position, role"
+    );
+
+    if (!key) {
+        return;
+    }
+
+    const trimmedKey = key.trim();
+
+    if (!trimmedKey) {
+        return;
+    }
+
+    const existing = fields.querySelector(
+        `[data-key="${trimmedKey}"]`
+    );
+
+    if (existing) {
+        alert("Taj podatak već postoji.");
+        return;
+    }
+
+    const row = document.createElement("div");
+    row.className = "user-edit-row";
+
+    const label = document.createElement("label");
+    label.textContent = trimmedKey + ":";
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = "";
+    input.dataset.key = trimmedKey;
+
+    row.appendChild(label);
+    row.appendChild(input);
+
+    fields.appendChild(row);
+
+    input.focus();
+}
   
 function closeUserManagement() {
     document.getElementById("userManagementModal").style.display = "none";
