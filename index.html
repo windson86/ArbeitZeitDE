@@ -620,20 +620,67 @@ document.getElementById("loginScreen").style.display = "flex";
     
 window.loginWithGoogle = async function() {
 
-
     const status = document.getElementById("loginStatus");
 
     status.textContent = "Google-Anmeldung läuft...";
 
     try {
-      
 
-        await signInWithPopup(auth, googleProvider);
-      
+        const result = await signInWithPopup(auth, googleProvider);
+
+        const user = result.user;
+
+        const userRef = `${FIREBASE_URL}/users/${user.uid}.json`;
+
+        const checkResponse = await fetch(userRef);
+
+        if (!checkResponse.ok) {
+            throw new Error("Korisnika nije moguće provjeriti.");
+        }
+
+        const existingUser = await checkResponse.json();
+
+        if (!existingUser) {
+
+            const newUser = {
+                uid: user.uid,
+                email: user.email,
+                displayName: user.displayName
+            };
+
+            const saveResponse = await fetch(
+                userRef,
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(newUser)
+                }
+            );
+
+            if (!saveResponse.ok) {
+                throw new Error("Korisnika nije moguće spremiti.");
+            }
+
+            console.log("Novi Google korisnik spremljen:", newUser);
+
+        } else {
+
+            console.log(
+                "Google korisnik već postoji u users:",
+                user.uid
+            );
+        }
+
+        status.textContent = "Anmeldung erfolgreich!";
+
+        document.getElementById("loginScreen").style.display = "none";
+
     } catch (error) {
 
-        console.error(error);
-        
+        console.error("Google Anmeldung Fehler:", error);
+
         status.textContent = "Google-Anmeldung fehlgeschlagen.";
     }
 };
