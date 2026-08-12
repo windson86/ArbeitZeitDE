@@ -480,105 +480,31 @@ onclick="loadMemory()">
 
         <h2>UREĐIVANJE KORISNIKA</h2>
 
-        <div id="userEditForm">
+        <!-- Gumb za dodavanje novog podatka -->
+        <button type="button" onclick="addUserParameter()">+</button>
 
-            <div class="user-edit-row">
-                <label>E-mail:</label>
-                <span id="editEmailValue">-</span>
-                <button type="button" class="user-edit-button">
-                    IZMIJENI
-                </button>
-            </div>
+        <!--
+            Ovdje JavaScript nakon otvaranja Usera
+            dinamički dodaje postojeće podatke.
+        -->
+        <div id="userEditFields"></div>
 
-            <div class="user-edit-row">
-                <label>Ime:</label>
-                <span id="editFirstNameValue">-</span>
-                <button type="button" class="user-edit-button">
-                    IZMIJENI
-                </button>
-            </div>
-
-            <div class="user-edit-row">
-                <label>Prezime:</label>
-                <span id="editLastNameValue">-</span>
-                <button type="button" class="user-edit-button">
-                    IZMIJENI
-                </button>
-            </div>
-
-            <div class="user-edit-row">
-                <label>Role:</label>
-                <span id="editRoleValue">-</span>
-
-                <select id="editRole">
-                    <option value="">Učitavanje...</option>
-                </select>
-
-                <button type="button" class="user-edit-button">
-                    SPREMI
-                </button>
-            </div>
-
-            <div class="user-edit-row">
-                <label>Adresa:</label>
-                <span id="editAddressValue">-</span>
-
-                <input
-                    type="text"
-                    id="editAddress"
-                    placeholder="Adresa"
-                >
-
-                <button type="button" class="user-edit-button">
-                    SPREMI
-                </button>
-            </div>
-
-            <div class="user-edit-row">
-                <label>Posao:</label>
-                <span id="editJobValue">-</span>
-
-                <select id="editJob">
-                    <option value="">Odaberi posao</option>
-                    <option value="Električar">Električar</option>
-                    <option value="Mehaničar">Mehaničar</option>
-                </select>
-
-                <button type="button" class="user-edit-button">
-                    SPREMI
-                </button>
-            </div>
-
-            <div class="user-edit-row">
-                <label>Oblast:</label>
-                <span id="editJobAreaValue">-</span>
-
-                <select id="editJobArea">
-                    <option value="">Odaberi oblast</option>
-                    <option value="Elektroinstalacije">Elektroinstalacije</option>
-                    <option value="KNX">KNX</option>
-                    <option value="Industrija">Industrija</option>
-                </select>
-
-                <button type="button" class="user-edit-button">
-                    SPREMI
-                </button>
-            </div>
+        <!-- Završni gumbi -->
+        <div class="user-edit-buttons">
 
             <button
                 type="button"
-                class="admin"
-                onclick="addUserParameter()">
-                +
+                onclick="closeUserEdit()">
+                ZATVORI
+            </button>
+
+            <button
+                type="button"
+                onclick="saveUserEdit()">
+                SPREMI
             </button>
 
         </div>
-
-        <button
-            class="user-close-button"
-            onclick="closeUserEdit()">
-            ZATVORI
-        </button>
 
     </div>
 
@@ -1531,31 +1457,37 @@ function closePositionManagement() {
         "positionManagementModal"
     ).style.display = "none";
 }
-
 function openUserEdit(uid, user) {
 
     window.editingUserId = uid;
+    window.editingUser = user;
 
-    document.getElementById("editEmailValue").textContent =
-        user.email || "-";
+    const fields = document.getElementById("userEditFields");
 
-    document.getElementById("editFirstNameValue").textContent =
-        user.firstName || "-";
+    fields.innerHTML = "";
 
-    document.getElementById("editLastNameValue").textContent =
-        user.lastName || "-";
+    Object.entries(user).forEach(([key, value]) => {
 
-    document.getElementById("editRoleValue").textContent =
-        user.role || "-";
+        if (value === null || value === undefined) {
+            return;
+        }
 
-    document.getElementById("editAddressValue").textContent =
-        user.address || "-";
+        const row = document.createElement("div");
+        row.className = "user-edit-row";
 
-    document.getElementById("editJobValue").textContent =
-        user.job || "-";
+        const label = document.createElement("label");
+        label.textContent = key + ":";
 
-    document.getElementById("editJobAreaValue").textContent =
-        user.jobArea || "-";
+        const input = document.createElement("input");
+        input.type = "text";
+        input.value = value;
+        input.dataset.key = key;
+
+        row.appendChild(label);
+        row.appendChild(input);
+
+        fields.appendChild(row);
+    });
 
     document.getElementById("userEditModal").style.display = "flex";
 }
