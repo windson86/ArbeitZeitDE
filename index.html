@@ -1474,49 +1474,84 @@ async function loadSetupRoles() {
         roleSelect.innerHTML =
             '<option value="">Greška pri učitavanju</option>';
     }
-}
-
-
-function loadSetupPermissions() {
+}async function loadSetupPermissions() {
 
     const permissionList =
         document.getElementById("setupPermissionList");
 
-    permissionList.innerHTML = "";
+    permissionList.innerHTML = "Učitavam dozvole...";
 
-    const adminButtons =
-        document.querySelectorAll(
-            ".admin[data-permission]"
+    const role =
+        document.getElementById("setupRoleSelect").value;
+
+    if (!role) {
+        permissionList.innerHTML = "";
+        return;
+    }
+
+    try {
+
+        const response = await fetch(
+            `${FIREBASE_URL}/permissions/${role}.json`
         );
 
-    adminButtons.forEach(button => {
+        if (!response.ok) {
+            throw new Error("Nije moguće dohvatiti permissions.");
+        }
 
-        const row = document.createElement("div");
+        const permissions = await response.json();
 
-        row.style.display = "flex";
-        row.style.justifyContent = "space-between";
-        row.style.alignItems = "center";
-        row.style.padding = "10px 0";
-        row.style.borderBottom = "1px solid #ddd";
+        permissionList.innerHTML = "";
 
-        const label = document.createElement("span");
+        const adminButtons =
+            document.querySelectorAll(
+                ".admin[data-permission]"
+            );
 
-        label.textContent =
-            button.textContent.trim();
+        adminButtons.forEach(button => {
 
-        const checkbox =
-            document.createElement("input");
+            const row = document.createElement("div");
 
-        checkbox.type = "checkbox";
+            row.style.display = "flex";
+            row.style.justifyContent = "space-between";
+            row.style.alignItems = "center";
+            row.style.padding = "10px 0";
+            row.style.borderBottom = "1px solid #ddd";
 
-        checkbox.dataset.permission =
-            button.dataset.permission;
+            const label = document.createElement("span");
 
-        row.appendChild(label);
-        row.appendChild(checkbox);
+            label.textContent =
+                button.textContent.trim();
 
-        permissionList.appendChild(row);
-    });
+            const checkbox =
+                document.createElement("input");
+
+            checkbox.type = "checkbox";
+
+            checkbox.dataset.permission =
+                button.dataset.permission;
+
+            checkbox.checked =
+                permissions &&
+                permissions[button.dataset.permission] === true;
+
+            row.appendChild(label);
+            row.appendChild(checkbox);
+
+            permissionList.appendChild(row);
+
+        });
+
+    } catch (error) {
+
+        console.error(
+            "Greška pri učitavanju permissionsa:",
+            error
+        );
+
+        permissionList.innerHTML =
+            "Greška pri učitavanju dozvola.";
+    }
 }
 
 
