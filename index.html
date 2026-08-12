@@ -646,7 +646,8 @@ window.loginWithGoogle = async function() {
                 uid: user.uid,
                 email: user.email,
                 displayName: user.displayName,
-                role: "user"
+                role: "user",
+                position: "newUser"
             };
 
             const saveResponse = await fetch(
