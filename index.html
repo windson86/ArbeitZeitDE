@@ -1474,7 +1474,11 @@ async function loadSetupRoles() {
         roleSelect.innerHTML =
             '<option value="">Greška pri učitavanju</option>';
     }
-}async function loadSetupPermissions() {
+}
+
+
+
+async function loadSetupPermissions() {
 
     const permissionList =
         document.getElementById("setupPermissionList");
@@ -1503,6 +1507,33 @@ async function loadSetupRoles() {
 
         permissionList.innerHTML = "";
 
+              const role =
+        document.getElementById("setupRoleSelect").value;
+
+    if (!role) {
+        return;
+    }
+
+    let permissions = {};
+
+    try {
+        const response = await fetch(
+            `${FIREBASE_URL}/permissions/${role}.json`
+        );
+
+        if (!response.ok) {
+            throw new Error("Nije moguće dohvatiti permissions.");
+        }
+
+        permissions = await response.json() || {};
+
+    } catch (error) {
+        console.error(
+            "Greška pri učitavanju permissions:",
+            error
+        );
+    }
+
         const adminButtons =
             document.querySelectorAll(
                 ".admin[data-permission]"
@@ -1530,6 +1561,8 @@ async function loadSetupRoles() {
 
             checkbox.dataset.permission =
                 button.dataset.permission;
+            checkbox.checked =
+            permissions[button.dataset.permission] === true;
 
             checkbox.checked =
                 permissions &&
