@@ -240,6 +240,11 @@ flex-basis: 100%;
     margin-top: 15px;
     background: #777;
 }
+
+#userEditModal button {
+    background: #444;
+}
+
 .status {
 margin-top: 15px;
 text-align: center;
@@ -1257,10 +1262,10 @@ const memoryButton = document.getElementById("memoryButton");
 
 async function openUserManagement() {
   
-  alert("UID: " + uid + "\nUSER: " + JSON.stringify(user));
+
     document.getElementById("userManagementModal").style.display = "flex";
 //test gita
-    await loadRoles();
+    //await loadRoles();
     const userList = document.getElementById("userList");
     userList.innerHTML = "Učitavam korisnike...";
 
@@ -1459,7 +1464,7 @@ function closePositionManagement() {
         "positionManagementModal"
     ).style.display = "none";
 }
-function openUserEdit(uid, user) {
+async function openUserEdit(uid, user) {
 
     window.editingUserId = uid;
     window.editingUser = user;
@@ -1468,10 +1473,10 @@ function openUserEdit(uid, user) {
 
     fields.innerHTML = "";
 
-    Object.entries(user).forEach(([key, value]) => {
+    for (const [key, value] of Object.entries(user)) {
 
         if (value === null || value === undefined) {
-            return;
+            continue;
         }
 
         const row = document.createElement("div");
@@ -1480,16 +1485,57 @@ function openUserEdit(uid, user) {
         const label = document.createElement("label");
         label.textContent = key + ":";
 
-        const input = document.createElement("input");
-        input.type = "text";
-        input.value = value;
-        input.dataset.key = key;
+        let input;
+
+        if (key === "role" || key === "position") {
+
+            input = document.createElement("select");
+            input.dataset.key = key;
+
+            const url = key === "role"
+                ? `${FIREBASE_URL}/roles/roles.json`
+                : `${FIREBASE_URL}/positions.json`;
+
+            const response = await fetch(url);
+
+            if (!response.ok) {
+                throw new Error(`Nije moguće dohvatiti ${key}.`);
+            }
+
+            const data = await response.json();
+
+            Object.entries(data || {}).forEach(([optionKey, optionValue]) => {
+
+                const option = document.createElement("option");
+
+                if (key === "role") {
+                    option.value = optionKey;
+                    option.textContent = optionKey;
+                } else {
+                    option.value = optionValue;
+                    option.textContent = optionValue;
+                }
+
+                if (option.value === String(value)) {
+                    option.selected = true;
+                }
+
+                input.appendChild(option);
+            });
+
+        } else {
+
+            input = document.createElement("input");
+            input.type = "text";
+            input.value = value;
+            input.dataset.key = key;
+        }
 
         row.appendChild(label);
         row.appendChild(input);
 
         fields.appendChild(row);
-    });
+    }
 
     document.getElementById("userEditModal").style.display = "flex";
 }
@@ -1513,9 +1559,12 @@ async function loadRoles() {
 
         const data = await response.json();
 
-        const roleSelect = document.getElementById("editRole");
 
-        roleSelect.innerHTML = "";
+
+
+        
+
+        
 
         if (!data) {
             roleSelect.innerHTML =
