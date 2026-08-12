@@ -1507,32 +1507,7 @@ async function loadSetupPermissions() {
 
         permissionList.innerHTML = "";
 
-              const role =
-        document.getElementById("setupRoleSelect").value;
 
-    if (!role) {
-        return;
-    }
-
-    let permissions = {};
-
-    try {
-        const response = await fetch(
-            `${FIREBASE_URL}/permissions/${role}.json`
-        );
-
-        if (!response.ok) {
-            throw new Error("Nije moguće dohvatiti permissions.");
-        }
-
-        permissions = await response.json() || {};
-
-    } catch (error) {
-        console.error(
-            "Greška pri učitavanju permissions:",
-            error
-        );
-    }
 
         const adminButtons =
             document.querySelectorAll(
