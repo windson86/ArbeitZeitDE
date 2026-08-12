@@ -204,6 +204,7 @@ flex-basis: 100%;
 
 .user-edit-row input,
 .user-edit-row select {
+    display: none;
     flex: 1;
     width: auto;
     margin: 0;
@@ -211,6 +212,7 @@ flex-basis: 100%;
     font-size: 16px;
     box-sizing: border-box;
 }
+
 
 .user-edit-row .user-edit-button {
     flex: 0 0 auto;
@@ -1534,33 +1536,26 @@ function openUserEdit(uid, user) {
 
     window.editingUserId = uid;
 
-    const form = document.getElementById("userEditForm");
+    document.getElementById("editEmailValue").textContent =
+        user.email || "-";
 
-    form.innerHTML = "";
+    document.getElementById("editFirstNameValue").textContent =
+        user.firstName || "-";
 
-    for (const key in user) {
+    document.getElementById("editLastNameValue").textContent =
+        user.lastName || "-";
 
-        const value = user[key];
+    document.getElementById("editRoleValue").textContent =
+        user.role || "-";
 
-        if (value === null || value === undefined || value === "") {
-            continue;
-        }
+    document.getElementById("editAddressValue").textContent =
+        user.address || "-";
 
-        const row = document.createElement("div");
+    document.getElementById("editJobValue").textContent =
+        user.job || "-";
 
-        const label = document.createElement("label");
-        label.textContent = key;
-
-        const input = document.createElement("input");
-        input.type = "text";
-        input.value = value;
-        input.dataset.key = key;
-
-        row.appendChild(label);
-        row.appendChild(input);
-
-        form.appendChild(row);
-    }
+    document.getElementById("editJobAreaValue").textContent =
+        user.jobArea || "-";
 
     document.getElementById("userEditModal").style.display = "flex";
 }
