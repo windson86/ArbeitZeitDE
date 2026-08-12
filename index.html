@@ -360,7 +360,12 @@ onclick="loadMemory()">
         <div id="userList">
             <!-- Korisnici će se ovdje učitati -->
         </div>
-
+        <button
+    type="button"
+    class="admin"
+    onclick="openNewUser()">
+    +
+</button>
         <button
             class="user-close-button"
             onclick="closeUserManagement()">
@@ -1209,7 +1214,9 @@ async function openUserManagement() {
             const editButton = document.createElement("button");
             editButton.className = "user-edit-button";
             editButton.textContent = "EDIT";
-
+            editButton.onclick = function() {
+    openUserEdit(uid, user);
+};
             row.appendChild(name);
             row.appendChild(editButton);
 
@@ -1221,6 +1228,29 @@ async function openUserManagement() {
         userList.textContent = "Greška pri učitavanju korisnika.";
     }
 }
+
+
+function openUserEdit(uid, user) {
+    document.getElementById("userEditModal").style.display = "flex";
+
+    document.getElementById("editAddress").value =
+        user.address || "";
+
+    document.getElementById("editJob").value =
+        user.job || "";
+
+    document.getElementById("editJobArea").value =
+        user.jobArea || "";
+}
+
+function openNewUser() {
+    document.getElementById("userEditModal").style.display = "flex";
+
+    document.getElementById("editAddress").value = "";
+    document.getElementById("editJob").value = "";
+    document.getElementById("editJobArea").value = "";
+}
+
 
 function closeUserManagement() {
     document.getElementById("userManagementModal").style.display = "none";
