@@ -394,6 +394,7 @@ onclick="loadMemory()">
 
 <button
     class="admin"
+    data-permission="setup"
     id="setupButton"
     style="display: none;"
     onclick="openSetup()">
@@ -631,6 +632,10 @@ let authInitialized = false;
         if (data.role === "user") {
     document.getElementById("userManagementButton").style.display = "none";
     document.getElementById("positionManagementButton").style.display = "none";
+}
+
+if (data.role === "programer") {
+    document.getElementById("setupButton").style.display = "block";
 }
 
         console.log("Level korisnika:", window.currentUserRole);
