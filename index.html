@@ -577,10 +577,7 @@ let authInitialized = false;
         }
 
         window.currentUserRole = data.role;
-        alert(
-    "UID: " + user.uid +
-    "\nROLE: " + data.role
-);
+        
 
         console.log("Level korisnika:", window.currentUserRole);
 
@@ -1353,7 +1350,14 @@ async function openUserManagement() {
             editButton.className = "user-edit-button";
             editButton.textContent = "EDIT";
             editButton.onclick = function() {
-    openUserEdit(uid, user);
+    
+    
+    
+    
+    
+    
+    
+                openUserEdit(uid, user);
 };
             row.appendChild(name);
             row.appendChild(editButton);
@@ -1527,6 +1531,9 @@ async function openUserEdit(uid, user) {
         if (value === null || value === undefined) {
             continue;
         }
+        if (key === "uid") {
+    continue;
+}
 
         const row = document.createElement("div");
         row.className = "user-edit-row";
