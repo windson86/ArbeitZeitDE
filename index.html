@@ -577,7 +577,10 @@ let authInitialized = false;
         }
 
         window.currentUserRole = data.role;
-        
+        if (data.role === "user") {
+    document.getElementById("userManagementButton").style.display = "none";
+    document.getElementById("positionManagementButton").style.display = "none";
+}
 
         console.log("Level korisnika:", window.currentUserRole);
 
