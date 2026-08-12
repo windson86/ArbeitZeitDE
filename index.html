@@ -183,7 +183,56 @@ flex-basis: 100%;
     padding: 10px 14px;
     background: #555;
 }
+.user-edit-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #ddd;
+}
 
+.user-edit-row label {
+    flex: 0 0 90px;
+    font-weight: bold;
+}
+
+.user-edit-row span {
+    flex: 1;
+    min-width: 0;
+    word-break: break-word;
+}
+
+.user-edit-row input,
+.user-edit-row select {
+    flex: 1;
+    width: auto;
+    margin: 0;
+    padding: 10px;
+    font-size: 16px;
+    box-sizing: border-box;
+}
+
+.user-edit-row .user-edit-button {
+    flex: 0 0 auto;
+    min-width: 90px;
+    padding: 10px 12px;
+}
+
+#userEditForm > .admin {
+    width: 55px;
+    min-width: 55px;
+    margin: 15px auto 5px;
+    padding: 12px;
+    display: block;
+}
+
+#userEditModal .user-modal-content {
+    max-width: 600px;
+}
+
+#userEditModal .user-close-button {
+    margin-top: 20px;
+}
 .user-close-button {
     width: 100%;
     margin-top: 15px;
@@ -326,6 +375,13 @@ onclick="loadMemory()">
     👥 KORISNICI
 </button>
 
+<button
+    class="admin"
+    id="positionManagementButton"
+    onclick="openPositionManagement()">
+    🏢 POZICIJE
+</button>
+
 </div>
 
 <div id="status" class="status"></div>
@@ -384,32 +440,88 @@ onclick="loadMemory()">
 
         <div id="userEditForm">
 
-            <label>Role</label>
-            <select id="editRole">
-                <option value="">Učitavanje...</option>
-            </select>
+            <div class="user-edit-row">
+                <label>E-mail:</label>
+                <span id="editEmailValue">-</span>
+                <button type="button" class="user-edit-button">
+                    IZMIJENI
+                </button>
+            </div>
 
-            <label>Adresa</label>
-            <input
-                type="text"
-                id="editAddress"
-                placeholder="Adresa"
-            >
+            <div class="user-edit-row">
+                <label>Ime:</label>
+                <span id="editFirstNameValue">-</span>
+                <button type="button" class="user-edit-button">
+                    IZMIJENI
+                </button>
+            </div>
 
-            <label>Posao</label>
-            <select id="editJob">
-                <option value="">Odaberi posao</option>
-                <option value="Električar">Električar</option>
-                <option value="Mehaničar">Mehaničar</option>
-            </select>
+            <div class="user-edit-row">
+                <label>Prezime:</label>
+                <span id="editLastNameValue">-</span>
+                <button type="button" class="user-edit-button">
+                    IZMIJENI
+                </button>
+            </div>
 
-            <label>Oblast</label>
-            <select id="editJobArea">
-                <option value="">Odaberi oblast</option>
-                <option value="Elektroinstalacije">Elektroinstalacije</option>
-                <option value="KNX">KNX</option>
-                <option value="Industrija">Industrija</option>
-            </select>
+            <div class="user-edit-row">
+                <label>Role:</label>
+                <span id="editRoleValue">-</span>
+
+                <select id="editRole">
+                    <option value="">Učitavanje...</option>
+                </select>
+
+                <button type="button" class="user-edit-button">
+                    SPREMI
+                </button>
+            </div>
+
+            <div class="user-edit-row">
+                <label>Adresa:</label>
+                <span id="editAddressValue">-</span>
+
+                <input
+                    type="text"
+                    id="editAddress"
+                    placeholder="Adresa"
+                >
+
+                <button type="button" class="user-edit-button">
+                    SPREMI
+                </button>
+            </div>
+
+            <div class="user-edit-row">
+                <label>Posao:</label>
+                <span id="editJobValue">-</span>
+
+                <select id="editJob">
+                    <option value="">Odaberi posao</option>
+                    <option value="Električar">Električar</option>
+                    <option value="Mehaničar">Mehaničar</option>
+                </select>
+
+                <button type="button" class="user-edit-button">
+                    SPREMI
+                </button>
+            </div>
+
+            <div class="user-edit-row">
+                <label>Oblast:</label>
+                <span id="editJobAreaValue">-</span>
+
+                <select id="editJobArea">
+                    <option value="">Odaberi oblast</option>
+                    <option value="Elektroinstalacije">Elektroinstalacije</option>
+                    <option value="KNX">KNX</option>
+                    <option value="Industrija">Industrija</option>
+                </select>
+
+                <button type="button" class="user-edit-button">
+                    SPREMI
+                </button>
+            </div>
 
             <button
                 type="button"
@@ -419,11 +531,7 @@ onclick="loadMemory()">
             </button>
 
         </div>
-        <button
-        class="user-close-button"
-        onclick="saveUserEdit()">
-          SPREMI
-          </button>
+
         <button
             class="user-close-button"
             onclick="closeUserEdit()">
@@ -431,6 +539,7 @@ onclick="loadMemory()">
         </button>
 
     </div>
+
 </div>
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
@@ -1234,19 +1343,107 @@ async function openUserManagement() {
     }
 }
 
+async function openPositionManagement() {
+
+    document.getElementById("positionManagementModal").style.display = "flex";
+
+    await loadPositions();
+}
+
+async function loadPositions() {
+
+    const positionList =
+        document.getElementById("positionList");
+
+    positionList.innerHTML =
+        "Učitavam pozicije...";
+
+    try {
+
+        const response = await fetch(
+            `${FIREBASE_URL}/positions.json`
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "Nije moguće dohvatiti pozicije."
+            );
+        }
+
+        const data = await response.json();
+
+        positionList.innerHTML = "";
+
+        if (!data) {
+            positionList.textContent =
+                "Nema dostupnih pozicija.";
+            return;
+        }
+
+        Object.entries(data).forEach(
+            ([positionKey, positionName]) => {
+
+                const row =
+                    document.createElement("div");
+
+                row.textContent = positionName;
+
+                positionList.appendChild(row);
+            }
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Greška pri učitavanju pozicija:",
+            error
+        );
+
+        positionList.textContent =
+            "Greška pri učitavanju pozicija.";
+    }
+}
+
+function closePositionManagement() {
+
+    document.getElementById(
+        "positionManagementModal"
+    ).style.display = "none";
+}
 
 function openUserEdit(uid, user) {
-      window.editingUserId = uid;
+
+    window.editingUserId = uid;
+
+    const form = document.getElementById("userEditForm");
+
+    form.innerHTML = "";
+
+    for (const key in user) {
+
+        const value = user[key];
+
+        if (value === null || value === undefined || value === "") {
+            continue;
+        }
+
+        const row = document.createElement("div");
+
+        const label = document.createElement("label");
+        label.textContent = key;
+
+        const input = document.createElement("input");
+        input.type = "text";
+        input.value = value;
+        input.dataset.key = key;
+
+        row.appendChild(label);
+        row.appendChild(input);
+
+        form.appendChild(row);
+    }
+
     document.getElementById("userEditModal").style.display = "flex";
-document.getElementById("editRole").value = user.role || "";
-    document.getElementById("editAddress").value =
-        user.address || "";
-
-    document.getElementById("editJob").value =
-        user.job || "";
-
-    document.getElementById("editJobArea").value =
-        user.jobArea || "";
 }
 
 function openNewUser() {
