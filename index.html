@@ -1421,16 +1421,18 @@ async function loadPositions() {
         }
 
         Object.entries(data).forEach(
-            ([positionKey, positionName]) => {
+    ([positionKey, positionName]) => {
 
-                const row =
-                    document.createElement("div");
+        const input =
+            document.createElement("input");
 
-                row.textContent = positionName;
+        input.type = "text";
+        input.value = positionName;
+        input.dataset.key = positionKey;
 
-                positionList.appendChild(row);
-            }
-        );
+        positionList.appendChild(input);
+    }
+);
 
     } catch (error) {
 
@@ -1441,6 +1443,83 @@ async function loadPositions() {
 
         positionList.textContent =
             "Greška pri učitavanju pozicija.";
+    }
+}
+
+function addPosition() {
+
+    const positionList =
+        document.getElementById("positionList");
+
+    const input =
+        document.createElement("input");
+
+    input.type = "text";
+    input.placeholder = "Nova pozicija";
+
+    positionList.appendChild(input);
+
+    input.focus();
+}
+
+async function savePositions() {
+
+    const positionList =
+        document.getElementById("positionList");
+
+    const inputs =
+        positionList.querySelectorAll("input");
+
+    const positions = {};
+
+    inputs.forEach((input, index) => {
+
+        const positionName =
+            input.value.trim();
+
+        if (!positionName) {
+            return;
+        }
+
+        const key =
+            input.dataset.key || "position_" + Date.now() + "_" + index;
+
+        positions[key] = positionName;
+    });
+
+    try {
+
+        const response = await fetch(
+            `${FIREBASE_URL}/positions.json`,
+            {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(positions)
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "Pozicije nije moguće spremiti."
+            );
+        }
+
+        alert("Pozicije su spremljene.");
+
+        await loadPositions();
+
+    } catch (error) {
+
+        console.error(
+            "Greška pri spremanju pozicija:",
+            error
+        );
+
+        alert(
+            "Nije moguće spremiti pozicije."
+        );
     }
 }
 
