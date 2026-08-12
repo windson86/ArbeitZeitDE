@@ -1250,7 +1250,44 @@ function openNewUser() {
     document.getElementById("editJob").value = "";
     document.getElementById("editJobArea").value = "";
 }
+async function loadRoles() {
+    try {
+        const response = await fetch(
+            `${FIREBASE_URL}/roles.json`
+        );
 
+        if (!response.ok) {
+            throw new Error("Nije moguće dohvatiti role.");
+        }
+
+        const data = await response.json();
+
+        const roleSelect = document.getElementById("editRole");
+
+        roleSelect.innerHTML = "";
+
+        if (!data) {
+            roleSelect.innerHTML =
+                '<option value="">Nema dostupnih rola</option>';
+            return;
+        }
+
+        Object.entries(data).forEach(([roleName, roleData]) => {
+            const option = document.createElement("option");
+
+            option.value = roleName;
+            option.textContent = roleName;
+
+            roleSelect.appendChild(option);
+        });
+
+    } catch (error) {
+        console.error("Greška pri učitavanju rola:", error);
+
+        document.getElementById("editRole").innerHTML =
+            '<option value="">Greška pri učitavanju</option>';
+    }
+}
 
 function closeUserManagement() {
     document.getElementById("userManagementModal").style.display = "none";
