@@ -442,18 +442,30 @@ onclick="loadMemory()">
             Učitavam pozicije...
         </div>
 
-        <button
-            type="button"
-            class="admin"
-            onclick="addPosition()">
-            +
-        </button>
+<button
+    type="button"
+    class="admin"
+    onclick="addPosition()">
+    +
+</button>
 
-        <button
-            class="user-close-button"
-            onclick="closePositionManagement()">
-            ZATVORI
-        </button>
+<div style="display: flex; gap: 10px;">
+
+    <button
+        type="button"
+        class="user-close-button"
+        onclick="savePositions()">
+        SPREMI
+    </button>
+
+    <button
+        type="button"
+        class="user-close-button"
+        onclick="closePositionManagement()">
+        ZATVORI
+    </button>
+
+</div>
 
     </div>
 
