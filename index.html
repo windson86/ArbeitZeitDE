@@ -1253,7 +1253,7 @@ function openNewUser() {
 async function loadRoles() {
     try {
         const response = await fetch(
-            `${FIREBASE_URL}/roles.json`
+            `${FIREBASE_URL}/roles/roles.json`
         );
 
         if (!response.ok) {
