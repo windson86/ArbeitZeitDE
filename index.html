@@ -419,7 +419,11 @@ onclick="loadMemory()">
             </button>
 
         </div>
-
+        <button
+        class="user-close-button"
+        onclick="saveUserEdit()">
+          SPREMI
+          </button>
         <button
             class="user-close-button"
             onclick="closeUserEdit()">
@@ -1232,8 +1236,9 @@ async function openUserManagement() {
 
 
 function openUserEdit(uid, user) {
+      window.editingUserId = uid;
     document.getElementById("userEditModal").style.display = "flex";
-
+document.getElementById("editRole").value = user.role || "";
     document.getElementById("editAddress").value =
         user.address || "";
 
@@ -1289,9 +1294,50 @@ async function loadRoles() {
             '<option value="">Greška pri učitavanju</option>';
     }
 }
+async function saveUserEdit() {
+    if (!window.editingUserId) return;
 
+    const role = document.getElementById("editRole").value;
+    const address = document.getElementById("editAddress").value;
+    const job = document.getElementById("editJob").value;
+    const jobArea = document.getElementById("editJobArea").value;
+
+    try {
+        const response = await fetch(
+            `${FIREBASE_URL}/users/${window.editingUserId}.json`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    role: role,
+                    address: address,
+                    job: job,
+                    jobArea: jobArea
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Korisnika nije moguće spremiti.");
+        }
+
+        closeUserEdit();
+        await openUserManagement();
+
+    } catch (error) {
+        console.error("Greška pri spremanju korisnika:", error);
+        alert("Nije moguće spremiti korisnika.");
+    }
+}
+  
+  
 function closeUserManagement() {
     document.getElementById("userManagementModal").style.display = "none";
+}
+function closeUserEdit() {
+    document.getElementById("userEditModal").style.display = "none";
 }
 
 </script>
