@@ -390,6 +390,14 @@ onclick="loadMemory()">
     🏢 POZICIJE
 </button>
 
+<button
+    class="admin"
+    id="setupButton"
+    style="display: none;"
+    onclick="openSetup()">
+    ⚙️ SETUP
+</button>
+
 </div>
 
 <div id="status" class="status"></div>
@@ -474,6 +482,27 @@ onclick="loadMemory()">
     </button>
 
 </div>
+
+    </div>
+
+</div>
+
+
+<div id="setupModal" class="user-modal">
+
+    <div class="user-modal-content">
+
+        <h2>SETUP</h2>
+
+        <div id="setupContent">
+            SETUP
+        </div>
+
+        <button
+            class="user-close-button"
+            onclick="closeSetup()">
+            ZATVORI
+        </button>
 
     </div>
 
@@ -1374,6 +1403,15 @@ async function openUserManagement() {
         userList.textContent = "Greška pri učitavanju korisnika.";
     }
 }
+
+function openSetup() {
+    document.getElementById("setupModal").style.display = "flex";
+}
+
+function closeSetup() {
+    document.getElementById("setupModal").style.display = "none";
+}
+
 
 async function openPositionManagement() {
 
