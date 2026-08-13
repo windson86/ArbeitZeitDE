@@ -651,7 +651,23 @@ let authInitialized = false;
                 ".admin[data-permission]"
             );
 
+            console.log(
+    "Broj pronađenih admin gumba:",
+    adminButtons.length
+);
+
         adminButtons.forEach(button => {
+
+
+            console.log(
+    "Gumb:",
+    button.id,
+    "| dozvola:",
+    button.dataset.permission,
+    "| vrijednost:",
+    permissions[button.dataset.permission]
+);
+
 
             const permission =
                 button.dataset.permission;
