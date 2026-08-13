@@ -393,32 +393,8 @@ onclick="loadMemory()">
     ABMELDEN
 </button>
 
-<button
-    class="admin"
-    data-permission="userManagement"
-    id="userManagementButton"
-    style="display: none;"
-    onclick="openUserManagement()">
-    👥 KORISNICI
-</button>
 
-<button
-    class="admin"
-    data-permission="positionManagement"
-    style="display: none;"
-    id="positionManagementButton"
-    onclick="openPositionManagement()">
-    🏢 POZICIJE
-</button>
 
-<button
-    class="admin"
-    data-permission="setup"
-    id="setupButton"
-    style="display: none;"
-    onclick="openSetup()">
-    ⚙️ SETUP
-</button>
 
 </div>
 
@@ -1585,6 +1561,15 @@ async function loadSetupPermissions() {
             document.querySelectorAll(
                 ".admin[data-permission]"
             );
+
+            console.log("Pronađeni admin gumbi:", adminButtons.length);
+
+adminButtons.forEach(button => {
+    console.log(
+        button.id,
+        button.dataset.permission
+    );
+});
 
         adminButtons.forEach(button => {
 
