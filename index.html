@@ -616,6 +616,7 @@ let authInitialized = false;
       
       async function loadUserRole(userId) {
     try {
+
         const response = await fetch(
             `${FIREBASE_URL}/users/${userId}.json`
         );
@@ -628,24 +629,56 @@ let authInitialized = false;
 
         if (!data || !data.role) {
             window.currentUserRole = null;
-            console.log("Korisnik nema dodijeljen level.");
+            console.log("Korisnik nema dodijeljenu rolu.");
             return;
         }
 
         window.currentUserRole = data.role;
-        if (data.role === "user") {
-    document.getElementById("userManagementButton").style.display = "none";
-    document.getElementById("positionManagementButton").style.display = "none";
-}
 
-if (data.role === "programer") {
-    document.getElementById("setupButton").style.display = "block";
-}
+        const permissionsResponse = await fetch(
+            `${FIREBASE_URL}/permissions/${data.role}.json`
+        );
 
-        console.log("Level korisnika:", window.currentUserRole);
+        let permissions = {};
+
+        if (permissionsResponse.ok) {
+            permissions =
+                await permissionsResponse.json() || {};
+        }
+
+        const adminButtons =
+            document.querySelectorAll(
+                ".admin[data-permission]"
+            );
+
+        adminButtons.forEach(button => {
+
+            const permission =
+                button.dataset.permission;
+
+            button.style.display =
+                permissions[permission] === true
+                    ? "block"
+                    : "none";
+        });
+
+        console.log(
+            "Role korisnika:",
+            window.currentUserRole
+        );
+
+        console.log(
+            "Dozvole korisnika:",
+            permissions
+        );
 
     } catch (error) {
-        console.error("Greška pri dohvaćanju levela:", error);
+
+        console.error(
+            "Greška pri dohvaćanju role/dozvola:",
+            error
+        );
+
         window.currentUserRole = null;
     }
 }
@@ -1562,14 +1595,7 @@ async function loadSetupPermissions() {
                 ".admin[data-permission]"
             );
 
-            console.log("Pronađeni admin gumbi:", adminButtons.length);
-
-adminButtons.forEach(button => {
-    console.log(
-        button.id,
-        button.dataset.permission
-    );
-});
+            
 
         adminButtons.forEach(button => {
 
