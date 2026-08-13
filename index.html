@@ -1633,6 +1633,60 @@ async function loadSetupPermissions() {
     }
 }
 
+async function saveSetupPermissions() {
+
+    const role =
+        document.getElementById("setupRoleSelect").value;
+
+    if (!role) {
+        alert("Prvo odaberite ulogu.");
+        return;
+    }
+
+    const checkboxes =
+        document.querySelectorAll(
+            "#setupPermissionList input[type='checkbox']"
+        );
+
+    const permissions = {};
+
+    checkboxes.forEach(checkbox => {
+        permissions[checkbox.dataset.permission] =
+            checkbox.checked;
+    });
+
+    try {
+
+        const response = await fetch(
+            `${FIREBASE_URL}/permissions/${role}.json`,
+            {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(permissions)
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "Nije moguće spremiti permissions."
+            );
+        }
+
+        alert("Dozvole su spremljene.");
+
+    } catch (error) {
+
+        console.error(
+            "Greška pri spremanju permissionsa:",
+            error
+        );
+
+        alert("Greška pri spremanju dozvola.");
+    }
+}
+
 
 
 function closeSetup() {
