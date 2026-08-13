@@ -286,6 +286,25 @@ font-weight: bold;
 color: #d62828;
 font-weight: bold;
 }
+
+/* Processing overlay */
+.processing-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 9999;
+    justify-content: center;
+    align-items: center;
+}
+
+.processing-box {
+    background: white;
+    padding: 20px 30px;
+    border-radius: 10px;
+    text-align: center;
+}
+
 </style>
 </head>
 
@@ -566,6 +585,15 @@ onclick="loadMemory()">
     </div>
 
 </div>
+
+<div id="processingModal" class="processing-modal">
+    <div class="processing-box">
+        <div id="processingText"></div>
+    </div>
+</div>
+
+
+
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
 import {
@@ -792,6 +820,37 @@ window.logout = async function() {
 </script>
 <script>
 
+function showProcessing(text) {
+    document.getElementById("processingText").textContent = text;
+    document.getElementById("processingModal").style.display = "flex";
+}
+
+function hideProcessing() {
+    document.getElementById("processingModal").style.display = "none";
+}
+
+async function processing(text, action) {
+    const startTime = Date.now();
+
+    showProcessing(text);
+
+    try {
+        return await action();
+    } finally {
+        const elapsed = Date.now() - startTime;
+        const remaining = 150 - elapsed;
+
+        if (remaining > 0) {
+            await new Promise(resolve => setTimeout(resolve, remaining));
+        }
+
+        hideProcessing();
+    }
+}
+
+
+
+
 /*
  * Firebase Realtime Database
  * Podaci se spremaju na server, ne u browser.
@@ -1001,10 +1060,17 @@ status.textContent = message;
 status.style.color = error ? "#d62828" : "#555";
 }
 
+
+
 async function addRecord(type, pauseMinutes = null) {
 
 const user = window.currentUser;
 
+
+const processingText =
+    type === "START" ? "Pokretanje rada..." :
+    type === "STOP" ? "Zaustavljanje rada..." :
+    "Spremanje...";
 
 if (!user) {
     alert("Niste prijavljeni.");
@@ -1013,6 +1079,10 @@ if (!user) {
   
 
 const userId = user.uid;
+
+
+await processing(processingText, async () => {
+
 
 if (type === "START" && workActive) {
     return;
@@ -1205,8 +1275,10 @@ setStatus("Greška pri spremanju u memoriju.", true);
 alert("Nije moguće spremiti zapis u Firebase.");
 
 }
-
+});
 }
+
+
 function togglePause() {
 
     const button = document.getElementById("pauseButton");
