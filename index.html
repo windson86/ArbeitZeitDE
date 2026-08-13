@@ -1575,6 +1575,8 @@ async function loadSetupPermissions() {
             throw new Error("Nije moguće dohvatiti permissions.");
         }
 
+        const permissions = await response.json();
+
         //test sync
 
 
@@ -1606,8 +1608,7 @@ async function loadSetupPermissions() {
 
             checkbox.dataset.permission =
                 button.dataset.permission;
-            checkbox.checked =
-            permissions[button.dataset.permission] === true;
+            
 
             checkbox.checked =
                 permissions &&
