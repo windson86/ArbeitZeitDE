@@ -25,9 +25,8 @@ function t(key) {
     return translations[currentLanguage][key] || key;
 }
 
-function changeLanguage() {
-    currentLanguage =
-        document.getElementById("languageSelect").value;
+function changeLanguage(lang) {
+    currentLanguage = lang;
 
     console.log("Odabrani jezik:", currentLanguage);
 }
