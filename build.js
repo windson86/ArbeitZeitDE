@@ -14,5 +14,6 @@ const html = source.replaceAll("1.0.x", version);
 fs.mkdirSync("dist", { recursive: true });
 
 fs.writeFileSync("dist/index.html", html);
+fs.copyFileSync("languages.js", "dist/languages.js");
 
 console.log(`ArbeitsZeit version: ${version}`);
