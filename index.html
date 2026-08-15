@@ -775,15 +775,7 @@ let authInitialized = false;
                     : "none";
         });
 
-        console.log(
-            "Role korisnika:",
-            window.currentUserRole
-        );
-
-        console.log(
-            "Dozvole korisnika:",
-            permissions
-        );
+       
 
     } catch (error) {
 
@@ -872,10 +864,7 @@ window.loginWithGoogle = async function() {
 
         } else {
 
-            console.log(
-                "Google korisnik već postoji u users:",
-                user.uid
-            );
+          
         }
 
         status.textContent = "Anmeldung erfolgreich!";
