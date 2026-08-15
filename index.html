@@ -1253,59 +1253,7 @@ address = await getAddressFromCoordinates(
     location.longitude
 );
 
-async function checkWorkState(userId) {
-    try {
-        const response = await fetch(
-            `${FIREBASE_URL}/memory.json`
-        );
 
-        if (!response.ok) {
-            throw new Error("Firebase nije vratio podatke.");
-        }
-
-        const data = await response.json();
-
-        if (!data) {
-            workActive = false;
-            console.log("Nema zapisa - korisnik ne radi.");
-            return;
-        }
-
-        const entries = Object.values(data);
-
-        const userEntries = entries.filter(record =>
-            record.userId === userId
-        );
-
-        if (userEntries.length === 0) {
-            workActive = false;
-            console.log("Nema zapisa za ovog korisnika.");
-            return;
-        }
-
-        userEntries.sort((a, b) =>
-            (b.timestamp || 0) - (a.timestamp || 0)
-        );
-
-        const latestRecord = userEntries[0];
-
-        if (latestRecord.type === "STOP") {
-            workActive = false;
-
-            console.log("Korisnik NE RADI. Zadnji zapis: STOP");
-        } else {
-            workActive = true;
-
-            console.log(
-                "Korisnik RADI. Zadnji zapis:",
-                latestRecord.type
-            );
-        }
-
-    } catch (error) {
-        console.error("Greška pri provjeri rada:", error);
-    }
-}
 
 console.log("Adresa:", address);
 
