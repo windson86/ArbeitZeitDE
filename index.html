@@ -381,17 +381,30 @@ font-weight: bold;
     text-align: center;
 }
 
+
+
 .language-flags {
     display: flex;
     justify-content: flex-end;
-    gap: 4px;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
 }
 
 .language-flags button {
     flex: 0 0 auto;
-    padding: 2px;
+    width: auto;
+    min-width: 28px;
+    height: 28px;
+    padding: 0;
+    margin: 0;
     background: transparent;
-    font-size: 18px;
+    color: #222;
+    border: none;
+    border-radius: 0;
+    font-size: 20px;
+    line-height: 28px;
+    cursor: pointer;
 }
 
 .user-delete-button {
@@ -463,11 +476,23 @@ font-weight: bold;
 
 <h1>ArbeitsZeit</h1>
 
+
 <div class="language-flags">
-    <button id="languageDeButton" onclick="changeLanguage('de')">🇩🇪</button>
-    <button id="languageHrButton" onclick="changeLanguage('hr')">🇭🇷</button>
-    <button id="languageEnButton" onclick="changeLanguage('en')">🇬🇧</button>
+
+    <button id="languageDeButton" onclick="changeLanguage('de')">
+        <img src="https://flagcdn.com/24x18/de.png" alt="DE">
+    </button>
+
+    <button id="languageHrButton" onclick="changeLanguage('hr')">
+        <img src="https://flagcdn.com/24x18/hr.png" alt="HR">
+    </button>
+
+    <button id="languageEnButton" onclick="changeLanguage('en')">
+        <img src="https://flagcdn.com/24x18/gb.png" alt="EN">
+    </button>
+
 </div>
+
 
 <div class="version">
     1.0.x
