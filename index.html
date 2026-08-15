@@ -335,7 +335,7 @@ font-weight: bold;
         <p>Anmelden</p>
 
 <div class="version">
-    1.0.x
+    Version 1.0.x | Push #x
 </div>
         <input
             type="email"
@@ -643,6 +643,7 @@ onclick="loadMemory()">
 import {
     getAuth,
     signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
     signInWithRedirect,
     signInWithPopup,
     getRedirectResult,
@@ -664,6 +665,22 @@ import {
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
+
+        const secondaryApp = initializeApp(firebaseConfig, "Secondary");
+const secondaryAuth = getAuth(secondaryApp);
+
+window.createManualFirebaseUser = async function(email, password) {
+    return await createUserWithEmailAndPassword(
+        secondaryAuth,
+        email,
+        password
+    );
+};
+
+window.logoutManualFirebaseUser = async function() {
+    await signOut(secondaryAuth);
+};
+
     const googleProvider = new GoogleAuthProvider();
     getRedirectResult(auth)
     .then((result) => {
@@ -2015,13 +2032,151 @@ console.log("NAPRAVLJEN ELEMENT:", key, input.tagName);
     document.getElementById("userEditModal").style.display = "flex";
 }
 
-function openNewUser() {
-    document.getElementById("userEditModal").style.display = "flex";
+async function openNewUser() {
 
-    document.getElementById("editAddress").value = "";
-    document.getElementById("editJob").value = "";
-    document.getElementById("editJobArea").value = "";
+    window.userEditMode = "new";
+    window.editingUserId = null;
+    window.editingUser = null;
+
+    const fields = document.getElementById("userEditFields");
+    fields.innerHTML = "";
+
+    try {
+
+        // FIRST NAME
+        const firstNameRow = document.createElement("div");
+        firstNameRow.className = "user-edit-row";
+
+        const firstNameLabel = document.createElement("label");
+        firstNameLabel.textContent = "firstName *:";
+
+        const firstNameInput = document.createElement("input");
+        firstNameInput.type = "text";
+        firstNameInput.dataset.key = "firstName";
+        firstNameInput.required = true;
+
+        firstNameRow.appendChild(firstNameLabel);
+        firstNameRow.appendChild(firstNameInput);
+        fields.appendChild(firstNameRow);
+
+
+        // LAST NAME
+        const lastNameRow = document.createElement("div");
+        lastNameRow.className = "user-edit-row";
+
+        const lastNameLabel = document.createElement("label");
+        lastNameLabel.textContent = "lastName *:";
+
+        const lastNameInput = document.createElement("input");
+        lastNameInput.type = "text";
+        lastNameInput.dataset.key = "lastName";
+        lastNameInput.required = true;
+
+        lastNameRow.appendChild(lastNameLabel);
+        lastNameRow.appendChild(lastNameInput);
+        fields.appendChild(lastNameRow);
+
+
+        // EMAIL
+        const emailRow = document.createElement("div");
+        emailRow.className = "user-edit-row";
+
+        const emailLabel = document.createElement("label");
+        emailLabel.textContent = "email *:";
+
+        const emailInput = document.createElement("input");
+        emailInput.type = "email";
+        emailInput.dataset.key = "email";
+        emailInput.required = true;
+
+        emailRow.appendChild(emailLabel);
+        emailRow.appendChild(emailInput);
+        fields.appendChild(emailRow);
+
+
+        // PASSWORD
+        const passwordRow = document.createElement("div");
+        passwordRow.className = "user-edit-row";
+
+        const passwordLabel = document.createElement("label");
+        passwordLabel.textContent = "password *:";
+
+        const passwordInput = document.createElement("input");
+        passwordInput.type = "password";
+        passwordInput.dataset.key = "password";
+        passwordInput.required = true;
+        passwordInput.minLength = 8;
+
+        passwordRow.appendChild(passwordLabel);
+        passwordRow.appendChild(passwordInput);
+        fields.appendChild(passwordRow);
+
+
+        // POSITION
+        const positionRow = document.createElement("div");
+        positionRow.className = "user-edit-row";
+
+        const positionLabel = document.createElement("label");
+        positionLabel.textContent = "position *:";
+
+        const positionSelect = document.createElement("select");
+        positionSelect.dataset.key = "position";
+        positionSelect.required = true;
+
+        const emptyOption = document.createElement("option");
+        emptyOption.value = "";
+        emptyOption.textContent = "Odaberi poziciju";
+
+        positionSelect.appendChild(emptyOption);
+
+        const positionsResponse = await fetch(
+            `${FIREBASE_URL}/positions.json`
+        );
+
+        if (!positionsResponse.ok) {
+            throw new Error("Nije moguće dohvatiti pozicije.");
+        }
+
+        const positions = await positionsResponse.json();
+
+        Object.entries(positions || {}).forEach(
+            ([positionKey, positionValue]) => {
+
+                const option = document.createElement("option");
+
+                option.value =
+                    typeof positionValue === "object"
+                        ? positionValue.value
+                        : positionValue;
+
+                option.textContent = option.value;
+
+                positionSelect.appendChild(option);
+            }
+        );
+
+        positionRow.appendChild(positionLabel);
+        positionRow.appendChild(positionSelect);
+        fields.appendChild(positionRow);
+
+
+        document.getElementById(
+            "userEditModal"
+        ).style.display = "flex";
+
+    } catch (error) {
+
+        console.error(
+            "Greška pri otvaranju novog korisnika:",
+            error
+        );
+
+        alert(error.message);
+    }
 }
+
+
+
 async function loadRoles() {
     try {
         const response = await fetch(
