@@ -4,7 +4,7 @@ window.translations = {
         startButton: "🟢 START",
         stopButton: "🔴 STOP",
         pauseButton: "🟠 PAUSE",
-        memoryButton: "🧠 MEINE ZEIT",
+        memoryButton: "🕒 MEINE ZEIT",
         logoutButton: "ABMELDEN",
 
         userManagementButton: "👥 BENUTZER",
@@ -23,14 +23,19 @@ window.translations = {
         closeSetupButton: "SCHLIESSEN",
 
         closeUserEditButton: "SCHLIESSEN",
-        saveUserEditButton: "SPEICHERN"
+        saveUserEditButton: "SPEICHERN",
+
+        todayTitle: "HEUTE",
+        todayArrivalLabel: "Arbeitsbeginn",
+        todayPauseLabel: "Pause",
+        todayDepartureLabel: "Arbeitsende"
     },
 
     hr: {
         startButton: "🟢 POČETAK",
         stopButton: "🔴 STOP",
         pauseButton: "🟠 PAUZA",
-        memoryButton: "🧠 MOJE VRIJEME",
+        memoryButton: "🕒 MOJE VRIJEME",
         logoutButton: "ODJAVA",
 
         userManagementButton: "👥 KORISNICI",
@@ -49,14 +54,19 @@ window.translations = {
         closeSetupButton: "ZATVORI",
 
         closeUserEditButton: "ZATVORI",
-        saveUserEditButton: "SPREMI"
+        saveUserEditButton: "SPREMI",
+
+        todayTitle: "DANAS",
+        todayArrivalLabel: "Dolazak",
+        todayPauseLabel: "Pauza",
+        todayDepartureLabel: "Odlazak"
     },
 
     en: {
         startButton: "🟢 START",
         stopButton: "🔴 STOP",
         pauseButton: "🟠 BREAK",
-        memoryButton: "🧠 MY TIME",
+        memoryButton: "🕒 MY TIME",
         logoutButton: "LOG OUT",
 
         userManagementButton: "👥 USERS",
@@ -75,7 +85,12 @@ window.translations = {
         closeSetupButton: "CLOSE",
 
         closeUserEditButton: "CLOSE",
-        saveUserEditButton: "SAVE"
+        saveUserEditButton: "SAVE",
+
+        todayTitle: "TODAY",
+        todayArrivalLabel: "Arrival",
+        todayPauseLabel: "Break",
+        todayDepartureLabel: "Departure"
     }
 
 };
@@ -91,15 +106,15 @@ function t(key) {
 
 function applyLanguage(lang) {
 
-  const language = window.translations[lang];
+    const language = window.translations[lang];
 
     if (!language) {
         console.error("Nepoznat jezik:", lang);
         return;
     }
-        window.currentLanguage = lang;
 
-        
+    window.currentLanguage = lang;
+
     Object.entries(language).forEach(([id, text]) => {
 
         const element = document.getElementById(id);
@@ -114,11 +129,10 @@ function applyLanguage(lang) {
 
 async function changeLanguage(lang) {
 
-  window.currentLanguage = lang;
+    window.currentLanguage = lang;
 
-    // Odmah promijeni sve gumbe
+    // Odmah promijeni tekst aplikacije
     applyLanguage(lang);
-
 
     // Ako je korisnik prijavljen, spremi jezik u Firebase
     if (window.currentUser) {
@@ -141,11 +155,6 @@ async function changeLanguage(lang) {
             if (!response.ok) {
                 throw new Error("Greška pri spremanju jezika.");
             }
-
-            console.log(
-                "Preferred language spremljen:",
-                lang
-            );
 
         } catch (error) {
 

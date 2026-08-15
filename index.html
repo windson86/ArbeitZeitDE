@@ -8,7 +8,7 @@
 
 <style>
 body {
-  
+
   .login-screen {
     position: fixed;
     inset: 0;
@@ -28,9 +28,6 @@ body {
     box-sizing: border-box;
     text-align: center;
 }
-
-
-
 
 .login-box h2 {
     margin-bottom: 5px;
@@ -130,15 +127,94 @@ background: #d62828;
 
 .memory {
 background: #555;
-flex-basis: 100%;
 }
+
 .logout {
     background: #777;
-    flex-basis: 100%;
+    width: 100%;
+    margin-top: 10px;
 }
+
 .admin {
     background: #444;
-    flex-basis: 100%;
+}
+
+.work-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.work-buttons button {
+    width: 100%;
+    flex: none;
+}
+
+.today-card {
+    margin-top: 22px;
+    padding: 16px 18px;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    background: #fafafa;
+}
+
+.today-title {
+    text-align: center;
+    font-weight: bold;
+    font-size: 15px;
+    margin-bottom: 12px;
+    color: #444;
+}
+
+.today-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 8px 0;
+    border-bottom: 1px solid #e6e6e6;
+}
+
+.today-row:last-child {
+    border-bottom: none;
+}
+
+.today-label {
+    font-weight: bold;
+    color: #444;
+}
+
+.today-value {
+    text-align: right;
+    color: #222;
+}
+
+.memory-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 18px 0;
+}
+
+.memory-wrap .memory {
+    width: 70%;
+    flex: none;
+}
+
+.admin-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.admin-grid .admin {
+    width: 100%;
+}
+
+#setupButton {
+    grid-column: 1 / -1;
+    width: 50%;
+    justify-self: center;
 }
 
 .user-modal {
@@ -213,7 +289,6 @@ flex-basis: 100%;
     box-sizing: border-box;
 }
 
-
 .user-edit-row .user-edit-button {
     flex: 0 0 auto;
     min-width: 90px;
@@ -252,6 +327,7 @@ font-size: 14px;
 }
 
 .output {
+display: none;
 margin-top: 25px;
 overflow-x: auto;
 }
@@ -318,7 +394,6 @@ font-weight: bold;
     font-size: 18px;
 }
 
-
 .user-delete-button {
     flex: 0 0 auto;
     width: 42px;
@@ -342,13 +417,9 @@ font-weight: bold;
 
 <body>
 
-
-
-
 <div id="loginScreen" class="login-screen">
 
     <div class="login-box">
-
 
         <h2>ArbeitsZeit</h2>
         <p>Anmelden</p>
@@ -387,29 +458,24 @@ font-weight: bold;
     </div>
 
 </div>
+
 <div class="app">
 
 <h1>ArbeitsZeit</h1>
+
 <div class="language-flags">
-    <button 
-    id="languageDeButton"
-    onclick="changeLanguage('de')">🇩🇪
-</button>
-    <button 
-    id="languageHrButton"
-    onclick="changeLanguage('hr')">🇭🇷</button>
-    <button 
-    id="languageEnButton"
-    onclick="changeLanguage('en')">🇬🇧</button>
+    <button id="languageDeButton" onclick="changeLanguage('de')">🇩🇪</button>
+    <button id="languageHrButton" onclick="changeLanguage('hr')">🇭🇷</button>
+    <button id="languageEnButton" onclick="changeLanguage('en')">🇬🇧</button>
 </div>
+
 <div class="version">
     1.0.x
 </div>
+
 <div id="userInfo" class="user-info"></div>
 
-
-
-<div class="buttons">
+<div class="work-buttons">
 
 <button
 class="start"
@@ -424,26 +490,45 @@ id="stopButton"
 onclick="addRecord('STOP')">
 🔴 STOP
 </button>
+
 <button
 class="pause"
 id="pauseButton"
 onclick="togglePause()">
 🟠 PAUZA
 </button>
-<button
-class="memory"
-id="memoryButton"
-onclick="loadMemory()">
 
-🧠 MEINE ZEIT
+</div>
 
-</button>
-<button
-    class="logout"
-    id="logoutButton"
-    onclick="logout()">
-    ABMELDEN
-</button>
+<div class="today-card">
+    <div class="today-title" id="todayTitle">DANAS</div>
+
+    <div class="today-row">
+        <span class="today-label" id="todayArrivalLabel">Dolazak</span>
+        <span class="today-value" id="todayArrival">—</span>
+    </div>
+
+    <div class="today-row">
+        <span class="today-label" id="todayPauseLabel">Pauza</span>
+        <span class="today-value" id="todayPause">—</span>
+    </div>
+
+    <div class="today-row">
+        <span class="today-label" id="todayDepartureLabel">Odlazak</span>
+        <span class="today-value" id="todayDeparture">—</span>
+    </div>
+</div>
+
+<div class="memory-wrap">
+    <button
+        class="memory"
+        id="memoryButton"
+        onclick="loadMemory()">
+        🕒 MEINE ZEIT
+    </button>
+</div>
+
+<div class="admin-grid">
 
 <button
     class="admin"
@@ -472,21 +557,27 @@ onclick="loadMemory()">
     ⚙️ SETUP
 </button>
 
-
 </div>
+
+<button
+    class="logout"
+    id="logoutButton"
+    onclick="logout()">
+    ABMELDEN
+</button>
 
 <div id="status" class="status"></div>
 
+<!-- Stara tablica ostaje u DOM-u jer je postojeći JS koristi.
+     Za sada je skrivena; kasnije je možemo pretvoriti u MEINE ZEIT pregled. -->
 <div class="output">
 
 <table>
 <thead>
 <tr>
-
 <th>Datum</th>
 <th>Meldung</th>
 <th>Lokacija</th>
-
 </tr>
 </thead>
 
@@ -498,6 +589,7 @@ onclick="loadMemory()">
 </div>
 
 </div>
+
 <div id="userManagementModal" class="user-modal">
 
     <div class="user-modal-content">
@@ -567,14 +659,12 @@ onclick="loadMemory()">
 
 </div>
 
-
 <div id="setupModal" class="user-modal">
 
     <div class="user-modal-content">
 
         <h2>SETUP</h2>
 
-        
         <div id="setupContent">
 
     <label for="setupRoleSelect">Uloga:</label>
@@ -596,7 +686,6 @@ onclick="loadMemory()">
     </button>
 
 </div>
-        
 
         <button
             class="user-close-button"
@@ -609,23 +698,16 @@ onclick="loadMemory()">
 
 </div>
 
-
 <div id="userEditModal" class="user-modal">
 
     <div class="user-modal-content">
 
         <h2>UREĐIVANJE KORISNIKA</h2>
 
-        <!-- Gumb za dodavanje novog podatka -->
         <button type="button" id="addUserParameterButton" onclick="addUserParameter()">+</button>
 
-        <!--
-            Ovdje JavaScript nakon otvaranja Usera
-            dinamički dodaje postojeće podatke.
-        -->
         <div id="userEditFields"></div>
 
-        <!-- Završni gumbi -->
         <div class="user-edit-buttons">
 
             <button
@@ -648,18 +730,16 @@ onclick="loadMemory()">
 
 </div>
 
-
-
 <div id="processingModal" class="processing-modal">
     <div class="processing-box">
         <div id="processingText"></div>
     </div>
 </div>
 
-
 <script src="languages.js"></script>
+
 <script type="module">
-  
+
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
 import {
     getAuth,
@@ -687,7 +767,7 @@ import {
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 
-        const secondaryApp = initializeApp(firebaseConfig, "Secondary");
+const secondaryApp = initializeApp(firebaseConfig, "Secondary");
 const secondaryAuth = getAuth(secondaryApp);
 
 window.createManualFirebaseUser = async function(email, password) {
@@ -702,25 +782,23 @@ window.logoutManualFirebaseUser = async function() {
     await signOut(secondaryAuth);
 };
 
-    const googleProvider = new GoogleAuthProvider();
-    getRedirectResult(auth)
+const googleProvider = new GoogleAuthProvider();
+
+getRedirectResult(auth)
     .then((result) => {
         if (result && result.user) {
-          
-            
             document.getElementById("loginScreen").style.display = "none";
         }
-    else {
-        
-    };
     })
     .catch((error) => {
         console.error("Google Redirect Fehler:", error);
     });
+
 let authInitialized = false;
-    onAuthStateChanged(auth, (user) => {
-      
-      async function loadUserRole(userId) {
+
+onAuthStateChanged(auth, (user) => {
+
+async function loadUserRole(userId) {
     try {
 
         const response = await fetch(
@@ -736,7 +814,6 @@ let authInitialized = false;
 
         if (!data || !data.role) {
             window.currentUserRole = null;
-          
             return;
         }
 
@@ -758,13 +835,7 @@ let authInitialized = false;
                 ".admin[data-permission]"
             );
 
-         
-
         adminButtons.forEach(button => {
-
-
-            
-
 
             const permission =
                 button.dataset.permission;
@@ -774,8 +845,6 @@ let authInitialized = false;
                     ? "block"
                     : "none";
         });
-
-       
 
     } catch (error) {
 
@@ -787,32 +856,29 @@ let authInitialized = false;
         window.currentUserRole = null;
     }
 }
-        
 
     if (user) {
+
 document.getElementById("userInfo").textContent =
      user.displayName + " - provjera stanja...";
-      
 
 window.currentUser = user;
 loadUserRole(user.uid);
 checkPauseState(user.uid);
 checkWorkState(user.uid);
+loadTodaySummary();
 
-        document.getElementById("loginScreen").style.display = "none";
+document.getElementById("loginScreen").style.display = "none";
 
     } else {
-      
 
 window.currentUser = null;
 document.getElementById("loginScreen").style.display = "flex";
-        
+
     }
 
 });
-    
-  
-    
+
 window.loginWithGoogle = async function() {
 
     const status = document.getElementById("loginStatus");
@@ -860,11 +926,6 @@ window.loginWithGoogle = async function() {
                 throw new Error("Korisnika nije moguće spremiti.");
             }
 
-            
-
-        } else {
-
-          
         }
 
         status.textContent = "Anmeldung erfolgreich!";
@@ -893,8 +954,6 @@ window.login = async function() {
 
         const user = userCredential.user;
 
-   
-
         status.textContent = "Anmeldung erfolgreich!";
 
         document.getElementById("loginScreen").style.display = "none";
@@ -916,8 +975,6 @@ window.logout = async function() {
 
         document.getElementById("records").innerHTML = "";
 
-        
-
     } catch (error) {
 
         console.error(error);
@@ -926,6 +983,7 @@ window.logout = async function() {
     }
 };
 </script>
+
 <script>
 
 function showProcessing(text) {
@@ -956,9 +1014,6 @@ async function processing(text, action) {
     }
 }
 
-
-
-
 /*
  * Firebase Realtime Database
  * Podaci se spremaju na server, ne u browser.
@@ -967,16 +1022,14 @@ const FIREBASE_URL =
 "https://arbeitzeitde-default-rtdb.europe-west1.firebasedatabase.app";
 
 let pauseActive = false;
-
-
 let workActive = false;
+
 function updateWorkButtons() {
     const startButton = document.getElementById("startButton");
     const stopButton = document.getElementById("stopButton");
     const pauseButton = document.getElementById("pauseButton");
 
     if (workActive) {
-        // Rad je aktivan
         startButton.style.display = "none";
         stopButton.style.display = "block";
 
@@ -984,7 +1037,6 @@ function updateWorkButtons() {
         pauseButton.classList.remove("inactive");
 
     } else {
-        // Rad nije aktivan
         startButton.style.display = "block";
         stopButton.style.display = "none";
 
@@ -992,7 +1044,6 @@ function updateWorkButtons() {
         pauseButton.classList.add("inactive");
     }
 }
-
 
 async function checkPauseState(userId) {
     try {
@@ -1009,7 +1060,6 @@ async function checkPauseState(userId) {
 
         if (!data) {
             pauseActive = false;
-            console.log("Nema zapisa - korisnik nije na pauzi.");
             return;
         }
 
@@ -1021,16 +1071,14 @@ async function checkPauseState(userId) {
 
         if (userEntries.length === 0) {
             pauseActive = false;
-            console.log("Nema zapisa za ovog korisnika.");
             return;
         }
 
-        // Najnoviji zapis korisnika
         userEntries.sort((a, b) =>
             (b.timestamp || 0) - (a.timestamp || 0)
         );
 
- const latestRecord = userEntries[0];
+const latestRecord = userEntries[0];
 const userInfo = document.getElementById("userInfo");
 
 if (latestRecord.type === "START") {
@@ -1038,20 +1086,11 @@ if (latestRecord.type === "START") {
 } else if (latestRecord.type === "STOP") {
     userInfo.textContent = window.currentUser.displayName + " - ArbaitFraj";
 }
+
         if (latestRecord.type === "PAUSE") {
-
             pauseActive = true;
-
-            console.log("Korisnik je trenutno NA PAUZI.");
-
         } else {
-
             pauseActive = false;
-
-            console.log(
-                "Korisnik NIJE na pauzi. Zadnji zapis:",
-                latestRecord.type
-            );
         }
 
     } catch (error) {
@@ -1076,7 +1115,7 @@ async function checkWorkState(userId) {
 
         if (!data) {
             workActive = false;
-            
+            updateWorkButtons();
             return;
         }
 
@@ -1088,7 +1127,7 @@ async function checkWorkState(userId) {
 
         if (userEntries.length === 0) {
             workActive = false;
-            
+            updateWorkButtons();
             return;
         }
 
@@ -1102,7 +1141,6 @@ async function checkWorkState(userId) {
                      latestRecord.type === "PAUSE" ||
                      latestRecord.type === "ENDE_PAUSE";
 
-        
 const userInfo = document.getElementById("userInfo");
 
 if (
@@ -1123,12 +1161,6 @@ if (
         window.currentUser.displayName + " - 🔴 STOP";
 }
 
-        console.log(
-            "Stanje rada:",
-            workActive ? "AKTIVNO" : "NIJE AKTIVNO",
-            "Zadnji zapis:",
-            latestRecord.type
-        );
         updateWorkButtons();
 
     } catch (error) {
@@ -1138,7 +1170,124 @@ if (
     }
 }
 
+function formatTodayTime(timestamp) {
+    const date = new Date(timestamp);
 
+    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+async function loadTodaySummary() {
+
+    const arrivalElement = document.getElementById("todayArrival");
+    const pauseElement = document.getElementById("todayPause");
+    const departureElement = document.getElementById("todayDeparture");
+
+    if (!arrivalElement || !pauseElement || !departureElement) {
+        return;
+    }
+
+    arrivalElement.textContent = "—";
+    pauseElement.textContent = "—";
+    departureElement.textContent = "—";
+
+    const user = window.currentUser;
+
+    if (!user) {
+        return;
+    }
+
+    try {
+
+        const response = await fetch(
+            `${FIREBASE_URL}/memory.json`
+        );
+
+        if (!response.ok) {
+            throw new Error("Firebase nije vratio podatke.");
+        }
+
+        const data = await response.json();
+
+        if (!data) {
+            return;
+        }
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const tomorrow = new Date(today);
+        tomorrow.setDate(today.getDate() + 1);
+
+        const records = Object.values(data)
+            .filter(record =>
+                record.userId === user.uid &&
+                record.timestamp >= today.getTime() &&
+                record.timestamp < tomorrow.getTime()
+            )
+            .sort((a, b) => a.timestamp - b.timestamp);
+
+        const startRecord = records.find(record =>
+            record.type === "START"
+        );
+
+        const stopRecords = records.filter(record =>
+            record.type === "STOP"
+        );
+
+        const stopRecord =
+            stopRecords.length > 0
+                ? stopRecords[stopRecords.length - 1]
+                : null;
+
+        if (startRecord) {
+            arrivalElement.textContent =
+                formatTodayTime(startRecord.timestamp);
+        }
+
+        if (stopRecord) {
+            departureElement.textContent =
+                formatTodayTime(stopRecord.timestamp);
+        }
+
+        const pauses = [];
+
+        for (let i = 0; i < records.length; i++) {
+
+            if (records[i].type !== "PAUSE") {
+                continue;
+            }
+
+            const pauseStart = records[i];
+
+            const pauseEnd = records
+                .slice(i + 1)
+                .find(record =>
+                    record.type === "ENDE_PAUSE"
+                );
+
+            if (pauseEnd) {
+                pauses.push(
+                    `${formatTodayTime(pauseStart.timestamp)}–${formatTodayTime(pauseEnd.timestamp)}`
+                );
+            } else {
+                pauses.push(
+                    `${formatTodayTime(pauseStart.timestamp)}–…`
+                );
+            }
+        }
+
+        if (pauses.length > 0) {
+            pauseElement.textContent = pauses.join(", ");
+        }
+
+    } catch (error) {
+
+        console.error(
+            "Greška pri učitavanju današnjeg pregleda:",
+            error
+        );
+    }
+}
 
 async function getAddressFromCoordinates(latitude, longitude) {
     const url =
@@ -1168,12 +1317,9 @@ status.textContent = message;
 status.style.color = error ? "#d62828" : "#555";
 }
 
-
-
 async function addRecord(type, pauseMinutes = null) {
 
 const user = window.currentUser;
-
 
 const processingText =
     type === "START" ? "Pokretanje rada..." :
@@ -1184,13 +1330,10 @@ if (!user) {
     alert("Niste prijavljeni.");
     return;
 }
-  
 
 const userId = user.uid;
 
-
 await processing(processingText, async () => {
-
 
 if (type === "START" && workActive) {
     return;
@@ -1202,12 +1345,10 @@ if (type === "STOP" && !workActive) {
 
 if (type === "START") {
     workActive = true;
-    
 }
 
 if (type === "STOP") {
     workActive = false;
-    
 }
 
 const now = new Date();
@@ -1245,29 +1386,21 @@ if (type === "START" || type === "STOP") {
             accuracy: position.coords.accuracy
         };
 
-        
-        
-        
 address = await getAddressFromCoordinates(
     location.latitude,
     location.longitude
 );
 
-
-
-
-
     } catch (error) {
         console.error("GPS greška:", error);
+
         if (type === "START") {
-        workActive = false;
-    }
+            workActive = false;
+        }
 
-    if (type === "STOP") {
-        workActive = true;
-    }
-
-    
+        if (type === "STOP") {
+            workActive = true;
+        }
 
         setStatus("Nije moguće dobiti GPS lokaciju.", true);
         return;
@@ -1283,14 +1416,13 @@ timestamp: Date.now(),
 location: location,
 address: address,
 };
+
 if (type === "START") {
      alert(
     "START PODACI\n\n" +
     "Datum i vrijeme: " + dateTime + "\n" +
-    
     "Tip: " + type + "\n" +
     "Timestamp: " + record.timestamp + "\n" +
-    
     "Adresa: " + address
 );
 }
@@ -1298,7 +1430,6 @@ if (type === "START") {
 try {
 
 setStatus("Spremam u memoriju...");
-
 
 const response = await fetch(
 `${FIREBASE_URL}/memory.json`,
@@ -1314,14 +1445,12 @@ body: JSON.stringify(record)
 if (!response.ok) {
 throw new Error("Firebase nije prihvatio zapis.");
 }
+
 await loadMemory();
-
 await checkWorkState(userId);
-
+await loadTodaySummary();
 
 setStatus("✓ Spremljeno na server.");
-
-
 
 } catch (error) {
 
@@ -1333,7 +1462,6 @@ alert("Nije moguće spremiti zapis u Firebase.");
 }
 });
 }
-
 
 function togglePause() {
 
@@ -1357,7 +1485,6 @@ function togglePause() {
 
     }
 }
-
 
 async function loadMemory() {
 
@@ -1385,7 +1512,6 @@ return;
 
 const entries = Object.values(data);
 
-
 const user = window.currentUser;
 
 if (!user) {
@@ -1408,9 +1534,6 @@ const filteredByDate = filteredEntries.filter(record => {
     return recordDate >= fourDaysAgo;
 });
 
-/*
- * Najnoviji zapisi prvi.
- */
 filteredByDate.reverse();
 
 filteredByDate.forEach(record => {
@@ -1437,8 +1560,6 @@ function appendRecord(record, allRecords) {
 const table = document.getElementById("records");
 const row = document.createElement("tr");
 
-
-
 const dateCell = document.createElement("td");
 dateCell.textContent = record.dateTime || "";
 
@@ -1449,6 +1570,7 @@ record.type === "START"
 : record.type === "STOP"
 ? "🔴 STOP"
 : record.type || "";
+
 if (record.type === "ENDE_PAUSE") {
     const pauseRecord = allRecords
         .filter(r =>
@@ -1473,6 +1595,7 @@ typeCell.className = "start-text";
 } else if (record.type === "STOP") {
 typeCell.className = "stop-text";
 }
+
 const locationCell = document.createElement("td");
 
 if (record.address) {
@@ -1491,14 +1614,10 @@ table.appendChild(row);
 
 const memoryButton = document.getElementById("memoryButton");
 
-
-
 async function openUserManagement() {
-  
 
     document.getElementById("userManagementModal").style.display = "flex";
-//test gita
-    //await loadRoles();
+
     const userList = document.getElementById("userList");
     userList.innerHTML = "Učitavam korisnike...";
 
@@ -1573,8 +1692,6 @@ actions.appendChild(deleteSlot);
 row.appendChild(name);
 row.appendChild(actions);
 
-
-
 userList.appendChild(row);
         });
 
@@ -1630,8 +1747,6 @@ async function loadSetupRoles() {
     }
 }
 
-
-
 async function loadSetupPermissions() {
 
     const permissionList =
@@ -1659,16 +1774,10 @@ async function loadSetupPermissions() {
 
         const permissions = await response.json();
 
-        //test sync
-
-
-
         const adminButtons =
             document.querySelectorAll(
                 ".admin[data-permission]"
             );
-
-            
 
         adminButtons.forEach(button => {
 
@@ -1692,7 +1801,6 @@ async function loadSetupPermissions() {
 
             checkbox.dataset.permission =
                 button.dataset.permission;
-            
 
             checkbox.checked =
                 permissions &&
@@ -1771,12 +1879,9 @@ async function saveSetupPermissions() {
     }
 }
 
-
-
 function closeSetup() {
     document.getElementById("setupModal").style.display = "none";
 }
-
 
 async function openPositionManagement() {
 
@@ -1924,8 +2029,8 @@ function closePositionManagement() {
         "positionManagementModal"
     ).style.display = "none";
 }
-async function openUserEdit(uid, user) {
 
+async function openUserEdit(uid, user) {
 
     window.userEditMode = "edit";
     window.editingUserId = uid;
@@ -1940,9 +2045,10 @@ async function openUserEdit(uid, user) {
         if (value === null || value === undefined) {
             continue;
         }
+
         if (key === "uid") {
-    continue;
-}
+            continue;
+        }
 
         const row = document.createElement("div");
         row.className = "user-edit-row";
@@ -1951,7 +2057,7 @@ async function openUserEdit(uid, user) {
         label.textContent = key + ":";
 
         let input;
-                console.log("TIP POLJA:", key);
+
         if (key === "role" || key === "position") {
 
             input = document.createElement("select");
@@ -1995,7 +2101,7 @@ async function openUserEdit(uid, user) {
             input.value = value;
             input.dataset.key = key;
         }
-console.log("NAPRAVLJEN ELEMENT:", key, input.tagName);
+
         row.appendChild(label);
         row.appendChild(input);
 
@@ -2016,7 +2122,6 @@ async function openNewUser() {
 
     try {
 
-        // FIRST NAME
         const firstNameRow = document.createElement("div");
         firstNameRow.className = "user-edit-row";
 
@@ -2032,8 +2137,6 @@ async function openNewUser() {
         firstNameRow.appendChild(firstNameInput);
         fields.appendChild(firstNameRow);
 
-
-        // LAST NAME
         const lastNameRow = document.createElement("div");
         lastNameRow.className = "user-edit-row";
 
@@ -2049,8 +2152,6 @@ async function openNewUser() {
         lastNameRow.appendChild(lastNameInput);
         fields.appendChild(lastNameRow);
 
-
-        // EMAIL
         const emailRow = document.createElement("div");
         emailRow.className = "user-edit-row";
 
@@ -2066,8 +2167,6 @@ async function openNewUser() {
         emailRow.appendChild(emailInput);
         fields.appendChild(emailRow);
 
-
-        // PASSWORD
         const passwordRow = document.createElement("div");
         passwordRow.className = "user-edit-row";
 
@@ -2084,8 +2183,6 @@ async function openNewUser() {
         passwordRow.appendChild(passwordInput);
         fields.appendChild(passwordRow);
 
-
-        // POSITION
         const positionRow = document.createElement("div");
         positionRow.className = "user-edit-row";
 
@@ -2132,7 +2229,6 @@ async function openNewUser() {
         positionRow.appendChild(positionSelect);
         fields.appendChild(positionRow);
 
-
         document.getElementById(
             "userEditModal"
         ).style.display = "flex";
@@ -2148,8 +2244,6 @@ async function openNewUser() {
     }
 }
 
-
-
 async function loadRoles() {
     try {
         const response = await fetch(
@@ -2161,13 +2255,6 @@ async function loadRoles() {
         }
 
         const data = await response.json();
-
-
-
-
-        
-
-        
 
         if (!data) {
             roleSelect.innerHTML =
@@ -2192,7 +2279,7 @@ async function loadRoles() {
     }
 }
 
-        async function saveNewUser() {
+async function saveNewUser() {
 
     const fields = document.getElementById("userEditFields");
     const inputs = fields.querySelectorAll("input, select");
@@ -2207,8 +2294,6 @@ async function loadRoles() {
         data[key] = input.value.trim();
     });
 
-
-    // Obavezna polja
     if (
         !data.firstName ||
         !data.lastName ||
@@ -2220,12 +2305,6 @@ async function loadRoles() {
         return;
     }
 
-
-    // Password:
-    // min. 8 znakova
-    // 1 veliko slovo
-    // 1 broj
-    // 1 specijalni znak
     const passwordRegex =
         /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
@@ -2237,16 +2316,13 @@ async function loadRoles() {
         return;
     }
 
-
     if (!window.currentUser) {
         alert("Niste prijavljeni.");
         return;
     }
 
-
     try {
 
-        // Dohvati company prijavljenog korisnika
         const currentUserResponse = await fetch(
             `${FIREBASE_URL}/users/${window.currentUser.uid}.json`
         );
@@ -2266,8 +2342,6 @@ async function loadRoles() {
             );
         }
 
-
-        // Provjeri postoji li company u /companies
         const companiesResponse = await fetch(
             `${FIREBASE_URL}/companies.json`
         );
@@ -2293,8 +2367,6 @@ async function loadRoles() {
             );
         }
 
-
-        // Kreiraj Firebase Authentication usera
         const credential =
             await window.createManualFirebaseUser(
                 data.email,
@@ -2304,8 +2376,6 @@ async function loadRoles() {
         const newUser =
             credential.user;
 
-
-        // Password se NE sprema u Realtime Database
         const newUserData = {
 
             uid: newUser.uid,
@@ -2329,7 +2399,6 @@ async function loadRoles() {
             createdManually: true
         };
 
-
         const saveResponse = await fetch(
             `${FIREBASE_URL}/users/${newUser.uid}.json`,
             {
@@ -2347,17 +2416,13 @@ async function loadRoles() {
             );
         }
 
-
-        // Odjavi samo secondary auth
         await window.logoutManualFirebaseUser();
-
 
         alert("Novi korisnik je uspješno kreiran.");
 
         closeUserEdit();
 
         await openUserManagement();
-
 
     } catch (error) {
 
@@ -2373,7 +2438,7 @@ async function loadRoles() {
     }
 }
 
-            async function saveUser() {
+async function saveUser() {
 
     if (window.userEditMode === "new") {
         await saveNewUser();
@@ -2382,8 +2447,7 @@ async function loadRoles() {
     }
 }
 
-
-  async function saveUserEdit() {
+async function saveUserEdit() {
 
     if (!window.editingUserId) return;
 
@@ -2476,21 +2540,22 @@ function addUserParameter() {
 
     input.focus();
 }
-  
+
 function closeUserManagement() {
     document.getElementById("userManagementModal").style.display = "none";
 }
+
 function closeUserEdit() {
     document.getElementById("userEditModal").style.display = "none";
 }
 
 </script>
-<script src="languages.js"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
 <script>
   eruda.init();
 </script>
+
 </body>
 </html>
 <!-- pages test -->
