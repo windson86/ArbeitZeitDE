@@ -619,7 +619,7 @@ onclick="loadMemory()">
             <button
                 type="button"
                 id="saveUserEditButton"
-                onclick="saveUserEdit()">
+                onclick="saveUser()">
                 SPREMI
             </button>
 
@@ -1955,6 +1955,8 @@ function closePositionManagement() {
 }
 async function openUserEdit(uid, user) {
 
+
+    window.userEditMode = "edit";
     window.editingUserId = uid;
     window.editingUser = user;
 
