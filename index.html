@@ -70,6 +70,7 @@ background: #f2f2f2;
 }
 
 .app {
+display: none;
 max-width: 600px;
 margin: auto;
 background: white;
@@ -423,10 +424,170 @@ font-weight: bold;
 .user-edit-button {
     height: 42px;
 }
+
+.auth-loader {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    background: #f2f2f2;
+    z-index: 3000;
+    color: #444;
+}
+
+.auth-loader-title {
+    font-size: 26px;
+    font-weight: bold;
+}
+
+.auth-loader-text {
+    font-size: 14px;
+    color: #777;
+}
+
+.time-calendar-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 2500;
+    justify-content: center;
+    align-items: center;
+}
+
+.time-calendar-content {
+    width: 94%;
+    max-width: 600px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: white;
+    padding: 16px;
+    border-radius: 12px;
+    box-sizing: border-box;
+}
+
+.time-calendar-user {
+    text-align: center;
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 12px;
+}
+
+.time-calendar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.time-calendar-header button {
+    flex: 0 0 auto;
+    width: 44px;
+    min-width: 44px;
+    height: 40px;
+    padding: 0;
+    background: #555;
+    color: white;
+    font-size: 22px;
+}
+
+.time-calendar-month {
+    flex: 1;
+    text-align: center;
+    font-size: 20px;
+    font-weight: bold;
+    color: #333;
+}
+
+.time-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+}
+
+.time-calendar-weekday {
+    text-align: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #666;
+    padding: 4px 0;
+}
+
+.time-calendar-day {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: #fafafa;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    min-width: 0;
+}
+
+.time-calendar-day.empty {
+    border: none;
+    background: transparent;
+    cursor: default;
+}
+
+.time-calendar-day.today {
+    border-width: 2px;
+}
+
+.time-calendar-day-number {
+    position: relative;
+    display: inline-block;
+    font-size: 28px;
+    font-weight: bold;
+    line-height: 1;
+    color: #222;
+}
+
+.time-calendar-day-hours {
+    position: absolute;
+    right: -15px;
+    bottom: -8px;
+    font-size: 10px;
+    font-weight: bold;
+    color: #555;
+    white-space: nowrap;
+}
+
+.time-calendar-total {
+    text-align: center;
+    margin: 16px 0 4px;
+    font-size: 14px;
+    color: #555;
+}
+
+.time-calendar-close {
+    width: 100%;
+    margin-top: 14px;
+    background: #777;
+}
+
+.time-calendar-message {
+    text-align: center;
+    margin: 12px 0;
+    color: #666;
+    font-size: 14px;
+}
+
 </style>
 </head>
 
 <body>
+
+<div id="authLoader" class="auth-loader">
+    <div class="auth-loader-title">ArbeitsZeit</div>
+    <div class="auth-loader-text" id="authLoaderText">Wird geladen...</div>
+</div>
 
 <div id="loginScreen" class="login-screen">
 
@@ -544,8 +705,8 @@ onclick="togglePause()">
     <button
         class="memory"
         id="memoryButton"
-        onclick="loadMemory()">
-        🧠 MEINE ZEIT
+        onclick="openMyTimeCalendar()">
+        🕒 MEINE ZEIT
     </button>
 </div>
 
@@ -749,6 +910,34 @@ onclick="togglePause()">
 
     </div>
 
+</div>
+
+
+<div id="timeCalendarModal" class="time-calendar-modal">
+    <div class="time-calendar-content">
+
+        <div class="time-calendar-user" id="timeCalendarUser"></div>
+
+        <div class="time-calendar-header">
+            <button type="button" onclick="changeTimeCalendarMonth(-1)">‹</button>
+            <div class="time-calendar-month" id="timeCalendarMonth"></div>
+            <button type="button" onclick="changeTimeCalendarMonth(1)">›</button>
+        </div>
+
+        <div class="time-calendar-grid" id="timeCalendarGrid"></div>
+
+        <div class="time-calendar-message" id="timeCalendarMessage"></div>
+        <div class="time-calendar-total" id="timeCalendarTotal"></div>
+
+        <button
+            type="button"
+            class="time-calendar-close"
+            id="closeTimeCalendarButton"
+            onclick="closeTimeCalendar()">
+            SCHLIESSEN
+        </button>
+
+    </div>
 </div>
 
 <div id="processingModal" class="processing-modal">

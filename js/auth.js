@@ -42,10 +42,30 @@ window.logoutManualFirebaseUser = async function() {
 
 const googleProvider = new GoogleAuthProvider();
 
+function showAuthenticatedApp() {
+    const loader = document.getElementById("authLoader");
+    const loginScreen = document.getElementById("loginScreen");
+    const appScreen = document.querySelector(".app");
+
+    if (loader) loader.style.display = "none";
+    if (loginScreen) loginScreen.style.display = "none";
+    if (appScreen) appScreen.style.display = "block";
+}
+
+function showLoginScreen() {
+    const loader = document.getElementById("authLoader");
+    const loginScreen = document.getElementById("loginScreen");
+    const appScreen = document.querySelector(".app");
+
+    if (loader) loader.style.display = "none";
+    if (appScreen) appScreen.style.display = "none";
+    if (loginScreen) loginScreen.style.display = "flex";
+}
+
 getRedirectResult(auth)
     .then((result) => {
         if (result && result.user) {
-            document.getElementById("loginScreen").style.display = "none";
+            showAuthenticatedApp();
         }
     })
     .catch((error) => {
@@ -126,12 +146,12 @@ checkPauseState(user.uid);
 checkWorkState(user.uid);
 loadTodaySummary();
 
-document.getElementById("loginScreen").style.display = "none";
+showAuthenticatedApp();
 
     } else {
 
 window.currentUser = null;
-document.getElementById("loginScreen").style.display = "flex";
+showLoginScreen();
 
     }
 
@@ -141,7 +161,7 @@ window.loginWithGoogle = async function() {
 
     const status = document.getElementById("loginStatus");
 
-    status.textContent = "Google-Anmeldung läuft...";
+    status.textContent = t("googleLoginRunning");
 
     try {
 
@@ -186,7 +206,7 @@ window.loginWithGoogle = async function() {
 
         }
 
-        status.textContent = "Anmeldung erfolgreich!";
+        status.textContent = t("loginSuccess");
 
         document.getElementById("loginScreen").style.display = "none";
 
@@ -194,7 +214,7 @@ window.loginWithGoogle = async function() {
 
         console.error("Google Anmeldung Fehler:", error);
 
-        status.textContent = "Google-Anmeldung fehlgeschlagen.";
+        status.textContent = t("googleLoginFailed");
     }
 };
 
@@ -203,7 +223,7 @@ window.login = async function() {
     const password = document.getElementById("loginPassword").value;
     const status = document.getElementById("loginStatus");
 
-    status.textContent = "Anmeldung läuft...";
+    status.textContent = t("loginChecking");
 
     try {
 
@@ -212,7 +232,7 @@ window.login = async function() {
 
         const user = userCredential.user;
 
-        status.textContent = "Anmeldung erfolgreich!";
+        status.textContent = t("loginSuccess");
 
         document.getElementById("loginScreen").style.display = "none";
 
@@ -237,6 +257,6 @@ window.logout = async function() {
 
         console.error(error);
 
-        alert("Abmeldung fehlgeschlagen.");
+        alert(t("logoutFailed"));
     }
 };

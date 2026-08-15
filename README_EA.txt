@@ -17,3 +17,14 @@ Structure:
 
 Goal of Phase 1:
 Keep existing behavior while separating code into modules. Test before pushing.
+
+
+Phase 2:
+- Auth loader prevents app buttons flashing before Firebase auth resolves.
+- MEINE ZEIT is now a generic calendar module.
+- openMyTimeCalendar() opens the logged-in user's calendar.
+- openTimeCalendar(userId, userName) is intentionally generic so an editor/company view can reuse the same calendar for authorized employees.
+- Calendar daily hours = START→STOP minus PAUSE→ENDE_PAUSE.
+- Current active day shows elapsed hours so far.
+- Calendar labels/messages follow de/hr/en.
+- Real authorization for editor access must later be enforced in Firebase Security Rules/backend, not only in UI.
