@@ -1649,22 +1649,6 @@ actions.appendChild(deleteSlot);
 row.appendChild(name);
 row.appendChild(actions);
 
-// DELETE - samo ručno dodani korisnici
-if (
-    window.currentUserRole === "programer" &&
-    user.createdManually === true
-) {
-    const deleteButton = document.createElement("button");
-
-    deleteButton.className = "user-delete-button";
-    deleteButton.textContent = "×";
-
-    deleteButton.onclick = function() {
-        deleteManualUser(uid, user);
-    };
-
-    row.appendChild(deleteButton);
-}
 
 
 userList.appendChild(row);
