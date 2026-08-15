@@ -1617,9 +1617,37 @@ editButton.onclick = function() {
     openUserEdit(uid, user);
 };
 
-row.appendChild(name);
-row.appendChild(editButton);
+const actions = document.createElement("div");
+actions.style.display = "flex";
+actions.style.gap = "8px";
+actions.style.alignItems = "center";
 
+actions.appendChild(editButton);
+
+const deleteSlot = document.createElement("div");
+deleteSlot.style.width = "42px";
+deleteSlot.style.minWidth = "42px";
+
+if (
+    window.currentUserRole === "programer" &&
+    user.createdManually === true
+) {
+    const deleteButton = document.createElement("button");
+
+    deleteButton.className = "user-delete-button";
+    deleteButton.textContent = "×";
+
+    deleteButton.onclick = function() {
+        deleteManualUser(uid, user);
+    };
+
+    deleteSlot.appendChild(deleteButton);
+}
+
+actions.appendChild(deleteSlot);
+
+row.appendChild(name);
+row.appendChild(actions);
 
 // DELETE - samo ručno dodani korisnici
 if (
