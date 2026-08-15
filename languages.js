@@ -1,4 +1,4 @@
-const translations = {
+window.translations = {
 
     de: {
         startButton: "🟢 START",
@@ -81,7 +81,7 @@ const translations = {
 };
 
 
-let currentLanguage = "de";
+window.currentLanguage = window.currentLanguage || "de";
 
 
 function t(key) {
