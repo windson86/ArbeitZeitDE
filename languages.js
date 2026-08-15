@@ -97,7 +97,9 @@ function applyLanguage(lang) {
         console.error("Nepoznat jezik:", lang);
         return;
     }
+        currentLanguage = lang;
 
+        
     Object.entries(language).forEach(([id, text]) => {
 
         const element = document.getElementById(id);

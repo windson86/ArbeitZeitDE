@@ -694,6 +694,7 @@ let authInitialized = false;
         }
 
         const data = await response.json();
+        applyLanguage(data?.preferredLanguage || "de");
 
         if (!data || !data.role) {
             window.currentUserRole = null;
