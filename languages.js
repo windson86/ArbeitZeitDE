@@ -85,19 +85,19 @@ window.currentLanguage = window.currentLanguage || "de";
 
 
 function t(key) {
-    return translations[currentLanguage]?.[key] || key;
+    return window.translations[window.currentLanguage]?.[key] || key;
 }
 
 
 function applyLanguage(lang) {
 
-    const language = translations[lang];
+  const language = window.translations[lang];
 
     if (!language) {
         console.error("Nepoznat jezik:", lang);
         return;
     }
-        currentLanguage = lang;
+        window.currentLanguage = lang;
 
         
     Object.entries(language).forEach(([id, text]) => {
@@ -114,7 +114,7 @@ function applyLanguage(lang) {
 
 async function changeLanguage(lang) {
 
-    currentLanguage = lang;
+  window.currentLanguage = lang;
 
     // Odmah promijeni sve gumbe
     applyLanguage(lang);
