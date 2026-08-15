@@ -2219,6 +2219,195 @@ async function loadRoles() {
     }
 }
 
+        async function saveNewUser() {
+
+    const fields = document.getElementById("userEditFields");
+    const inputs = fields.querySelectorAll("input, select");
+
+    const data = {};
+
+    inputs.forEach(input => {
+        const key = input.dataset.key;
+
+        if (!key) return;
+
+        data[key] = input.value.trim();
+    });
+
+
+    // Obavezna polja
+    if (
+        !data.firstName ||
+        !data.lastName ||
+        !data.email ||
+        !data.password ||
+        !data.position
+    ) {
+        alert("Popuni sva obavezna polja označena sa *.");
+        return;
+    }
+
+
+    // Password:
+    // min. 8 znakova
+    // 1 veliko slovo
+    // 1 broj
+    // 1 specijalni znak
+    const passwordRegex =
+        /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+
+    if (!passwordRegex.test(data.password)) {
+        alert(
+            "Lozinka mora imati najmanje 8 znakova, " +
+            "jedno veliko slovo, jedan broj i jedan specijalni znak."
+        );
+        return;
+    }
+
+
+    if (!window.currentUser) {
+        alert("Niste prijavljeni.");
+        return;
+    }
+
+
+    try {
+
+        // Dohvati company prijavljenog korisnika
+        const currentUserResponse = await fetch(
+            `${FIREBASE_URL}/users/${window.currentUser.uid}.json`
+        );
+
+        if (!currentUserResponse.ok) {
+            throw new Error(
+                "Nije moguće dohvatiti prijavljenog korisnika."
+            );
+        }
+
+        const currentUserData =
+            await currentUserResponse.json();
+
+        if (!currentUserData?.company) {
+            throw new Error(
+                "Prijavljeni korisnik nema company."
+            );
+        }
+
+
+        // Provjeri postoji li company u /companies
+        const companiesResponse = await fetch(
+            `${FIREBASE_URL}/companies.json`
+        );
+
+        if (!companiesResponse.ok) {
+            throw new Error(
+                "Nije moguće dohvatiti companies."
+            );
+        }
+
+        const companies =
+            await companiesResponse.json();
+
+        const companyExists =
+            Object.values(companies || {}).some(
+                company =>
+                    company?.value === currentUserData.company
+            );
+
+        if (!companyExists) {
+            throw new Error(
+                `Company "${currentUserData.company}" ne postoji u companies.`
+            );
+        }
+
+
+        // Kreiraj Firebase Authentication usera
+        const credential =
+            await window.createManualFirebaseUser(
+                data.email,
+                data.password
+            );
+
+        const newUser =
+            credential.user;
+
+
+        // Password se NE sprema u Realtime Database
+        const newUserData = {
+
+            uid: newUser.uid,
+
+            firstName: data.firstName,
+            lastName: data.lastName,
+
+            displayName:
+                `${data.firstName} ${data.lastName}`,
+
+            email: data.email,
+
+            position: data.position,
+
+            role: "user",
+
+            company: currentUserData.company,
+
+            preferredLanguage: "de"
+        };
+
+
+        const saveResponse = await fetch(
+            `${FIREBASE_URL}/users/${newUser.uid}.json`,
+            {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(newUserData)
+            }
+        );
+
+        if (!saveResponse.ok) {
+            throw new Error(
+                "Korisnik je kreiran u Auth, ali nije spremljen u users."
+            );
+        }
+
+
+        // Odjavi samo secondary auth
+        await window.logoutManualFirebaseUser();
+
+
+        alert("Novi korisnik je uspješno kreiran.");
+
+        closeUserEdit();
+
+        await openUserManagement();
+
+
+    } catch (error) {
+
+        console.error(
+            "Greška pri kreiranju korisnika:",
+            error
+        );
+
+        alert(
+            error.message ||
+            "Nije moguće kreirati korisnika."
+        );
+    }
+}
+
+            async function saveUser() {
+
+    if (window.userEditMode === "new") {
+        await saveNewUser();
+    } else {
+        await saveUserEdit();
+    }
+}
+
+
   async function saveUserEdit() {
 
     if (!window.editingUserId) return;
