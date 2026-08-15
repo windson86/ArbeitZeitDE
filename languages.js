@@ -1,43 +1,121 @@
 const translations = {
+
     de: {
-        start: "START",
-        stop: "STOP",
-        pause: "PAUSE"
+        startButton: "🟢 START",
+        stopButton: "🔴 STOP",
+        pauseButton: "🟠 PAUSE",
+        memoryButton: "🧠 MEINE ZEIT",
+        logoutButton: "ABMELDEN",
+
+        userManagementButton: "👥 BENUTZER",
+        positionManagementButton: "🏢 POSITIONEN",
+        setupButton: "⚙️ SETUP",
+
+        loginButton: "ANMELDEN",
+        googleLoginButton: "Mit Google anmelden",
+
+        closeUserManagementButton: "SCHLIESSEN",
+
+        savePositionsButton: "SPEICHERN",
+        closePositionManagementButton: "SCHLIESSEN",
+
+        saveSetupButton: "SPEICHERN",
+        closeSetupButton: "SCHLIESSEN",
+
+        closeUserEditButton: "SCHLIESSEN",
+        saveUserEditButton: "SPEICHERN"
     },
 
     hr: {
-        start: "POČETAK",
-        stop: "STOP",
-        pause: "PAUZA"
+        startButton: "🟢 POČETAK",
+        stopButton: "🔴 STOP",
+        pauseButton: "🟠 PAUZA",
+        memoryButton: "🧠 MOJE VRIJEME",
+        logoutButton: "ODJAVA",
+
+        userManagementButton: "👥 KORISNICI",
+        positionManagementButton: "🏢 POZICIJE",
+        setupButton: "⚙️ POSTAVKE",
+
+        loginButton: "PRIJAVA",
+        googleLoginButton: "Prijava s Googleom",
+
+        closeUserManagementButton: "ZATVORI",
+
+        savePositionsButton: "SPREMI",
+        closePositionManagementButton: "ZATVORI",
+
+        saveSetupButton: "SPREMI",
+        closeSetupButton: "ZATVORI",
+
+        closeUserEditButton: "ZATVORI",
+        saveUserEditButton: "SPREMI"
     },
 
     en: {
-        start: "START",
-        stop: "STOP",
-        pause: "BREAK"
+        startButton: "🟢 START",
+        stopButton: "🔴 STOP",
+        pauseButton: "🟠 BREAK",
+        memoryButton: "🧠 MY TIME",
+        logoutButton: "LOG OUT",
+
+        userManagementButton: "👥 USERS",
+        positionManagementButton: "🏢 POSITIONS",
+        setupButton: "⚙️ SETUP",
+
+        loginButton: "SIGN IN",
+        googleLoginButton: "Sign in with Google",
+
+        closeUserManagementButton: "CLOSE",
+
+        savePositionsButton: "SAVE",
+        closePositionManagementButton: "CLOSE",
+
+        saveSetupButton: "SAVE",
+        closeSetupButton: "CLOSE",
+
+        closeUserEditButton: "CLOSE",
+        saveUserEditButton: "SAVE"
     }
+
 };
 
 
 let currentLanguage = "de";
 
+
 function t(key) {
-    return translations[currentLanguage][key] || key;
+    return translations[currentLanguage]?.[key] || key;
 }
+
+
+function applyLanguage(lang) {
+
+    const language = translations[lang];
+
+    if (!language) {
+        console.error("Nepoznat jezik:", lang);
+        return;
+    }
+
+    Object.entries(language).forEach(([id, text]) => {
+
+        const element = document.getElementById(id);
+
+        if (element) {
+            element.textContent = text;
+        }
+
+    });
+}
+
 
 async function changeLanguage(lang) {
 
     currentLanguage = lang;
 
-    // Odmah promijeni tekst gumba
-    document.getElementById("startButton").innerHTML =
-        "🟢 " + t("start");
-
-    document.getElementById("stopButton").innerHTML =
-        "🔴 " + t("stop");
-
-    document.getElementById("pauseButton").innerHTML =
-        "🟠 " + t("pause");
+    // Odmah promijeni sve gumbe
+    applyLanguage(lang);
 
 
     // Ako je korisnik prijavljen, spremi jezik u Firebase
@@ -73,6 +151,9 @@ async function changeLanguage(lang) {
                 "Greška pri spremanju preferredLanguage:",
                 error
             );
+
         }
+
     }
+
 }
