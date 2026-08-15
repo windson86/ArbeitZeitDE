@@ -373,14 +373,14 @@ font-weight: bold;
 <h1>ArbeitsZeit</h1>
 <div class="language-flags">
     <button 
-    id="languageDeButton",
+    id="languageDeButton"
     onclick="changeLanguage('de')">🇩🇪
 </button>
     <button 
-    id="languageHrButton",
+    id="languageHrButton"
     onclick="changeLanguage('hr')">🇭🇷</button>
     <button 
-    id="languageEnButton",
+    id="languageEnButton"
     onclick="changeLanguage('en')">🇬🇧</button>
 </div>
 <div class="version">
@@ -491,11 +491,13 @@ onclick="loadMemory()">
         <button
     type="button"
     class="admin"
+    id="addUserButton"
     onclick="openNewUser()">
     +
 </button>
         <button
             class="user-close-button"
+            id="closeUserManagementButton"
             onclick="closeUserManagement()">
             ZATVORI
         </button>
@@ -517,6 +519,7 @@ onclick="loadMemory()">
 <button
     type="button"
     class="admin"
+    id="addPositionButton"
     onclick="addPosition()">
     +
 </button>
@@ -526,6 +529,7 @@ onclick="loadMemory()">
     <button
         type="button"
         class="user-close-button"
+        id="savePositionsButton"
         onclick="savePositions()">
         SPREMI
     </button>
@@ -533,6 +537,7 @@ onclick="loadMemory()">
     <button
         type="button"
         class="user-close-button"
+        id="closePositionManagementButton"
         onclick="closePositionManagement()">
         ZATVORI
     </button>
@@ -566,6 +571,7 @@ onclick="loadMemory()">
     <button
         type="button"
         class="admin"
+        id="saveSetupButton"
         onclick="saveSetupPermissions()">
         SPREMI
     </button>
@@ -575,6 +581,7 @@ onclick="loadMemory()">
 
         <button
             class="user-close-button"
+            id="closeSetupButton"
             onclick="closeSetup()">
             ZATVORI
         </button>
@@ -591,7 +598,7 @@ onclick="loadMemory()">
         <h2>UREĐIVANJE KORISNIKA</h2>
 
         <!-- Gumb za dodavanje novog podatka -->
-        <button type="button" onclick="addUserParameter()">+</button>
+        <button type="button" id="addUserParameterButton" onclick="addUserParameter()">+</button>
 
         <!--
             Ovdje JavaScript nakon otvaranja Usera
@@ -604,12 +611,14 @@ onclick="loadMemory()">
 
             <button
                 type="button"
+                id="closeUserEditButton"
                 onclick="closeUserEdit()">
                 ZATVORI
             </button>
 
             <button
                 type="button"
+                id="saveUserEditButton"
                 onclick="saveUserEdit()">
                 SPREMI
             </button>
