@@ -318,6 +318,18 @@ font-weight: bold;
     font-size: 18px;
 }
 
+.user-delete-button {
+    flex: 0 0 auto;
+    width: 40px;
+    min-width: 40px;
+    padding: 10px 0;
+    background: #d62828;
+    color: white;
+    font-size: 20px;
+    font-weight: bold;
+    border-radius: 8px;
+}
+
 </style>
 </head>
 
@@ -628,6 +640,17 @@ onclick="loadMemory()">
     </div>
 
 </div>
+
+const deleteButton = document.createElement("button");
+
+deleteButton.className = "user-delete-button";
+deleteButton.textContent = "×";
+
+deleteButton.onclick = function() {
+    deleteManualUser(uid, user);
+};
+
+row.appendChild(deleteButton);
 
 <div id="processingModal" class="processing-modal">
     <div class="processing-box">
