@@ -1245,7 +1245,7 @@ if (type === "START" || type === "STOP") {
             accuracy: position.coords.accuracy
         };
 
-        console.log("GPS lokacija:", location);
+        
         
         
 address = await getAddressFromCoordinates(
@@ -1255,7 +1255,7 @@ address = await getAddressFromCoordinates(
 
 
 
-console.log("Adresa:", address);
+
 
     } catch (error) {
         console.error("GPS greška:", error);
