@@ -13,8 +13,18 @@ function updateWorkButtons() {
 
     if (!startButton || !stopButton || !pauseButton) return;
 
-    startButton.style.display = workActive ? "none" : "block";
-    stopButton.style.display = workActive ? "block" : "none";
+    // worktime.js je jedini autoritet za stanje START/STOP/PAUSE.
+    // EA CSS skriva cijeli blok dok stanje nije poznato; čim ovdje
+    // postavimo stvarno stanje, blok mora biti vidljiv.
+    document.documentElement.classList.add("ea-work-ready");
+
+    if (workActive) {
+        startButton.style.setProperty("display", "none", "important");
+        stopButton.style.setProperty("display", "block", "important");
+    } else {
+        startButton.style.setProperty("display", "block", "important");
+        stopButton.style.setProperty("display", "none", "important");
+    }
 
     pauseButton.disabled = !workActive || workActionPending;
     pauseButton.classList.toggle("inactive", !workActive || workActionPending);
@@ -390,6 +400,9 @@ async function addRecord(type, pauseMinutes = null) {
             updateUserStateText(type);
             updateWorkButtons();
             updatePauseButtonText();
+
+            // Prikaz gumba je već promijenjen lokalno i ne ovisi o refreshu.
+            document.documentElement.classList.add("ea-work-ready");
 
             setStatus("✓ Spremljeno na server.");
 
