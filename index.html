@@ -7,7 +7,6 @@
     <link rel="stylesheet" href="css/ea.css">
 </head>
 <body>
-
 <div id="authLoader" class="auth-loader">
     <div class="auth-loader-title">ArbeitsZeit</div>
     <div class="auth-loader-text" id="authLoaderText">Wird geladen...</div>
@@ -15,36 +14,23 @@
 
 <div id="loginScreen" class="login-screen">
     <div class="login-box">
-        <h2>ArbeitsZeit</h2>
-        <p>Anmelden</p>
-
+        <h2>ArbeitsZeit</h2><p>Anmelden</p>
         <div class="version">Version 1.0.x | Push #x</div>
-
         <input type="email" id="loginEmail" placeholder="E-Mail">
         <input type="password" id="loginPassword" placeholder="Passwort">
-
         <button class="login-button" id="loginButton" onclick="login()">ANMELDEN</button>
         <button class="google-button" id="googleLoginButton" onclick="loginWithGoogle()">Mit Google anmelden</button>
-
         <div id="loginStatus"></div>
     </div>
 </div>
 
 <div class="app">
     <h1>ArbeitsZeit</h1>
-
     <div class="language-flags">
-        <button id="languageDeButton" onclick="changeLanguage('de')">
-            <img src="https://flagcdn.com/24x18/de.png" alt="DE">
-        </button>
-        <button id="languageHrButton" onclick="changeLanguage('hr')">
-            <img src="https://flagcdn.com/24x18/hr.png" alt="HR">
-        </button>
-        <button id="languageEnButton" onclick="changeLanguage('en')">
-            <img src="https://flagcdn.com/24x18/gb.png" alt="EN">
-        </button>
+        <button id="languageDeButton" onclick="changeLanguage('de')"><img src="https://flagcdn.com/24x18/de.png" alt="DE"></button>
+        <button id="languageHrButton" onclick="changeLanguage('hr')"><img src="https://flagcdn.com/24x18/hr.png" alt="HR"></button>
+        <button id="languageEnButton" onclick="changeLanguage('en')"><img src="https://flagcdn.com/24x18/gb.png" alt="EN"></button>
     </div>
-
     <div class="version">1.0.x</div>
     <div id="userInfo" class="user-info"></div>
 
@@ -56,23 +42,12 @@
 
     <div class="today-card">
         <div class="today-title" id="todayTitle">DANAS</div>
-        <div class="today-row">
-            <span class="today-label" id="todayArrivalLabel">Dolazak</span>
-            <span class="today-value" id="todayArrival">—</span>
-        </div>
-        <div class="today-row">
-            <span class="today-label" id="todayPauseLabel">Pauza</span>
-            <span class="today-value" id="todayPause">—</span>
-        </div>
-        <div class="today-row">
-            <span class="today-label" id="todayDepartureLabel">Odlazak</span>
-            <span class="today-value" id="todayDeparture">—</span>
-        </div>
+        <div class="today-row"><span class="today-label" id="todayArrivalLabel">Dolazak</span><span class="today-value" id="todayArrival">—</span></div>
+        <div class="today-row"><span class="today-label" id="todayPauseLabel">Pauza</span><span class="today-value" id="todayPause">—</span></div>
+        <div class="today-row"><span class="today-label" id="todayDepartureLabel">Odlazak</span><span class="today-value" id="todayDeparture">—</span></div>
     </div>
 
-    <div class="memory-wrap">
-        <button class="memory" id="memoryButton" onclick="openMyTimeCalendar()">🕒 MEINE ZEIT</button>
-    </div>
+    <div class="memory-wrap"><button class="memory" id="memoryButton" onclick="openMyTimeCalendar()">🕒 MEINE ZEIT</button></div>
 
     <div class="admin-grid">
         <button class="admin" data-permission="userManagement" id="userManagementButton" style="display:none" onclick="openUserManagement()">👥 KORISNICI</button>
@@ -83,125 +58,72 @@
 
     <button class="logout" id="logoutButton" onclick="logout()">ABMELDEN</button>
     <div id="status" class="status"></div>
+    <div class="output"><table><thead><tr><th>Datum</th><th>Meldung</th><th>Lokacija</th></tr></thead><tbody id="records"></tbody></table></div>
+</div>
 
-    <!-- Existing worktime.js still renders the legacy table internally. -->
-    <div class="output">
-        <table>
-            <thead>
-                <tr><th>Datum</th><th>Meldung</th><th>Lokacija</th></tr>
-            </thead>
-            <tbody id="records"></tbody>
-        </table>
+<div id="userManagementModal" class="user-modal"><div class="user-modal-content">
+    <h2>UPRAVLJANJE KORISNICIMA</h2><div id="userList"></div>
+    <button type="button" class="admin" id="addUserButton" onclick="openNewUser()">+</button>
+    <button class="user-close-button" id="closeUserManagementButton" onclick="closeUserManagement()">ZATVORI</button>
+</div></div>
+
+<div id="positionManagementModal" class="user-modal"><div class="user-modal-content">
+    <h2>UPRAVLJANJE POZICIJAMA</h2><div id="positionList">Učitavam pozicije...</div>
+    <button type="button" class="admin" id="addPositionButton" onclick="addPosition()">+</button>
+    <div class="modal-button-row">
+        <button type="button" class="user-close-button" id="savePositionsButton" onclick="savePositions()">SPREMI</button>
+        <button type="button" class="user-close-button" id="closePositionManagementButton" onclick="closePositionManagement()">ZATVORI</button>
     </div>
-</div>
+</div></div>
 
-<div id="userManagementModal" class="user-modal">
-    <div class="user-modal-content">
-        <h2>UPRAVLJANJE KORISNICIMA</h2>
-        <div id="userList"></div>
-        <button type="button" class="admin" id="addUserButton" onclick="openNewUser()">+</button>
-        <button class="user-close-button" id="closeUserManagementButton" onclick="closeUserManagement()">ZATVORI</button>
+<div id="setupModal" class="user-modal"><div class="user-modal-content">
+    <h2>SETUP</h2><div id="setupContent">
+        <label for="setupRoleSelect">Uloga:</label>
+        <select id="setupRoleSelect" onchange="loadSetupPermissions()"><option value="">Učitavam role...</option></select>
+        <div id="setupPermissionList" class="setup-permission-list">Učitavam gumbe...</div>
+        <button type="button" class="admin" id="saveSetupButton" onclick="saveSetupPermissions()">SPREMI</button>
     </div>
-</div>
+    <button class="user-close-button" id="closeSetupButton" onclick="closeSetup()">ZATVORI</button>
+</div></div>
 
-<div id="positionManagementModal" class="user-modal">
-    <div class="user-modal-content">
-        <h2>UPRAVLJANJE POZICIJAMA</h2>
-        <div id="positionList">Učitavam pozicije...</div>
-        <button type="button" class="admin" id="addPositionButton" onclick="addPosition()">+</button>
-        <div class="modal-button-row">
-            <button type="button" class="user-close-button" id="savePositionsButton" onclick="savePositions()">SPREMI</button>
-            <button type="button" class="user-close-button" id="closePositionManagementButton" onclick="closePositionManagement()">ZATVORI</button>
-        </div>
+<div id="userEditModal" class="user-modal"><div class="user-modal-content">
+    <h2>UREĐIVANJE KORISNIKA</h2>
+    <button type="button" id="addUserParameterButton" onclick="addUserParameter()">+</button>
+    <div id="userEditFields"></div>
+    <div class="user-edit-buttons">
+        <button type="button" id="closeUserEditButton" onclick="closeUserEdit()">ZATVORI</button>
+        <button type="button" id="saveUserEditButton" onclick="saveUser()">SPREMI</button>
     </div>
-</div>
+</div></div>
 
-<div id="setupModal" class="user-modal">
-    <div class="user-modal-content">
-        <h2>SETUP</h2>
-        <div id="setupContent">
-            <label for="setupRoleSelect">Uloga:</label>
-            <select id="setupRoleSelect" onchange="loadSetupPermissions()">
-                <option value="">Učitavam role...</option>
-            </select>
-            <div id="setupPermissionList" class="setup-permission-list">Učitavam gumbe...</div>
-            <button type="button" class="admin" id="saveSetupButton" onclick="saveSetupPermissions()">SPREMI</button>
-        </div>
-        <button class="user-close-button" id="closeSetupButton" onclick="closeSetup()">ZATVORI</button>
+<div id="reportsModal" class="reports-modal"><div class="reports-content">
+    <h2 id="reportsTitle">IZVJEŠTAJI</h2><div id="reportsCompany" class="reports-company"></div>
+    <div id="reportsMonthControls" class="reports-month-controls" style="display:none">
+        <button type="button" onclick="changeReportsMonth(-1)">‹</button><div id="reportsMonth" class="reports-month"></div><button type="button" onclick="changeReportsMonth(1)">›</button>
     </div>
-</div>
+    <div id="reportsMessage" class="reports-message"></div><div id="reportsList" class="reports-list"></div>
+    <button type="button" id="reportsBackButton" class="reports-back" style="display:none" onclick="reportsBackToCompanies()">NATRAG NA FIRME</button>
+    <button type="button" id="reportsCloseButton" class="reports-close" onclick="closeReports()">ZATVORI</button>
+</div></div>
 
-<div id="userEditModal" class="user-modal">
-    <div class="user-modal-content">
-        <h2>UREĐIVANJE KORISNIKA</h2>
-        <button type="button" id="addUserParameterButton" onclick="addUserParameter()">+</button>
-        <div id="userEditFields"></div>
-        <div class="user-edit-buttons">
-            <button type="button" id="closeUserEditButton" onclick="closeUserEdit()">ZATVORI</button>
-            <button type="button" id="saveUserEditButton" onclick="saveUser()">SPREMI</button>
-        </div>
-    </div>
-</div>
+<div id="timeCalendarModal" class="time-calendar-modal"><div class="time-calendar-content">
+    <div class="time-calendar-pull" id="timeCalendarPull">↓</div>
+    <div class="time-calendar-user" id="timeCalendarUser"></div>
+    <div class="time-calendar-header"><button type="button" onclick="changeTimeCalendarMonth(-1)">‹</button><div class="time-calendar-month" id="timeCalendarMonth"></div><button type="button" onclick="changeTimeCalendarMonth(1)">›</button></div>
+    <div class="time-calendar-grid" id="timeCalendarGrid"></div>
+    <div class="time-calendar-message" id="timeCalendarMessage"></div>
+    <div class="time-calendar-total" id="timeCalendarTotal"></div>
+    <button type="button" class="time-calendar-close" id="closeTimeCalendarButton" onclick="closeTimeCalendar()">SCHLIESSEN</button>
+</div></div>
 
-<div id="reportsModal" class="reports-modal">
-    <div class="reports-content">
-        <h2 id="reportsTitle">IZVJEŠTAJI</h2>
-        <div id="reportsCompany" class="reports-company"></div>
+<div id="worktimeEditModal" class="worktime-edit-modal"><div class="worktime-edit-content">
+    <h2 id="timeEditTitle">UREDI RADNO VRIJEME</h2><div id="timeEditDate" class="worktime-edit-date"></div>
+    <label class="worktime-edit-field"><span id="timeEditStartLabel">POČETAK</span><input type="time" id="timeEditStart" step="60"></label>
+    <label class="worktime-edit-field"><span id="timeEditEndLabel">KRAJ</span><input type="time" id="timeEditEnd" step="60"></label>
+    <div class="worktime-edit-buttons"><button type="button" id="timeEditCancelButton" onclick="closeWorktimeEdit()">ODUSTANI</button><button type="button" id="timeEditSaveButton" onclick="saveWorktimeEdit()">SPREMI</button></div>
+</div></div>
 
-        <div id="reportsMonthControls" class="reports-month-controls" style="display:none">
-            <button type="button" onclick="changeReportsMonth(-1)">‹</button>
-            <div id="reportsMonth" class="reports-month"></div>
-            <button type="button" onclick="changeReportsMonth(1)">›</button>
-        </div>
-
-        <div id="reportsMessage" class="reports-message"></div>
-        <div id="reportsList" class="reports-list"></div>
-
-        <button type="button" id="reportsBackButton" class="reports-back" style="display:none" onclick="reportsBackToCompanies()">NATRAG NA FIRME</button>
-        <button type="button" id="reportsCloseButton" class="reports-close" onclick="closeReports()">ZATVORI</button>
-    </div>
-</div>
-
-<div id="timeCalendarModal" class="time-calendar-modal">
-    <div class="time-calendar-content">
-        <div class="time-calendar-user" id="timeCalendarUser"></div>
-        <div class="time-calendar-header">
-            <button type="button" onclick="changeTimeCalendarMonth(-1)">‹</button>
-            <div class="time-calendar-month" id="timeCalendarMonth"></div>
-            <button type="button" onclick="changeTimeCalendarMonth(1)">›</button>
-        </div>
-        <div class="time-calendar-grid" id="timeCalendarGrid"></div>
-        <div class="time-calendar-message" id="timeCalendarMessage"></div>
-        <div class="time-calendar-total" id="timeCalendarTotal"></div>
-        <button type="button" class="time-calendar-close" id="closeTimeCalendarButton" onclick="closeTimeCalendar()">SCHLIESSEN</button>
-    </div>
-</div>
-
-<div id="worktimeEditModal" class="worktime-edit-modal">
-    <div class="worktime-edit-content">
-        <h2 id="timeEditTitle">UREDI RADNO VRIJEME</h2>
-        <div id="timeEditDate" class="worktime-edit-date"></div>
-
-        <label class="worktime-edit-field">
-            <span id="timeEditStartLabel">POČETAK</span>
-            <input type="time" id="timeEditStart" step="60">
-        </label>
-
-        <label class="worktime-edit-field">
-            <span id="timeEditEndLabel">KRAJ</span>
-            <input type="time" id="timeEditEnd" step="60">
-        </label>
-
-        <div class="worktime-edit-buttons">
-            <button type="button" id="timeEditCancelButton" onclick="closeWorktimeEdit()">ODUSTANI</button>
-            <button type="button" id="timeEditSaveButton" onclick="saveWorktimeEdit()">SPREMI</button>
-        </div>
-    </div>
-</div>
-
-<div id="processingModal" class="processing-modal">
-    <div class="processing-box"><div id="processingText"></div></div>
-</div>
+<div id="processingModal" class="processing-modal"><div class="processing-box"><div id="processingText"></div></div></div>
 
 <script src="languages.js"></script>
 <script src="js/config.js"></script>
@@ -214,6 +136,6 @@
 <script src="js/ea-ui.js"></script>
 <script src="js/reports.js"></script>
 <script type="module" src="js/auth.js"></script>
-
+<script src="js/ea-final.js"></script>
 </body>
 </html>
