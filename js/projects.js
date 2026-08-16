@@ -211,7 +211,61 @@ async function renderProjectAdministration() {
         addWorker.disabled = !positionEntries.length;
         addWorker.onclick = () => showNewAssignmentEditor(companyPositions, projectPositions, companyUsers, assignments);
         actions.append(addPosition, addWorker); list.appendChild(actions);
+
+        const editProject = document.createElement("button");
+        editProject.type = "button";
+        editProject.className = "project-edit-project-button";
+        editProject.textContent = projectText("editProjectButton", "✏️ EDIT PROJECT");
+        editProject.onclick = showProjectEditor;
+        list.appendChild(editProject);
     } catch (error) { console.error(error); showProjectError(projectText("projectDetailsLoadError", "Project details could not be loaded.")); }
+}
+
+function showProjectEditor() {
+    const { list } = projectParts();
+    const project = selectedProjectData || {};
+    list.innerHTML = "";
+
+    const panel = document.createElement("div"); panel.className = "project-edit-form";
+    const heading = document.createElement("div"); heading.className = "project-edit-form-title"; heading.textContent = projectText("editProjectTitle", "EDIT PROJECT");
+    const reference = document.createElement("div"); reference.className = "project-edit-reference"; reference.textContent = project.projectReference || selectedProjectKey;
+
+    function field(labelText, type, value, required = false) {
+        const label = document.createElement("label"); label.className = "project-edit-field";
+        const caption = document.createElement("span"); caption.textContent = labelText;
+        const input = document.createElement("input"); input.type = type; input.value = value || ""; input.required = required;
+        label.append(caption, input); panel.appendChild(label); return input;
+    }
+
+    panel.append(heading, reference);
+    const name = field(projectText("projectNameLabel", "PROJECT NAME"), "text", project.name, true);
+    const location = field(projectText("projectLocationLabel", "LOCATION"), "text", project.location, true);
+    const startDate = field(projectText("projectStartLabel", "START"), "date", project.startDate, true);
+    const endDate = field(projectText("projectEndLabel", "END"), "date", project.endDate || "");
+
+    const statusLabel = document.createElement("label"); statusLabel.className = "project-edit-field";
+    const statusCaption = document.createElement("span"); statusCaption.textContent = projectText("projectStatusLabel", "STATUS");
+    const status = document.createElement("select");
+    const active = document.createElement("option"); active.value = "true"; active.textContent = projectText("projectActive", "🟢 ACTIVE");
+    const inactive = document.createElement("option"); inactive.value = "false"; inactive.textContent = projectText("projectInactive", "⚫ INACTIVE");
+    status.append(active, inactive); status.value = project.active === false ? "false" : "true";
+    statusLabel.append(statusCaption, status); panel.appendChild(statusLabel);
+
+    const buttons = document.createElement("div"); buttons.className = "project-edit-form-buttons";
+    const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "project-editor-cancel"; cancel.textContent = projectText("cancelButton", "CANCEL"); cancel.onclick = renderProjectAdministration;
+    const save = document.createElement("button"); save.type = "button"; save.className = "project-editor-save"; save.textContent = projectText("saveProjectButton", "SAVE");
+    save.onclick = async () => {
+        if (!name.value.trim() || !location.value.trim() || !startDate.value) { alert(projectText("projectRequiredFields", "Name, location and start date are required.")); return; }
+        if (endDate.value && endDate.value < startDate.value) { alert(projectText("projectEndBeforeStart", "End date cannot be before start date.")); return; }
+        const patch = { name:name.value.trim(), location:location.value.trim(), startDate:startDate.value, endDate:endDate.value || null, active:status.value === "true", updatedAt:Date.now(), updatedBy:window.currentUser?.uid || null };
+        try {
+            const response = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}.json`, { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(patch) });
+            if (!response.ok) throw new Error("Project update failed.");
+            selectedProjectData = { ...project, ...patch };
+            await openProjectDetails(selectedProjectKey, selectedProjectData);
+        } catch (error) { console.error(error); alert(projectText("projectUpdateError", "Project could not be updated.")); }
+    };
+    buttons.append(cancel, save); panel.appendChild(buttons); list.appendChild(panel);
 }
 
 function showProjectPositionSelector(companyPositions, projectPositions) {

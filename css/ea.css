@@ -947,3 +947,16 @@ th { background: #eee; }
 #projectManagementModal .project-editor-cancel { background: #777; }
 #projectManagementModal .project-editor-save { background: #444; }
 #projectManagementModal .project-remove-assignment { width: 100%; margin-top: 8px; padding: 10px; background: #b94a48; font-size: 12px; }
+
+
+/* EDIT PROJECT */
+#projectManagementModal .project-edit-project-button { width: 100%; margin-top: 4px; padding: 12px; background: #555; font-size: 14px; }
+#projectManagementModal .project-edit-form { display: flex; flex-direction: column; gap: 12px; color: #333; }
+#projectManagementModal .project-edit-form-title { text-align: center; font-size: 18px; font-weight: 800; }
+#projectManagementModal .project-edit-reference { text-align: center; padding: 9px; border-radius: 8px; background: #f2f2f2; font-size: 17px; font-weight: 800; color: #444; }
+#projectManagementModal .project-edit-field { display: block; margin: 0; }
+#projectManagementModal .project-edit-field > span { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 800; color: #666; }
+#projectManagementModal .project-edit-field input,
+#projectManagementModal .project-edit-field select { width: 100%; margin: 0; padding: 11px; font-size: 15px; }
+#projectManagementModal .project-edit-form-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+#projectManagementModal .project-edit-form-buttons button { padding: 11px 8px; font-size: 13px; }
