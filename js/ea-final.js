@@ -160,8 +160,9 @@ function renderDaySummary(target,records,title){
     return;
   }
 
-  sessions.forEach((session,index)=>{
-    const number=sessions.length>1 ? ` ${index+1}` : "";
+  [...sessions].reverse().forEach((session,reverseIndex)=>{
+    const originalIndex=sessions.length-1-reverseIndex;
+    const number=sessions.length>1 ? ` ${originalIndex+1}` : "";
 
     add(
       "🟢",

@@ -206,12 +206,29 @@ async function addCompany() {
 
     if (!companyKey) return;
 
-    try {
-        const check = await fetch(`${FIREBASE_URL}/companies/${companyKey}.json`);
-        if (!check.ok) throw new Error("Company check failed.");
+    const idInput = prompt(positionText("newCompanyIdPrompt", "Company ID (e.g. EK):"));
+    if (!idInput || !idInput.trim()) return;
 
-        if (await check.json()) {
+    const companyId = idInput.trim().toUpperCase();
+    if (!/^[A-Z0-9]+$/.test(companyId)) {
+        alert(positionText("companyIdInvalid", "Company ID may contain only A-Z and 0-9."));
+        return;
+    }
+
+    try {
+        const companiesResponse = await fetch(`${FIREBASE_URL}/companies.json`);
+        if (!companiesResponse.ok) throw new Error("Company check failed.");
+        const companies = await companiesResponse.json() || {};
+
+        if (companies[companyKey]) {
             alert(positionText("companyExists", "Company already exists."));
+            return;
+        }
+
+        if (Object.values(companies).some(company =>
+            String(company?.companyId || "").toUpperCase() === companyId
+        )) {
+            alert(positionText("companyIdExists", "Company ID already exists."));
             return;
         }
 
@@ -220,6 +237,7 @@ async function addCompany() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 name: companyName,
+                companyId,
                 positions: {
                     user: { value: "user" },
                     editor: { value: "editor" }

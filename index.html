@@ -55,6 +55,7 @@
     <div class="admin-grid">
         <button class="admin" data-permission="userManagement" id="userManagementButton" style="display:none" onclick="openUserManagement()">👥 KORISNICI</button>
         <button class="admin" data-permission="positionManagement" id="positionManagementButton" style="display:none" onclick="openPositionManagement()">🏢 POZICIJE</button>
+        <button class="admin" data-permission="projectManagement" id="projectManagementButton" style="display:none" onclick="openProjectManagement()">📁 PROJEKTI</button>
         <button class="admin" id="reportsButton" style="display:none" onclick="openReports()">📊 IZVJEŠTAJI</button>
         <button class="admin" data-permission="setup" id="setupButton" style="display:none" onclick="openSetup()">⚙️ SETUP</button>
     </div>
@@ -77,6 +78,12 @@
         <button type="button" class="user-close-button" id="savePositionsButton" onclick="savePositions()">SPREMI</button>
         <button type="button" class="user-close-button" id="closePositionManagementButton" onclick="closePositionManagement()">ZATVORI</button>
     </div>
+</div></div>
+
+<div id="projectManagementModal" class="user-modal"><div class="user-modal-content">
+    <h2 id="projectManagementTitle">PROJEKTI</h2><div id="projectList">Učitavam projekte...</div>
+    <button type="button" class="admin" id="addProjectButton" onclick="addProject()">+</button>
+    <button type="button" class="user-close-button" id="closeProjectManagementButton" onclick="closeProjectManagement()">ZATVORI</button>
 </div></div>
 
 <div id="setupModal" class="user-modal"><div class="user-modal-content">
@@ -134,6 +141,7 @@
 <script src="js/worktime.js"></script>
 <script src="js/setup.js"></script>
 <script src="js/positions.js"></script>
+<script src="js/projects.js"></script>
 <script src="js/users.js"></script>
 <script src="js/meinezeit.js"></script>
 <script src="js/ea-ui.js"></script>
