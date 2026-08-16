@@ -368,8 +368,8 @@ async function saveProjectAssignment(oldUid, oldAssignment, newUid, positionKey,
         const userProjectUpdate = {
             activeProject: selectedProjectData?.projectReference || selectedProjectKey,
             activeProjectName: selectedProjectData?.name || "",
-           projectPosition: positionKey,
-           projectPositionName: positionName,
+            projectPosition: positionKey,
+            projectPositionName: positionName,
             activeProjectCompanyKey: selectedProjectCompanyKey
         };
         const userSave = await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(newUid)}.json`, {
@@ -379,10 +379,12 @@ async function saveProjectAssignment(oldUid, oldAssignment, newUid, positionKey,
         if (oldUid && oldUid !== newUid) {
             await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(oldUid)}.json`, {
                 method: "PATCH", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ activeProject: null, activeProjectName: null, projectPosition: null,
+                body: JSON.stringify({
+                    activeProject: null, activeProjectName: null, projectPosition: null,
                     projectPositionName: null,
-                    
-                    activeProjectCompanyKey: null })
+
+                    activeProjectCompanyKey: null
+                })
             });
         }
         const event = { action: oldAssignment ? "edited" : "assigned", timestamp: now, changedBy: window.currentUser?.uid || null, from: oldAssignment ? { userId: oldUid, userName: oldAssignment.userName || null, positionKey: oldAssignment.positionKey || null, positionName: oldAssignment.positionName || null } : null, to: { userId: newUid, userName: assignment.userName, positionKey, positionName } };
