@@ -270,6 +270,7 @@ function showProjectEditor() {
 
 function showProjectPositionSelector(companyPositions, projectPositions) {
     const { list } = projectParts();
+    list.querySelectorAll(".project-inline-editor").forEach(editor => editor.remove());
     const available = Object.entries(companyPositions).filter(([key]) => !projectPositions[key]);
     const panel = document.createElement("div"); panel.className = "project-inline-editor";
     const title = document.createElement("strong"); title.textContent = projectText("chooseProjectPosition", "Choose company position");
@@ -302,6 +303,7 @@ function showAssignmentEditor(uid, assignment, companyPositions, projectPosition
 
 function showAssignmentForm(oldUid, assignment, companyPositions, projectPositions, companyUsers, assignments) {
     const { list } = projectParts();
+    list.querySelectorAll(".project-inline-editor").forEach(editor => editor.remove());
     const panel = document.createElement("div"); panel.className = "project-inline-editor";
     const title = document.createElement("strong"); title.textContent = assignment ? projectText("editAssignmentTitle","EDIT ASSIGNMENT") : projectText("addAssignmentTitle","ADD WORKER");
     const positionLabel = document.createElement("label"); positionLabel.textContent = projectText("projectPositionLabel","Position");
