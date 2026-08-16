@@ -119,7 +119,9 @@ async function openEditorCompany(companyValue) {
 
     if (!match) {
         match = Object.entries(companies).find(([key, company]) =>
-            company?.name === companyValue || key === companyKeyFromName(companyValue)
+            company?.name === companyValue ||
+            company?.value === companyValue ||
+            key === companyKeyFromName(companyValue)
         );
     }
 
@@ -131,11 +133,16 @@ async function openEditorCompany(companyValue) {
     await openCompanyPositions(match[0], match[1]?.name || match[0], false);
 }
 
+function removePositionBackButton() {
+    document.getElementById("positionBackToCompaniesButton")?.remove();
+}
+
 async function loadCompanies() {
     const { title, list, addButton, saveButton } = getPositionModalParts();
 
     window.selectedCompanyKey = null;
     window.selectedCompanyName = null;
+    removePositionBackButton();
 
     title.textContent = positionText("companiesTitle", "COMPANIES");
     list.innerHTML = positionText("companiesLoading", "Loading companies...");
@@ -255,6 +262,7 @@ async function openCompanyPositions(companyKey, companyName, showBackButton = fa
 
     window.selectedCompanyKey = companyKey;
     window.selectedCompanyName = companyName;
+    removePositionBackButton();
 
     title.textContent = `${companyName} · ${positionText("positionsTitle", "POSITIONS")}`;
     list.innerHTML = positionText("positionsLoading", "Loading positions...");
@@ -278,13 +286,24 @@ async function openCompanyPositions(companyKey, companyName, showBackButton = fa
             renderPositionRow(positionKey, positionData?.value ?? positionData);
         });
 
+        removePositionBackButton();
+
         if (showBackButton && window.currentUserRole === "programer") {
             const back = document.createElement("button");
             back.type = "button";
+            back.id = "positionBackToCompaniesButton";
             back.className = "company-position-back";
             back.textContent = positionText("backToCompaniesButton", "BACK TO COMPANIES");
             back.onclick = loadCompanies;
-            list.appendChild(back);
+
+            const { closeButton } = getPositionModalParts();
+            const closeRow = closeButton?.parentElement;
+
+            if (closeRow?.parentNode) {
+                closeRow.parentNode.insertBefore(back, closeRow);
+            } else if (closeButton?.parentNode) {
+                closeButton.parentNode.insertBefore(back, closeButton);
+            }
         }
     } catch (error) {
         console.error(error);
@@ -430,4 +449,5 @@ function closePositionManagement() {
 
     window.selectedCompanyKey = null;
     window.selectedCompanyName = null;
+    removePositionBackButton();
 }

@@ -65,7 +65,25 @@ window.translations = {
         backToCompaniesButton: "ZURÜCK ZU FIRMEN",
         editorCompanyMissing: "Diesem Benutzer ist keine Firma zugewiesen.",
         editorCompanyNotFound: "Die zugewiesene Firma wurde nicht gefunden.",
-        positionAccessDenied: "Sie haben keinen Zugriff auf die Positionsverwaltung."
+        positionAccessDenied: "Sie haben keinen Zugriff auf die Positionsverwaltung.",
+
+        usersTitle: "BENUTZER",
+        usersLoading: "Benutzer werden geladen...",
+        usersEmpty: "Keine Benutzer in dieser Firma.",
+        userLoadError: "Benutzer konnten nicht geladen werden.",
+        userCompanyMissing: "Diesem Benutzer ist keine Firma zugewiesen.",
+        userCompanyNotFound: "Die zugewiesene Firma wurde nicht gefunden.",
+        userAccessDenied: "Sie haben keinen Zugriff auf die Benutzerverwaltung.",
+        editUserButton: "EDIT",
+        choosePosition: "Position auswählen",
+        fillRequiredFields: "Füllen Sie alle mit * markierten Pflichtfelder aus.",
+        invalidPassword: "Das Passwort muss mindestens 8 Zeichen, einen Großbuchstaben, eine Zahl und ein Sonderzeichen enthalten.",
+        loginRequired: "Sie sind nicht angemeldet.",
+        newUserSuccess: "Neuer Benutzer wurde erfolgreich erstellt.",
+        newUserError: "Benutzer konnte nicht erstellt werden.",
+        userSaveAuthOnlyError: "Benutzer wurde in Auth erstellt, konnte aber nicht in users gespeichert werden.",
+        userSaveSuccess: "Benutzer wurde gespeichert.",
+        userSaveError: "Benutzer konnte nicht gespeichert werden."
     },
 
     hr: {
@@ -133,7 +151,25 @@ window.translations = {
         backToCompaniesButton: "NATRAG NA FIRME",
         editorCompanyMissing: "Korisniku nije dodijeljena firma.",
         editorCompanyNotFound: "Dodijeljena firma nije pronađena.",
-        positionAccessDenied: "Nemate pristup upravljanju pozicijama."
+        positionAccessDenied: "Nemate pristup upravljanju pozicijama.",
+
+        usersTitle: "KORISNICI",
+        usersLoading: "Učitavam korisnike...",
+        usersEmpty: "Nema korisnika u ovoj firmi.",
+        userLoadError: "Nije moguće učitati korisnike.",
+        userCompanyMissing: "Korisniku nije dodijeljena firma.",
+        userCompanyNotFound: "Dodijeljena firma nije pronađena.",
+        userAccessDenied: "Nemate pristup upravljanju korisnicima.",
+        editUserButton: "EDIT",
+        choosePosition: "Odaberi poziciju",
+        fillRequiredFields: "Popuni sva obavezna polja označena sa *.",
+        invalidPassword: "Lozinka mora imati najmanje 8 znakova, jedno veliko slovo, jedan broj i jedan specijalni znak.",
+        loginRequired: "Niste prijavljeni.",
+        newUserSuccess: "Novi korisnik je uspješno kreiran.",
+        newUserError: "Nije moguće kreirati korisnika.",
+        userSaveAuthOnlyError: "Korisnik je kreiran u Auth, ali nije spremljen u users.",
+        userSaveSuccess: "Korisnik je spremljen.",
+        userSaveError: "Korisnika nije moguće spremiti."
     },
 
     en: {
@@ -201,7 +237,25 @@ window.translations = {
         backToCompaniesButton: "BACK TO COMPANIES",
         editorCompanyMissing: "No company is assigned to this user.",
         editorCompanyNotFound: "The assigned company was not found.",
-        positionAccessDenied: "You do not have access to position management."
+        positionAccessDenied: "You do not have access to position management.",
+
+        usersTitle: "USERS",
+        usersLoading: "Loading users...",
+        usersEmpty: "No users in this company.",
+        userLoadError: "Users could not be loaded.",
+        userCompanyMissing: "No company is assigned to this user.",
+        userCompanyNotFound: "The assigned company was not found.",
+        userAccessDenied: "You do not have access to user management.",
+        editUserButton: "EDIT",
+        choosePosition: "Choose position",
+        fillRequiredFields: "Fill all required fields marked with *.",
+        invalidPassword: "Password must contain at least 8 characters, one uppercase letter, one number and one special character.",
+        loginRequired: "You are not signed in.",
+        newUserSuccess: "New user created successfully.",
+        newUserError: "User could not be created.",
+        userSaveAuthOnlyError: "User was created in Auth but could not be saved in users.",
+        userSaveSuccess: "User saved.",
+        userSaveError: "User could not be saved."
     }
 
 };
@@ -277,3 +331,188 @@ async function changeLanguage(lang) {
     }
 
 }
+
+// EA layout bootstrap: full viewport, no page scroll, and no work-state flicker.
+(function initEaLayoutBootstrap() {
+    if (!document.getElementById("eaLayoutStyles")) {
+        const style = document.createElement("style");
+        style.id = "eaLayoutStyles";
+        style.textContent = `
+            html, body {
+                width: 100%;
+                height: 100%;
+                min-height: 100%;
+                margin: 0 !important;
+                overflow: hidden !important;
+                background: #fff !important;
+            }
+
+            body {
+                padding: 0 !important;
+            }
+
+            .app {
+                box-sizing: border-box !important;
+                width: 100%;
+                max-width: 600px;
+                margin: 0 auto !important;
+                padding: clamp(6px, 1.4vh, 14px) clamp(10px, 3.5vw, 20px) !important;
+                background: transparent !important;
+                border-radius: 0 !important;
+                transform-origin: top center;
+            }
+
+            .app h1 {
+                margin: clamp(2px, 0.5vh, 6px) 0 0 !important;
+                font-size: clamp(22px, 3.6vh, 32px) !important;
+                line-height: 1.1;
+            }
+
+            .app .language-flags {
+                min-height: 24px !important;
+                gap: 5px !important;
+            }
+
+            .app .language-flags button {
+                width: 28px !important;
+                min-width: 28px !important;
+                height: 24px !important;
+                padding: 0 !important;
+                font-size: 18px !important;
+                line-height: 24px !important;
+            }
+
+            .app .version {
+                margin: 0 0 clamp(2px, 0.5vh, 6px) !important;
+                line-height: 1.1;
+            }
+
+            .app button {
+                padding: clamp(8px, 1.45vh, 14px) !important;
+                font-size: clamp(14px, 2.05vh, 18px) !important;
+            }
+
+            .work-buttons {
+                visibility: hidden;
+                gap: clamp(4px, 0.7vh, 8px) !important;
+                margin-top: clamp(5px, 0.9vh, 10px) !important;
+            }
+
+            html.ea-work-ready .work-buttons {
+                visibility: visible;
+            }
+
+            .today-card {
+                margin-top: clamp(6px, 1.1vh, 14px) !important;
+                padding: clamp(7px, 1.15vh, 13px) clamp(10px, 2.5vw, 18px) !important;
+            }
+
+            .today-title {
+                margin-bottom: clamp(4px, 0.8vh, 9px) !important;
+                font-size: clamp(13px, 1.8vh, 15px) !important;
+            }
+
+            .today-row {
+                padding: clamp(3px, 0.65vh, 7px) 0 !important;
+            }
+
+            .memory-wrap {
+                margin: clamp(6px, 1.05vh, 12px) 0 !important;
+            }
+
+            .admin-grid {
+                gap: clamp(4px, 0.8vh, 8px) !important;
+                margin-top: clamp(4px, 0.8vh, 8px) !important;
+            }
+
+            .logout {
+                margin-top: clamp(5px, 0.9vh, 9px) !important;
+            }
+
+            #addPositionButton,
+            #addUserButton {
+                display: block;
+                width: 54px !important;
+                min-width: 54px !important;
+                margin: 12px auto 0 !important;
+                padding: 10px 0 !important;
+            }
+
+            .company-position-back,
+            .company-user-back {
+                display: block;
+                width: 100% !important;
+                margin: 10px 0 0 !important;
+                background: #777 !important;
+            }
+
+            .company-user-row {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                margin-bottom: 10px;
+            }
+
+            .company-user-main {
+                width: 100%;
+                flex: 1;
+                padding: 14px;
+                border: 1px solid #ddd;
+                border-radius: 8px;
+                background: #fafafa;
+                color: #333;
+                font-size: 16px;
+                font-weight: bold;
+                text-align: left;
+                cursor: pointer;
+            }
+
+            .company-user-actions {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .company-user-delete-slot {
+                width: 42px;
+                min-width: 42px;
+            }
+
+            .user-modal-content {
+                max-height: 92dvh !important;
+            }
+
+            @media (max-width: 480px) {
+                .user-modal-content {
+                    width: 94% !important;
+                    padding: 14px !important;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    let loaded = false;
+
+    function loadEaUiWhenReady() {
+        if (loaded) return;
+
+        if (
+            typeof window.checkWorkState !== "function" ||
+            typeof window.openUserManagement !== "function" ||
+            typeof window.openPositionManagement !== "function"
+        ) {
+            setTimeout(loadEaUiWhenReady, 10);
+            return;
+        }
+
+        loaded = true;
+        const script = document.createElement("script");
+        script.src = "js/ea-ui.js";
+        script.async = false;
+        document.head.appendChild(script);
+    }
+
+    setTimeout(loadEaUiWhenReady, 0);
+})();
+
