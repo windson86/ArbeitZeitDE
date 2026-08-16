@@ -170,7 +170,7 @@ function renderDaySummary(target,records,title){
       "arrival"
     );
 
-    if(session.pauses.length){
+      if(session.pauses.length){
       session.pauses.forEach((p,i)=>{
         const pauseNumber=session.pauses.length>1 ? ` ${i+1}` : "";
 
@@ -183,8 +183,6 @@ function renderDaySummary(target,records,title){
           "break"
         );
       });
-    } else {
-      add("☕",txt("Pause","Pauza","Break"),"—","break");
     }
 
     add(
