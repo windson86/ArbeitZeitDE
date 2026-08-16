@@ -314,10 +314,23 @@ function showAssignmentForm(oldUid, assignment, companyPositions, projectPositio
 
     function fillWorkers() {
         workerSelect.innerHTML = "";
-        const key = positionSelect.value; const name = projectPositions[key]?.value || companyPositions[key]?.value || key;
-        const eligible = companyUsers.filter(([uid,user]) => samePosition(user?.position,key,name) && (!assignments[uid] || uid===oldUid));
-        eligible.forEach(([uid,user]) => { const o=document.createElement("option"); o.value=uid; o.textContent=projectUserName(user,uid); if(uid===oldUid)o.selected=true; workerSelect.appendChild(o); });
-        if (!eligible.length) { const o=document.createElement("option"); o.value=""; o.textContent=projectText("noEligibleWorkers","No eligible workers for this position"); workerSelect.appendChild(o); }
+        // Projektna pozicija je zasebna od osnovne pozicije korisnika u firmi.
+        // Editor/programer bira bilo kojeg slobodnog korisnika iste firme,
+        // a zatim mu dodjeljuje jednu od pozicija omogućenih na projektu.
+        const eligible = companyUsers.filter(([uid]) => !assignments[uid] || uid === oldUid);
+        eligible.forEach(([uid,user]) => {
+            const o=document.createElement("option");
+            o.value=uid;
+            o.textContent=projectUserName(user,uid);
+            if(uid===oldUid)o.selected=true;
+            workerSelect.appendChild(o);
+        });
+        if (!eligible.length) {
+            const o=document.createElement("option");
+            o.value="";
+            o.textContent=projectText("noEligibleWorkers","No available workers in this company");
+            workerSelect.appendChild(o);
+        }
     }
     positionSelect.onchange = fillWorkers; fillWorkers();
     const row = editorButtons(); row.save.textContent = projectText("saveAssignmentButton","SAVE"); row.cancel.onclick = renderProjectAdministration;
@@ -341,7 +354,7 @@ async function saveProjectAssignment(oldUid, oldAssignment, newUid, positionKey,
     if (!newUid || !positionKey) return alert(projectText("assignmentRequired","Choose a worker and position."));
     const user = Object.fromEntries(companyUsers)[newUid];
     const positionName = projectPositions[positionKey]?.value || companyPositions[positionKey]?.value || positionKey;
-    if (!user || !samePosition(user?.position, positionKey, positionName)) return alert(projectText("workerPositionMismatch","Worker's company position does not match the project position."));
+    if (!user) return alert(projectText("assignmentRequired","Choose a worker and position."));
     const now=Date.now();
     const assignment={userId:newUid,userName:projectUserName(user,newUid),positionKey,positionName,assignedAt:oldUid===newUid && oldAssignment?.assignedAt ? oldAssignment.assignedAt : now,updatedAt:now,updatedBy:window.currentUser?.uid||null};
     try {
@@ -351,6 +364,23 @@ async function saveProjectAssignment(oldUid, oldAssignment, newUid, positionKey,
         }
         const save=await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(newUid)}.json`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(assignment)});
         if(!save.ok) throw new Error("Assignment save failed");
+        // Spremi i trenutno dodijeljeni projekt na korisnika za glavni display.
+        const userProjectUpdate = {
+            activeProject: selectedProjectData?.projectReference || selectedProjectKey,
+            activeProjectName: selectedProjectData?.name || "",
+            projectPosition: positionName,
+            activeProjectCompanyKey: selectedProjectCompanyKey
+        };
+        const userSave = await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(newUid)}.json`, {
+            method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(userProjectUpdate)
+        });
+        if(!userSave.ok) throw new Error("User project assignment save failed");
+        if (oldUid && oldUid !== newUid) {
+            await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(oldUid)}.json`, {
+                method:"PATCH", headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({activeProject:null,activeProjectName:null,projectPosition:null,activeProjectCompanyKey:null})
+            });
+        }
         const event={action:oldAssignment?"edited":"assigned",timestamp:now,changedBy:window.currentUser?.uid||null,from:oldAssignment?{userId:oldUid,userName:oldAssignment.userName||null,positionKey:oldAssignment.positionKey||null,positionName:oldAssignment.positionName||null}:null,to:{userId:newUid,userName:assignment.userName,positionKey,positionName}};
         await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignmentHistory/${historyKey()}.json`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(event)});
         await renderProjectAdministration();
@@ -363,6 +393,10 @@ async function removeProjectAssignment(uid, assignment) {
         const now=Date.now();
         const del=await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(uid)}.json`,{method:"DELETE"});
         if(!del.ok) throw new Error("Assignment delete failed");
+        await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(uid)}.json`, {
+            method:"PATCH", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({activeProject:null,activeProjectName:null,projectPosition:null,activeProjectCompanyKey:null})
+        });
         const event={action:"removed",timestamp:now,changedBy:window.currentUser?.uid||null,from:{userId:uid,userName:assignment?.userName||null,positionKey:assignment?.positionKey||null,positionName:assignment?.positionName||null},to:null};
         await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignmentHistory/${historyKey()}.json`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(event)});
         await renderProjectAdministration();

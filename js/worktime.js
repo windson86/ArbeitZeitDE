@@ -54,12 +54,35 @@ function updateUserStateText(type) {
         user.email ||
         "";
 
-    if (type === "START" || type === "ENDE_PAUSE") {
-        userInfo.textContent = `${name} - 🟢 ArbaitZeit`;
-    } else if (type === "PAUSE") {
-        userInfo.textContent = `${name} - 🟡 PAUZA`;
-    } else if (type === "STOP") {
-        userInfo.textContent = `${name} - 🔴 STOP`;
+    const companyName = window.currentUserData?.companyDisplayName || "";
+    const projectReference = window.currentUserData?.activeProject || "";
+    const projectName = window.currentUserData?.activeProjectName || "";
+    const projectPosition = window.currentUserData?.projectPosition || "";
+
+    const identityLine = [name, companyName].filter(Boolean).join(" · ");
+    const projectMain = [projectReference, projectName].filter(Boolean).join(" · ");
+    const projectLine = [projectMain, projectPosition].filter(Boolean).join(" · ");
+
+    let stateText = "";
+    if (type === "START" || type === "ENDE_PAUSE") stateText = "🟢 ArbaitZeit";
+    else if (type === "PAUSE") stateText = "🟡 PAUZA";
+    else if (type === "STOP") stateText = "🔴 STOP";
+
+    userInfo.replaceChildren();
+    const identity = document.createElement("div");
+    identity.textContent = identityLine;
+    userInfo.appendChild(identity);
+    if (projectLine) {
+        const project = document.createElement("div");
+        project.className = "user-project-info";
+        project.textContent = projectLine;
+        userInfo.appendChild(project);
+    }
+    if (stateText) {
+        const state = document.createElement("div");
+        state.className = "user-work-state";
+        state.textContent = stateText;
+        userInfo.appendChild(state);
     }
 }
 

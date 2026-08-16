@@ -960,3 +960,13 @@ th { background: #eee; }
 #projectManagementModal .project-edit-field select { width: 100%; margin: 0; padding: 11px; font-size: 15px; }
 #projectManagementModal .project-edit-form-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
 #projectManagementModal .project-edit-form-buttons button { padding: 11px 8px; font-size: 13px; }
+
+/* USER HEADER: company + assigned project */
+.user-info .user-project-info {
+    margin-top: 3px;
+    font-size: 0.92em;
+    color: #555;
+}
+.user-info .user-work-state {
+    margin-top: 3px;
+}

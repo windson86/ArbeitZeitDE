@@ -485,6 +485,32 @@ window.reloadCurrentUserData = async function() {
     return await loadUserRole(auth.currentUser.uid);
 };
 
+
+async function enrichCurrentUserDisplayData() {
+    const data = window.currentUserData;
+    if (!data) return;
+
+    data.companyDisplayName = "";
+    const companyValue = data.company;
+    if (!companyValue) return;
+
+    try {
+        const response = await window.firebaseFetch(`${FIREBASE_URL}/companies.json`);
+        if (!response.ok) return;
+        const companies = await response.json() || {};
+        const normalized = String(companyValue).trim().toLowerCase();
+        const match = Object.entries(companies).find(([key, company]) =>
+            [key, company?.name, company?.value, company?.companyId]
+                .filter(Boolean)
+                .some(value => String(value).trim().toLowerCase() === normalized)
+        );
+        data.companyDisplayName = match?.[1]?.name || match?.[1]?.value || String(companyValue);
+    } catch (error) {
+        console.error("Company display name load failed:", error);
+        data.companyDisplayName = String(companyValue);
+    }
+}
+
 async function refreshAuthenticatedState(user) {
     window.currentUser = user;
 
@@ -500,6 +526,7 @@ async function refreshAuthenticatedState(user) {
 
     try {
         await loadUserRole(user.uid);
+        await enrichCurrentUserDisplayData();
 
         if (window.UsageTracker) {
             void window.UsageTracker.logSession();
