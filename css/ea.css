@@ -766,3 +766,41 @@ th { background: #eee; }
     font-size: 14px;
     font-weight: 700;
 }
+
+/* PROJECTS MODAL */
+#projectManagementModal .user-modal-content {
+    width: 92%;
+    max-width: 460px;
+    padding: 18px;
+}
+
+#projectManagementModal h2 {
+    margin: 4px 0 18px;
+}
+
+#projectManagementModal .company-position-row {
+    display: block;
+    margin-bottom: 8px;
+}
+
+#projectManagementModal .company-position-main {
+    display: block;
+    width: 100%;
+    padding: 14px 16px;
+    background: #555;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    text-align: left;
+    font-size: 17px;
+    font-weight: bold;
+}
+
+#projectManagementModal #projectList {
+    width: 100%;
+}
+
+#projectManagementModal #closeProjectManagementButton {
+    margin-top: 16px;
+    padding: 13px;
+}
