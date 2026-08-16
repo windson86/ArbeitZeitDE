@@ -1,587 +1,11 @@
 <!DOCTYPE html>
 <html lang="hr">
-
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ArbeitsZeit</title>
-
-<style>
-body {
-
-  .login-screen {
-    position: fixed;
-    inset: 0;
-    background: #f2f2f2;
-    display: none;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
-}
-
-.login-box {
-    width: 90%;
-    max-width: 400px;
-    background: white;
-    padding: 25px;
-    border-radius: 12px;
-    box-sizing: border-box;
-    text-align: center;
-}
-
-.login-box h2 {
-    margin-bottom: 5px;
-}
-
-.login-box p {
-    color: #555;
-}
-
-.login-button,
-.google-button {
-    width: 100%;
-    padding: 14px;
-    margin-top: 10px;
-    border: none;
-    border-radius: 8px;
-    font-size: 16px;
-    font-weight: bold;
-}
-
-.login-button {
-    background: #555;
-    color: white;
-}
-
-.google-button {
-    background: white;
-    color: #333;
-    border: 1px solid #ccc;
-}
-
-#loginStatus {
-    margin-top: 15px;
-    font-size: 14px;
-}
-font-family: Arial, sans-serif;
-margin: 0;
-padding: 20px;
-background: #f2f2f2;
-}
-
-.app {
-display: none;
-max-width: 600px;
-margin: auto;
-background: white;
-padding: 20px;
-border-radius: 12px;
-}
-
-h1 {
-text-align: center;
-}
-
-input {
-width: 100%;
-box-sizing: border-box;
-padding: 14px;
-font-size: 18px;
-margin-bottom: 15px;
-border: 1px solid #ccc;
-border-radius: 8px;
-}
-
-.buttons {
-display: flex;
-gap: 10px;
-flex-wrap: wrap;
-}
-
-button {
-user-select: none;
--webkit-user-select: none;
--moz-user-select: none;
--ms-user-select: none;
-flex: 1;
-padding: 16px;
-border: none;
-border-radius: 8px;
-color: white;
-font-size: 18px;
-font-weight: bold;
-}
-
-.start {
-background: #20a044;
-}
-
-.stop {
-background: #d62828;
-}
-.pause {
-    background: #e06b6b;
-}
-.pause.inactive {
-    opacity: 0.45;
-}
-
-.memory {
-background: #555;
-}
-
-.logout {
-    background: #777;
-    width: 100%;
-    margin-top: 10px;
-}
-
-.admin {
-    background: #444;
-}
-
-.work-buttons {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 12px;
-}
-
-.work-buttons button {
-    width: 100%;
-    flex: none;
-}
-
-.today-card {
-    margin-top: 22px;
-    padding: 16px 18px;
-    border: 1px solid #ddd;
-    border-radius: 10px;
-    background: #fafafa;
-}
-
-.today-title {
-    text-align: center;
-    font-weight: bold;
-    font-size: 15px;
-    margin-bottom: 12px;
-    color: #444;
-}
-
-.today-row {
-    display: flex;
-    justify-content: space-between;
-    gap: 15px;
-    padding: 8px 0;
-    border-bottom: 1px solid #e6e6e6;
-}
-
-.today-row:last-child {
-    border-bottom: none;
-}
-
-.today-label {
-    font-weight: bold;
-    color: #444;
-}
-
-.today-value {
-    text-align: right;
-    color: #222;
-}
-
-.memory-wrap {
-    display: flex;
-    justify-content: center;
-    margin: 18px 0;
-}
-
-.memory-wrap .memory {
-    width: 70%;
-    flex: none;
-}
-
-.admin-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 10px;
-}
-
-.admin-grid .admin {
-    width: 100%;
-}
-
-#setupButton {
-    grid-column: 1 / -1;
-    width: 50%;
-    justify-self: center;
-}
-
-.user-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 2000;
-    justify-content: center;
-    align-items: center;
-}
-
-.user-modal-content {
-    width: 90%;
-    max-width: 500px;
-    max-height: 80vh;
-    overflow-y: auto;
-    background: white;
-    padding: 20px;
-    border-radius: 12px;
-    box-sizing: border-box;
-}
-
-.user-modal-content h2 {
-    text-align: center;
-}
-
-.user-list-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 10px;
-}
-
-.user-list-name {
-    flex: 1;
-    color: #333;
-}
-
-.user-edit-button {
-    flex: 0 0 auto;
-    padding: 10px 14px;
-    background: #555;
-}
-.user-edit-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 0;
-    border-bottom: 1px solid #ddd;
-}
-
-.user-edit-row label {
-    flex: 0 0 90px;
-    font-weight: bold;
-}
-
-.user-edit-row span {
-    flex: 1;
-    min-width: 0;
-    word-break: break-word;
-}
-
-.user-edit-row input,
-.user-edit-row select {
-      display: block;
-    flex: 1;
-    width: auto;
-    margin: 0;
-    padding: 10px;
-    font-size: 16px;
-    box-sizing: border-box;
-}
-
-.user-edit-row .user-edit-button {
-    flex: 0 0 auto;
-    min-width: 90px;
-    padding: 10px 12px;
-}
-
-#userEditForm > .admin {
-    width: 55px;
-    min-width: 55px;
-    margin: 15px auto 5px;
-    padding: 12px;
-    display: block;
-}
-
-#userEditModal .user-modal-content {
-    max-width: 600px;
-}
-
-#userEditModal .user-close-button {
-    margin-top: 20px;
-}
-.user-close-button {
-    width: 100%;
-    margin-top: 15px;
-    background: #777;
-}
-
-#userEditModal button {
-    background: #444;
-}
-
-.status {
-margin-top: 15px;
-text-align: center;
-font-size: 14px;
-}
-
-.output {
-display: none;
-margin-top: 25px;
-overflow-x: auto;
-}
-.version {
-    text-align: right;
-    font-size: 12px;
-    color: #888;
-    margin-bottom: 10px;
-}
-
-table {
-width: 100%;
-border-collapse: collapse;
-}
-
-th, td {
-border: 1px solid #ccc;
-padding: 10px;
-text-align: center;
-}
-
-th {
-background: #eee;
-}
-
-.start-text {
-color: #20a044;
-font-weight: bold;
-}
-
-.stop-text {
-color: #d62828;
-font-weight: bold;
-}
-
-/* Processing overlay */
-.processing-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.35);
-    z-index: 9999;
-    justify-content: center;
-    align-items: center;
-}
-
-.processing-box {
-    background: white;
-    padding: 20px 30px;
-    border-radius: 10px;
-    text-align: center;
-}
-
-.language-flags {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 6px;
-    min-height: 30px;
-}
-
-.language-flags button {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 28px;
-    height: 28px;
-    padding: 0;
-    margin: 0;
-    background: transparent;
-    color: #222;
-    border: none;
-    border-radius: 0;
-    font-size: 20px;
-    line-height: 28px;
-    cursor: pointer;
-}
-
-.user-delete-button {
-    flex: 0 0 auto;
-    width: 42px;
-    min-width: 42px;
-    height: 42px;
-    padding: 0;
-    background: #d62828;
-    color: white;
-    border: none;
-    border-radius: 8px;
-    font-size: 22px;
-    font-weight: bold;
-    cursor: pointer;
-}
-
-.user-edit-button {
-    height: 42px;
-}
-
-.auth-loader {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 8px;
-    background: #f2f2f2;
-    z-index: 3000;
-    color: #444;
-}
-
-.auth-loader-title {
-    font-size: 26px;
-    font-weight: bold;
-}
-
-.auth-loader-text {
-    font-size: 14px;
-    color: #777;
-}
-
-.time-calendar-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 2500;
-    justify-content: center;
-    align-items: center;
-}
-
-.time-calendar-content {
-    width: 94%;
-    max-width: 600px;
-    max-height: 90vh;
-    overflow-y: auto;
-    background: white;
-    padding: 16px;
-    border-radius: 12px;
-    box-sizing: border-box;
-}
-
-.time-calendar-user {
-    text-align: center;
-    font-size: 14px;
-    color: #666;
-    margin-bottom: 12px;
-}
-
-.time-calendar-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 14px;
-}
-
-.time-calendar-header button {
-    flex: 0 0 auto;
-    width: 44px;
-    min-width: 44px;
-    height: 40px;
-    padding: 0;
-    background: #555;
-    color: white;
-    font-size: 22px;
-}
-
-.time-calendar-month {
-    flex: 1;
-    text-align: center;
-    font-size: 20px;
-    font-weight: bold;
-    color: #333;
-}
-
-.time-calendar-grid {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 5px;
-}
-
-.time-calendar-weekday {
-    text-align: center;
-    font-size: 12px;
-    font-weight: bold;
-    color: #666;
-    padding: 4px 0;
-}
-
-.time-calendar-day {
-    position: relative;
-    aspect-ratio: 1 / 1;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    background: #fafafa;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    cursor: pointer;
-    min-width: 0;
-}
-
-.time-calendar-day.empty {
-    border: none;
-    background: transparent;
-    cursor: default;
-}
-
-.time-calendar-day.today {
-    border-width: 2px;
-}
-
-.time-calendar-day-number {
-    position: relative;
-    display: inline-block;
-    font-size: 28px;
-    font-weight: bold;
-    line-height: 1;
-    color: #222;
-}
-
-.time-calendar-day-hours {
-    position: absolute;
-    right: -15px;
-    bottom: -8px;
-    font-size: 10px;
-    font-weight: bold;
-    color: #555;
-    white-space: nowrap;
-}
-
-.time-calendar-total {
-    text-align: center;
-    margin: 16px 0 4px;
-    font-size: 14px;
-    color: #555;
-}
-
-.time-calendar-close {
-    width: 100%;
-    margin-top: 14px;
-    background: #777;
-}
-
-.time-calendar-message {
-    text-align: center;
-    margin: 12px 0;
-    color: #666;
-    font-size: 14px;
-}
-
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>ArbeitsZeit</title>
+    <link rel="stylesheet" href="css/ea.css">
 </head>
-
 <body>
 
 <div id="authLoader" class="auth-loader">
@@ -590,376 +14,206 @@ font-weight: bold;
 </div>
 
 <div id="loginScreen" class="login-screen">
-
     <div class="login-box">
-
         <h2>ArbeitsZeit</h2>
         <p>Anmelden</p>
 
-<div class="version">
-    Version 1.0.x | Push #x
-</div>
-        <input
-            type="email"
-            id="loginEmail"
-            placeholder="E-Mail"
-        >
+        <div class="version">Version 1.0.x | Push #x</div>
 
-        <input
-            type="password"
-            id="loginPassword"
-            placeholder="Passwort"
-        >
+        <input type="email" id="loginEmail" placeholder="E-Mail">
+        <input type="password" id="loginPassword" placeholder="Passwort">
 
-        <button
-            class="login-button"
-            id="loginButton"
-            onclick="login()">
-            ANMELDEN
-        </button>
-
-        <button
-            class="google-button"
-            id="googleLoginButton"
-            onclick="loginWithGoogle()">
-            Mit Google anmelden
-        </button>
+        <button class="login-button" id="loginButton" onclick="login()">ANMELDEN</button>
+        <button class="google-button" id="googleLoginButton" onclick="loginWithGoogle()">Mit Google anmelden</button>
 
         <div id="loginStatus"></div>
-
     </div>
-
 </div>
 
 <div class="app">
+    <h1>ArbeitsZeit</h1>
 
-<h1>ArbeitsZeit</h1>
-
-<div class="language-flags">
-
-    <button id="languageDeButton" onclick="changeLanguage('de')">
-        <img src="https://flagcdn.com/24x18/de.png" alt="DE">
-    </button>
-
-    <button id="languageHrButton" onclick="changeLanguage('hr')">
-        <img src="https://flagcdn.com/24x18/hr.png" alt="HR">
-    </button>
-
-    <button id="languageEnButton" onclick="changeLanguage('en')">
-        <img src="https://flagcdn.com/24x18/gb.png" alt="EN">
-    </button>
-
-</div>
-
-<div class="version">
-    1.0.x
-</div>
-
-<div id="userInfo" class="user-info"></div>
-
-<div class="work-buttons">
-
-<button
-class="start"
-id="startButton"
-onclick="addRecord('START')">
-🟢 START
-</button>
-
-<button
-class="stop"
-id="stopButton"
-onclick="addRecord('STOP')">
-🔴 STOP
-</button>
-
-<button
-class="pause"
-id="pauseButton"
-onclick="togglePause()">
-🟠 PAUZA
-</button>
-
-</div>
-
-<div class="today-card">
-    <div class="today-title" id="todayTitle">DANAS</div>
-
-    <div class="today-row">
-        <span class="today-label" id="todayArrivalLabel">Dolazak</span>
-        <span class="today-value" id="todayArrival">—</span>
+    <div class="language-flags">
+        <button id="languageDeButton" onclick="changeLanguage('de')">
+            <img src="https://flagcdn.com/24x18/de.png" alt="DE">
+        </button>
+        <button id="languageHrButton" onclick="changeLanguage('hr')">
+            <img src="https://flagcdn.com/24x18/hr.png" alt="HR">
+        </button>
+        <button id="languageEnButton" onclick="changeLanguage('en')">
+            <img src="https://flagcdn.com/24x18/gb.png" alt="EN">
+        </button>
     </div>
 
-    <div class="today-row">
-        <span class="today-label" id="todayPauseLabel">Pauza</span>
-        <span class="today-value" id="todayPause">—</span>
+    <div class="version">1.0.x</div>
+    <div id="userInfo" class="user-info"></div>
+
+    <div class="work-buttons">
+        <button class="start" id="startButton" onclick="addRecord('START')">🟢 START</button>
+        <button class="stop" id="stopButton" onclick="addRecord('STOP')">🔴 STOP</button>
+        <button class="pause" id="pauseButton" onclick="togglePause()">🟠 PAUZA</button>
     </div>
 
-    <div class="today-row">
-        <span class="today-label" id="todayDepartureLabel">Odlazak</span>
-        <span class="today-value" id="todayDeparture">—</span>
+    <div class="today-card">
+        <div class="today-title" id="todayTitle">DANAS</div>
+        <div class="today-row">
+            <span class="today-label" id="todayArrivalLabel">Dolazak</span>
+            <span class="today-value" id="todayArrival">—</span>
+        </div>
+        <div class="today-row">
+            <span class="today-label" id="todayPauseLabel">Pauza</span>
+            <span class="today-value" id="todayPause">—</span>
+        </div>
+        <div class="today-row">
+            <span class="today-label" id="todayDepartureLabel">Odlazak</span>
+            <span class="today-value" id="todayDeparture">—</span>
+        </div>
     </div>
-</div>
 
-<div class="memory-wrap">
-    <button
-        class="memory"
-        id="memoryButton"
-        onclick="openMyTimeCalendar()">
-        🕒 MEINE ZEIT
-    </button>
-</div>
+    <div class="memory-wrap">
+        <button class="memory" id="memoryButton" onclick="openMyTimeCalendar()">🕒 MEINE ZEIT</button>
+    </div>
 
-<div class="admin-grid">
+    <div class="admin-grid">
+        <button class="admin" data-permission="userManagement" id="userManagementButton" style="display:none" onclick="openUserManagement()">👥 KORISNICI</button>
+        <button class="admin" data-permission="positionManagement" id="positionManagementButton" style="display:none" onclick="openPositionManagement()">🏢 POZICIJE</button>
+        <button class="admin" id="reportsButton" style="display:none" onclick="openReports()">📊 IZVJEŠTAJI</button>
+        <button class="admin" data-permission="setup" id="setupButton" style="display:none" onclick="openSetup()">⚙️ SETUP</button>
+    </div>
 
-<button
-    class="admin"
-    data-permission="userManagement"
-    id="userManagementButton"
-    style="display: none;"
-    onclick="openUserManagement()">
-    👥 KORISNICI
-</button>
+    <button class="logout" id="logoutButton" onclick="logout()">ABMELDEN</button>
+    <div id="status" class="status"></div>
 
-<button
-    class="admin"
-    data-permission="positionManagement"
-    id="positionManagementButton"
-    style="display: none;"
-    onclick="openPositionManagement()">
-    🏢 POZICIJE
-</button>
-
-<button
-    class="admin"
-    data-permission="setup"
-    id="setupButton"
-    style="display: none;"
-    onclick="openSetup()">
-    ⚙️ SETUP
-</button>
-
-</div>
-
-<button
-    class="logout"
-    id="logoutButton"
-    onclick="logout()">
-    ABMELDEN
-</button>
-
-<div id="status" class="status"></div>
-
-<!-- Stara tablica ostaje u DOM-u jer je postojeći JS koristi.
-     Za sada je skrivena; kasnije je možemo pretvoriti u MEINE ZEIT pregled. -->
-<div class="output">
-
-<table>
-<thead>
-<tr>
-<th>Datum</th>
-<th>Meldung</th>
-<th>Lokacija</th>
-</tr>
-</thead>
-
-<tbody id="records">
-</tbody>
-
-</table>
-
-</div>
-
+    <!-- Existing worktime.js still renders the legacy table internally. -->
+    <div class="output">
+        <table>
+            <thead>
+                <tr><th>Datum</th><th>Meldung</th><th>Lokacija</th></tr>
+            </thead>
+            <tbody id="records"></tbody>
+        </table>
+    </div>
 </div>
 
 <div id="userManagementModal" class="user-modal">
-
     <div class="user-modal-content">
-
         <h2>UPRAVLJANJE KORISNICIMA</h2>
-
-        <div id="userList">
-            <!-- Korisnici će se ovdje učitati -->
-        </div>
-        <button
-    type="button"
-    class="admin"
-    id="addUserButton"
-    onclick="openNewUser()">
-    +
-</button>
-        <button
-            class="user-close-button"
-            id="closeUserManagementButton"
-            onclick="closeUserManagement()">
-            ZATVORI
-        </button>
-
+        <div id="userList"></div>
+        <button type="button" class="admin" id="addUserButton" onclick="openNewUser()">+</button>
+        <button class="user-close-button" id="closeUserManagementButton" onclick="closeUserManagement()">ZATVORI</button>
     </div>
-
 </div>
 
 <div id="positionManagementModal" class="user-modal">
-
     <div class="user-modal-content">
-
         <h2>UPRAVLJANJE POZICIJAMA</h2>
-
-        <div id="positionList">
-            Učitavam pozicije...
+        <div id="positionList">Učitavam pozicije...</div>
+        <button type="button" class="admin" id="addPositionButton" onclick="addPosition()">+</button>
+        <div class="modal-button-row">
+            <button type="button" class="user-close-button" id="savePositionsButton" onclick="savePositions()">SPREMI</button>
+            <button type="button" class="user-close-button" id="closePositionManagementButton" onclick="closePositionManagement()">ZATVORI</button>
         </div>
-
-<button
-    type="button"
-    class="admin"
-    id="addPositionButton"
-    onclick="addPosition()">
-    +
-</button>
-
-<div style="display: flex; gap: 10px;">
-
-    <button
-        type="button"
-        class="user-close-button"
-        id="savePositionsButton"
-        onclick="savePositions()">
-        SPREMI
-    </button>
-
-    <button
-        type="button"
-        class="user-close-button"
-        id="closePositionManagementButton"
-        onclick="closePositionManagement()">
-        ZATVORI
-    </button>
-
-</div>
-
     </div>
-
 </div>
 
 <div id="setupModal" class="user-modal">
-
     <div class="user-modal-content">
-
         <h2>SETUP</h2>
-
         <div id="setupContent">
-
-    <label for="setupRoleSelect">Uloga:</label>
-
-    <select id="setupRoleSelect" onchange="loadSetupPermissions()">
-        <option value="">Učitavam role...</option>
-    </select>
-
-    <div id="setupPermissionList" style="margin-top: 20px;">
-        Učitavam gumbe...
+            <label for="setupRoleSelect">Uloga:</label>
+            <select id="setupRoleSelect" onchange="loadSetupPermissions()">
+                <option value="">Učitavam role...</option>
+            </select>
+            <div id="setupPermissionList" class="setup-permission-list">Učitavam gumbe...</div>
+            <button type="button" class="admin" id="saveSetupButton" onclick="saveSetupPermissions()">SPREMI</button>
+        </div>
+        <button class="user-close-button" id="closeSetupButton" onclick="closeSetup()">ZATVORI</button>
     </div>
-
-    <button
-        type="button"
-        class="admin"
-        id="saveSetupButton"
-        onclick="saveSetupPermissions()">
-        SPREMI
-    </button>
-
-</div>
-
-        <button
-            class="user-close-button"
-            id="closeSetupButton"
-            onclick="closeSetup()">
-            ZATVORI
-        </button>
-
-    </div>
-
 </div>
 
 <div id="userEditModal" class="user-modal">
-
     <div class="user-modal-content">
-
         <h2>UREĐIVANJE KORISNIKA</h2>
-
         <button type="button" id="addUserParameterButton" onclick="addUserParameter()">+</button>
-
         <div id="userEditFields"></div>
-
         <div class="user-edit-buttons">
-
-            <button
-                type="button"
-                id="closeUserEditButton"
-                onclick="closeUserEdit()">
-                ZATVORI
-            </button>
-
-            <button
-                type="button"
-                id="saveUserEditButton"
-                onclick="saveUser()">
-                SPREMI
-            </button>
-
+            <button type="button" id="closeUserEditButton" onclick="closeUserEdit()">ZATVORI</button>
+            <button type="button" id="saveUserEditButton" onclick="saveUser()">SPREMI</button>
         </div>
-
     </div>
-
 </div>
 
+<div id="reportsModal" class="reports-modal">
+    <div class="reports-content">
+        <h2 id="reportsTitle">IZVJEŠTAJI</h2>
+        <div id="reportsCompany" class="reports-company"></div>
+
+        <div id="reportsMonthControls" class="reports-month-controls" style="display:none">
+            <button type="button" onclick="changeReportsMonth(-1)">‹</button>
+            <div id="reportsMonth" class="reports-month"></div>
+            <button type="button" onclick="changeReportsMonth(1)">›</button>
+        </div>
+
+        <div id="reportsMessage" class="reports-message"></div>
+        <div id="reportsList" class="reports-list"></div>
+
+        <button type="button" id="reportsBackButton" class="reports-back" style="display:none" onclick="reportsBackToCompanies()">NATRAG NA FIRME</button>
+        <button type="button" id="reportsCloseButton" class="reports-close" onclick="closeReports()">ZATVORI</button>
+    </div>
+</div>
 
 <div id="timeCalendarModal" class="time-calendar-modal">
     <div class="time-calendar-content">
-
         <div class="time-calendar-user" id="timeCalendarUser"></div>
-
         <div class="time-calendar-header">
             <button type="button" onclick="changeTimeCalendarMonth(-1)">‹</button>
             <div class="time-calendar-month" id="timeCalendarMonth"></div>
             <button type="button" onclick="changeTimeCalendarMonth(1)">›</button>
         </div>
-
         <div class="time-calendar-grid" id="timeCalendarGrid"></div>
-
         <div class="time-calendar-message" id="timeCalendarMessage"></div>
         <div class="time-calendar-total" id="timeCalendarTotal"></div>
+        <button type="button" class="time-calendar-close" id="closeTimeCalendarButton" onclick="closeTimeCalendar()">SCHLIESSEN</button>
+    </div>
+</div>
 
-        <button
-            type="button"
-            class="time-calendar-close"
-            id="closeTimeCalendarButton"
-            onclick="closeTimeCalendar()">
-            SCHLIESSEN
-        </button>
+<div id="worktimeEditModal" class="worktime-edit-modal">
+    <div class="worktime-edit-content">
+        <h2 id="timeEditTitle">UREDI RADNO VRIJEME</h2>
+        <div id="timeEditDate" class="worktime-edit-date"></div>
 
+        <label class="worktime-edit-field">
+            <span id="timeEditStartLabel">POČETAK</span>
+            <input type="time" id="timeEditStart" step="60">
+        </label>
+
+        <label class="worktime-edit-field">
+            <span id="timeEditEndLabel">KRAJ</span>
+            <input type="time" id="timeEditEnd" step="60">
+        </label>
+
+        <div class="worktime-edit-buttons">
+            <button type="button" id="timeEditCancelButton" onclick="closeWorktimeEdit()">ODUSTANI</button>
+            <button type="button" id="timeEditSaveButton" onclick="saveWorktimeEdit()">SPREMI</button>
+        </div>
     </div>
 </div>
 
 <div id="processingModal" class="processing-modal">
-    <div class="processing-box">
-        <div id="processingText"></div>
-    </div>
+    <div class="processing-box"><div id="processingText"></div></div>
 </div>
 
 <script src="languages.js"></script>
 <script src="js/config.js"></script>
+<script src="js/worktime-store.js"></script>
 <script src="js/worktime.js"></script>
 <script src="js/setup.js"></script>
 <script src="js/positions.js"></script>
 <script src="js/users.js"></script>
 <script src="js/meinezeit.js"></script>
+<script src="js/ea-ui.js"></script>
+<script src="js/reports.js"></script>
 <script type="module" src="js/auth.js"></script>
-
-<script src="https://cdn.jsdelivr.net/npm/eruda"></script>
-<script>
-  eruda.init();
-</script>
 
 </body>
 </html>
-<!-- pages test -->

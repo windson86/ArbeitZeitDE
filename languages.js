@@ -9,19 +9,17 @@ window.translations = {
 
         userManagementButton: "👥 BENUTZER",
         positionManagementButton: "🏢 POSITIONEN",
+        reportsButton: "📊 BERICHTE",
         setupButton: "⚙️ SETUP",
 
         loginButton: "ANMELDEN",
         googleLoginButton: "Mit Google anmelden",
 
         closeUserManagementButton: "SCHLIESSEN",
-
         savePositionsButton: "SPEICHERN",
         closePositionManagementButton: "SCHLIESSEN",
-
         saveSetupButton: "SPEICHERN",
         closeSetupButton: "SCHLIESSEN",
-
         closeUserEditButton: "SCHLIESSEN",
         saveUserEditButton: "SPEICHERN",
 
@@ -83,7 +81,30 @@ window.translations = {
         newUserError: "Benutzer konnte nicht erstellt werden.",
         userSaveAuthOnlyError: "Benutzer wurde in Auth erstellt, konnte aber nicht in users gespeichert werden.",
         userSaveSuccess: "Benutzer wurde gespeichert.",
-        userSaveError: "Benutzer konnte nicht gespeichert werden."
+        userSaveError: "Benutzer konnte nicht gespeichert werden.",
+
+        reportsTitle: "BERICHTE",
+        reportsCloseButton: "SCHLIESSEN",
+        reportsBackButton: "ZURÜCK ZU FIRMEN",
+        reportsLoading: "Berichte werden geladen...",
+        reportsCompaniesTitle: "FIRMEN",
+        reportsAllWorkers: "ALLE MITARBEITER",
+        reportsNoWorkers: "Keine Mitarbeiter in dieser Firma.",
+        reportsAccessDenied: "Kein Zugriff auf Berichte.",
+        reportsCompanyMissing: "Diesem Editor ist keine Firma zugewiesen.",
+        reportsCompanyNotFound: "Die zugewiesene Firma wurde nicht gefunden.",
+        reportsLoadError: "Berichte konnten nicht geladen werden.",
+
+        timeEditTitle: "ARBEITSZEIT BEARBEITEN",
+        timeEditStartLabel: "BEGINN",
+        timeEditEndLabel: "ENDE",
+        timeEditCancelButton: "ABBRECHEN",
+        timeEditSaveButton: "SPEICHERN",
+        timeEditSaving: "Arbeitszeit wird gespeichert...",
+        timeEditSaved: "Arbeitszeit gespeichert.",
+        timeEditSaveError: "Arbeitszeit konnte nicht gespeichert werden.",
+        timeEditAccessDenied: "Diese Arbeitszeit darf nicht bearbeitet werden.",
+        timeEditInvalidRange: "Das Arbeitsende muss nach dem Arbeitsbeginn liegen."
     },
 
     hr: {
@@ -95,19 +116,17 @@ window.translations = {
 
         userManagementButton: "👥 KORISNICI",
         positionManagementButton: "🏢 POZICIJE",
+        reportsButton: "📊 IZVJEŠTAJI",
         setupButton: "⚙️ POSTAVKE",
 
         loginButton: "PRIJAVA",
         googleLoginButton: "Prijava s Googleom",
 
         closeUserManagementButton: "ZATVORI",
-
         savePositionsButton: "SPREMI",
         closePositionManagementButton: "ZATVORI",
-
         saveSetupButton: "SPREMI",
         closeSetupButton: "ZATVORI",
-
         closeUserEditButton: "ZATVORI",
         saveUserEditButton: "SPREMI",
 
@@ -169,7 +188,30 @@ window.translations = {
         newUserError: "Nije moguće kreirati korisnika.",
         userSaveAuthOnlyError: "Korisnik je kreiran u Auth, ali nije spremljen u users.",
         userSaveSuccess: "Korisnik je spremljen.",
-        userSaveError: "Korisnika nije moguće spremiti."
+        userSaveError: "Korisnika nije moguće spremiti.",
+
+        reportsTitle: "IZVJEŠTAJI",
+        reportsCloseButton: "ZATVORI",
+        reportsBackButton: "NATRAG NA FIRME",
+        reportsLoading: "Učitavam izvještaje...",
+        reportsCompaniesTitle: "FIRME",
+        reportsAllWorkers: "SVI RADNICI",
+        reportsNoWorkers: "Nema radnika u ovoj firmi.",
+        reportsAccessDenied: "Nemate pristup izvještajima.",
+        reportsCompanyMissing: "Editoru nije dodijeljena firma.",
+        reportsCompanyNotFound: "Dodijeljena firma nije pronađena.",
+        reportsLoadError: "Nije moguće učitati izvještaje.",
+
+        timeEditTitle: "UREDI RADNO VRIJEME",
+        timeEditStartLabel: "POČETAK",
+        timeEditEndLabel: "KRAJ",
+        timeEditCancelButton: "ODUSTANI",
+        timeEditSaveButton: "SPREMI",
+        timeEditSaving: "Spremam radno vrijeme...",
+        timeEditSaved: "Radno vrijeme je spremljeno.",
+        timeEditSaveError: "Nije moguće spremiti radno vrijeme.",
+        timeEditAccessDenied: "Nemate pravo uređivati ovo radno vrijeme.",
+        timeEditInvalidRange: "Kraj mora biti nakon početka."
     },
 
     en: {
@@ -181,19 +223,17 @@ window.translations = {
 
         userManagementButton: "👥 USERS",
         positionManagementButton: "🏢 POSITIONS",
+        reportsButton: "📊 REPORTS",
         setupButton: "⚙️ SETUP",
 
         loginButton: "SIGN IN",
         googleLoginButton: "Sign in with Google",
 
         closeUserManagementButton: "CLOSE",
-
         savePositionsButton: "SAVE",
         closePositionManagementButton: "CLOSE",
-
         saveSetupButton: "SAVE",
         closeSetupButton: "CLOSE",
-
         closeUserEditButton: "CLOSE",
         saveUserEditButton: "SAVE",
 
@@ -255,9 +295,31 @@ window.translations = {
         newUserError: "User could not be created.",
         userSaveAuthOnlyError: "User was created in Auth but could not be saved in users.",
         userSaveSuccess: "User saved.",
-        userSaveError: "User could not be saved."
-    }
+        userSaveError: "User could not be saved.",
 
+        reportsTitle: "REPORTS",
+        reportsCloseButton: "CLOSE",
+        reportsBackButton: "BACK TO COMPANIES",
+        reportsLoading: "Loading reports...",
+        reportsCompaniesTitle: "COMPANIES",
+        reportsAllWorkers: "ALL WORKERS",
+        reportsNoWorkers: "No workers in this company.",
+        reportsAccessDenied: "You do not have access to reports.",
+        reportsCompanyMissing: "No company is assigned to this editor.",
+        reportsCompanyNotFound: "The assigned company was not found.",
+        reportsLoadError: "Reports could not be loaded.",
+
+        timeEditTitle: "EDIT WORK TIME",
+        timeEditStartLabel: "START",
+        timeEditEndLabel: "END",
+        timeEditCancelButton: "CANCEL",
+        timeEditSaveButton: "SAVE",
+        timeEditSaving: "Saving work time...",
+        timeEditSaved: "Work time saved.",
+        timeEditSaveError: "Work time could not be saved.",
+        timeEditAccessDenied: "You cannot edit this work time.",
+        timeEditInvalidRange: "End time must be after start time."
+    }
 };
 
 window.currentLanguage = window.currentLanguage || "de";
@@ -267,7 +329,6 @@ function t(key) {
 }
 
 function applyLanguage(lang) {
-
     const language = window.translations[lang];
 
     if (!language) {
@@ -278,241 +339,39 @@ function applyLanguage(lang) {
     window.currentLanguage = lang;
 
     Object.entries(language).forEach(([id, text]) => {
-
         const element = document.getElementById(id);
-
-        if (element) {
-            element.textContent = text;
-        }
-
+        if (element) element.textContent = text;
     });
 
     if (typeof window.refreshTimeCalendarLanguage === "function") {
         window.refreshTimeCalendarLanguage();
     }
+
+    if (typeof window.refreshReportsLanguage === "function") {
+        window.refreshReportsLanguage();
+    }
 }
 
 async function changeLanguage(lang) {
-
     window.currentLanguage = lang;
-
     applyLanguage(lang);
 
     if (window.currentUser) {
-
         try {
-
             const response = await fetch(
                 `${FIREBASE_URL}/users/${window.currentUser.uid}.json`,
                 {
                     method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        preferredLanguage: lang
-                    })
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ preferredLanguage: lang })
                 }
             );
 
             if (!response.ok) {
                 throw new Error("Greška pri spremanju jezika.");
             }
-
         } catch (error) {
-
-            console.error(
-                "Greška pri spremanju preferredLanguage:",
-                error
-            );
-
+            console.error("Greška pri spremanju preferredLanguage:", error);
         }
-
     }
-
 }
-
-// EA layout bootstrap: full viewport, no page scroll, and no work-state flicker.
-(function initEaLayoutBootstrap() {
-    if (!document.getElementById("eaLayoutStyles")) {
-        const style = document.createElement("style");
-        style.id = "eaLayoutStyles";
-        style.textContent = `
-            html, body {
-                width: 100%;
-                height: 100%;
-                min-height: 100%;
-                margin: 0 !important;
-                overflow: hidden !important;
-                background: #fff !important;
-            }
-
-            body {
-                padding: 0 !important;
-            }
-
-            .app {
-                box-sizing: border-box !important;
-                width: 100%;
-                max-width: 600px;
-                margin: 0 auto !important;
-                padding: clamp(6px, 1.4vh, 14px) clamp(10px, 3.5vw, 20px) !important;
-                background: transparent !important;
-                border-radius: 0 !important;
-                transform-origin: top center;
-            }
-
-            .app h1 {
-                margin: clamp(2px, 0.5vh, 6px) 0 0 !important;
-                font-size: clamp(22px, 3.6vh, 32px) !important;
-                line-height: 1.1;
-            }
-
-            .app .language-flags {
-                min-height: 24px !important;
-                gap: 5px !important;
-            }
-
-            .app .language-flags button {
-                width: 28px !important;
-                min-width: 28px !important;
-                height: 24px !important;
-                padding: 0 !important;
-                font-size: 18px !important;
-                line-height: 24px !important;
-            }
-
-            .app .version {
-                margin: 0 0 clamp(2px, 0.5vh, 6px) !important;
-                line-height: 1.1;
-            }
-
-            .app button {
-                padding: clamp(8px, 1.45vh, 14px) !important;
-                font-size: clamp(14px, 2.05vh, 18px) !important;
-            }
-
-            .work-buttons {
-                visibility: hidden;
-                gap: clamp(4px, 0.7vh, 8px) !important;
-                margin-top: clamp(5px, 0.9vh, 10px) !important;
-            }
-
-            html.ea-work-ready .work-buttons {
-                visibility: visible;
-            }
-
-            .today-card {
-                margin-top: clamp(6px, 1.1vh, 14px) !important;
-                padding: clamp(7px, 1.15vh, 13px) clamp(10px, 2.5vw, 18px) !important;
-            }
-
-            .today-title {
-                margin-bottom: clamp(4px, 0.8vh, 9px) !important;
-                font-size: clamp(13px, 1.8vh, 15px) !important;
-            }
-
-            .today-row {
-                padding: clamp(3px, 0.65vh, 7px) 0 !important;
-            }
-
-            .memory-wrap {
-                margin: clamp(6px, 1.05vh, 12px) 0 !important;
-            }
-
-            .admin-grid {
-                gap: clamp(4px, 0.8vh, 8px) !important;
-                margin-top: clamp(4px, 0.8vh, 8px) !important;
-            }
-
-            .logout {
-                margin-top: clamp(5px, 0.9vh, 9px) !important;
-            }
-
-            #addPositionButton,
-            #addUserButton {
-                display: block;
-                width: 54px !important;
-                min-width: 54px !important;
-                margin: 12px auto 0 !important;
-                padding: 10px 0 !important;
-            }
-
-            .company-position-back,
-            .company-user-back {
-                display: block;
-                width: 100% !important;
-                margin: 10px 0 0 !important;
-                background: #777 !important;
-            }
-
-            .company-user-row {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-                margin-bottom: 10px;
-            }
-
-            .company-user-main {
-                width: 100%;
-                flex: 1;
-                padding: 14px;
-                border: 1px solid #ddd;
-                border-radius: 8px;
-                background: #fafafa;
-                color: #333;
-                font-size: 16px;
-                font-weight: bold;
-                text-align: left;
-                cursor: pointer;
-            }
-
-            .company-user-actions {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-            }
-
-            .company-user-delete-slot {
-                width: 42px;
-                min-width: 42px;
-            }
-
-            .user-modal-content {
-                max-height: 92dvh !important;
-            }
-
-            @media (max-width: 480px) {
-                .user-modal-content {
-                    width: 94% !important;
-                    padding: 14px !important;
-                }
-            }
-        `;
-        document.head.appendChild(style);
-    }
-
-    let loaded = false;
-
-    function loadEaUiWhenReady() {
-        if (loaded) return;
-
-        if (
-            typeof window.checkWorkState !== "function" ||
-            typeof window.openUserManagement !== "function" ||
-            typeof window.openPositionManagement !== "function"
-        ) {
-            setTimeout(loadEaUiWhenReady, 10);
-            return;
-        }
-
-        loaded = true;
-        const script = document.createElement("script");
-        script.src = "js/ea-ui.js";
-        script.async = false;
-        document.head.appendChild(script);
-    }
-
-    setTimeout(loadEaUiWhenReady, 0);
-})();
-

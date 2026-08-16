@@ -25,6 +25,18 @@ import {
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 
+    
+
+    window.getFirebaseIdToken = async function () {
+    const user = auth.currentUser;
+
+    if (!user) {
+        return null;
+    }
+
+    return await user.getIdToken();
+};
+
 const secondaryApp = initializeApp(firebaseConfig, "Secondary");
 const secondaryAuth = getAuth(secondaryApp);
 
