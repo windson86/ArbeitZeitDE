@@ -1,14 +1,343 @@
 /* EA final visual overlay - compact cream dashboard */
-:root{--cream:#f6f0e3;--paper:#fffdf8;--paper2:#fbf7ed;--line:#ded4c0;--text:#292722;--muted:#777064;--green:#259c55;--orange:#e7a321;--red:#d94b43;--nav:#ece5d8;--navtext:#393630}
-html,body{background:var(--cream)!important;color:var(--text)}body{min-height:100dvh}.app{max-width:620px!important;padding:14px 16px 20px!important}.app h1{font-weight:700;letter-spacing:-.4px;margin-top:4px!important}.language-flags{margin-top:-30px;margin-bottom:8px}.version{color:#958d7f!important}.user-info{text-align:center;margin:10px 0 4px;font-weight:600;color:var(--text)}
-.work-buttons{display:grid!important;grid-template-columns:repeat(3,1fr);gap:10px!important;margin-top:14px!important}.work-buttons button{width:100%;min-height:54px;border-radius:12px!important;box-shadow:0 2px 5px rgba(70,55,30,.08)}.start{background:var(--green)!important}.pause{background:var(--orange)!important}.stop{background:var(--red)!important}.pause.inactive{opacity:.42}
-.today-card,.day-summary-card{background:var(--paper)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:0 3px 10px rgba(70,55,30,.05);padding:10px 14px!important}.day-summary-title{text-align:center;font-weight:800;font-size:13px;color:#504a40;margin:0 0 5px}.day-summary-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid #eee6d8}.day-summary-row:last-child{border-bottom:0}.day-summary-label{font-weight:700;color:#504a40}.day-summary-value{text-align:right;color:var(--text);font-variant-numeric:tabular-nums}.day-summary-row.break .day-summary-value{color:#8a6517}
-.memory-wrap{margin:10px 0!important}.memory-wrap .memory{width:100%!important;background:var(--paper2)!important;color:var(--text)!important;border:1px solid var(--line)!important;border-radius:12px!important}.admin-grid{gap:9px!important}.admin-grid .admin{background:var(--nav)!important;color:var(--navtext)!important;border:1px solid #d8ceba!important;border-radius:11px!important}.logout{background:var(--red)!important;border-radius:12px!important}
-.login-screen,.auth-loader{background:var(--cream)!important}.login-box,.processing-box,.user-modal-content,.reports-content,.time-calendar-content,.worktime-edit-content{background:var(--paper)!important;border:1px solid var(--line);box-shadow:0 10px 35px rgba(60,45,20,.13)}.login-button{background:#4d4941!important}.google-button{background:#fff!important;color:#333!important}#loginStatus{min-height:18px;color:var(--muted)}.user-modal,.reports-modal,.time-calendar-modal,.worktime-edit-modal{background:rgba(45,38,28,.42)!important}.company-position-main,.company-user-main,.report-company-button,.report-worker-row,.time-calendar-day{background:var(--paper2)!important;border-color:var(--line)!important}
-.time-calendar-content{width:min(96vw,600px)!important;max-height:96dvh!important;overflow-y:auto!important;padding:12px!important}.time-calendar-grid{gap:4px!important}.time-calendar-day{aspect-ratio:auto!important;min-height:clamp(42px,7.2vh,62px)!important;border-radius:9px!important}.time-calendar-day-number{font-size:clamp(16px,4vw,23px)!important}.time-calendar-day-hours{font-size:clamp(8px,2vw,10px)!important}.time-calendar-header{margin-bottom:7px!important}.time-calendar-user{margin-bottom:5px!important}.time-calendar-total{margin:7px 0 2px!important}.time-calendar-message{margin:4px 0!important;min-height:14px!important}.time-calendar-close{margin-top:7px!important}.time-calendar-pull{height:12px;text-align:center;font-size:13px;line-height:12px;color:#a49b8c;transition:.15s}.time-calendar-pull.ready{transform:translateY(3px);color:var(--green)}
-.time-day-details{display:none;margin-top:9px;background:var(--paper2);border:1px solid var(--line);border-radius:12px;padding:8px 12px}.time-day-details.visible{display:block}.time-day-details .day-summary-row{padding:6px 0}
-.usage-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}.usage-kpi{background:var(--paper2);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}.usage-kpi strong{display:block;font-size:20px}.usage-kpi span{font-size:11px;color:var(--muted)}
-@media(max-width:480px){.app{padding:10px 11px 14px!important}.work-buttons{gap:7px!important}.app button{font-size:14px!important}.time-calendar-content{width:98vw!important;padding:8px!important}.time-calendar-grid{gap:2px!important}.time-calendar-day{min-height:39px!important}.time-calendar-weekday{font-size:9px!important}.day-summary-row{font-size:14px}}
+:root {
+    --cream: #f6f0e3;
+    --paper: #fffdf8;
+    --paper2: #fbf7ed;
+    --line: #ded4c0;
+    --text: #292722;
+    --muted: #777064;
+    --green: #259c55;
+    --orange: #e7a321;
+    --red: #d94b43;
+    --nav: #ece5d8;
+    --navtext: #393630
+}
+
+html,
+body {
+    background: var(--cream) !important;
+    color: var(--text)
+}
+
+body {
+    min-height: 100dvh
+}
+
+.app{
+    max-width:620px!important;
+    padding:14px 16px 20px!important;
+    margin-left:auto!important;
+    margin-right:auto!important;
+}
+
+.app h1 {
+    font-weight: 700;
+    letter-spacing: -.4px;
+    margin-top: 4px !important
+}
+
+.language-flags {
+    margin-top: -30px;
+    margin-bottom: 8px
+}
+
+.version {
+    color: #958d7f !important
+}
+
+.user-info {
+    text-align: center;
+    margin: 10px 0 4px;
+    font-weight: 600;
+    color: var(--text)
+}
+
+.work-buttons {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px !important;
+    margin-top: 14px !important
+}
+
+.work-buttons button {
+    width: 100%;
+    min-height: 54px;
+    border-radius: 12px !important;
+    box-shadow: 0 2px 5px rgba(70, 55, 30, .08)
+}
+
+.start {
+    background: var(--green) !important
+}
+
+.pause {
+    background: var(--orange) !important
+}
+
+.stop {
+    background: var(--red) !important
+}
+
+.pause.inactive {
+    opacity: .42
+}
+
+.today-card,
+.day-summary-card {
+    background: var(--paper) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 3px 10px rgba(70, 55, 30, .05);
+    padding: 10px 14px !important
+}
+
+.day-summary-title {
+    text-align: center;
+    font-weight: 800;
+    font-size: 13px;
+    color: #504a40;
+    margin: 0 0 5px
+}
+
+.day-summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 0;
+    border-bottom: 1px solid #eee6d8
+}
+
+.day-summary-row:last-child {
+    border-bottom: 0
+}
+
+.day-summary-label {
+    font-weight: 700;
+    color: #504a40
+}
+
+.day-summary-value {
+    text-align: right;
+    color: var(--text);
+    font-variant-numeric: tabular-nums
+}
+
+.day-summary-row.break .day-summary-value {
+    color: #8a6517
+}
+
+.memory-wrap {
+    margin: 10px 0 !important
+}
+
+.memory-wrap .memory {
+    width: 100% !important;
+    background: var(--paper2) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 12px !important
+}
+
+.admin-grid {
+    gap: 9px !important
+}
+
+.admin-grid .admin {
+    background: var(--nav) !important;
+    color: var(--navtext) !important;
+    border: 1px solid #d8ceba !important;
+    border-radius: 11px !important
+}
+
+.logout {
+    background: var(--red) !important;
+    border-radius: 12px !important
+}
+
+.login-screen,
+.auth-loader {
+    background: var(--cream) !important
+}
+
+.login-box,
+.processing-box,
+.user-modal-content,
+.reports-content,
+.time-calendar-content,
+.worktime-edit-content {
+    background: var(--paper) !important;
+    border: 1px solid var(--line);
+    box-shadow: 0 10px 35px rgba(60, 45, 20, .13)
+}
+
+.login-button {
+    background: #4d4941 !important
+}
+
+.google-button {
+    background: #fff !important;
+    color: #333 !important
+}
+
+#loginStatus {
+    min-height: 18px;
+    color: var(--muted)
+}
+
+.user-modal,
+.reports-modal,
+.time-calendar-modal,
+.worktime-edit-modal {
+    background: rgba(45, 38, 28, .42) !important
+}
+
+.company-position-main,
+.company-user-main,
+.report-company-button,
+.report-worker-row,
+.time-calendar-day {
+    background: var(--paper2) !important;
+    border-color: var(--line) !important
+}
+
+.time-calendar-content {
+    width: min(96vw, 600px) !important;
+    max-height: 96dvh !important;
+    overflow-y: auto !important;
+    padding: 12px !important
+}
+
+.time-calendar-grid {
+    gap: 4px !important
+}
+
+.time-calendar-day {
+    aspect-ratio: auto !important;
+    min-height: clamp(42px, 7.2vh, 62px) !important;
+    border-radius: 9px !important
+}
+
+.time-calendar-day-number {
+    font-size: clamp(16px, 4vw, 23px) !important
+}
+
+.time-calendar-day-hours {
+    font-size: clamp(8px, 2vw, 10px) !important
+}
+
+.time-calendar-header {
+    margin-bottom: 7px !important
+}
+
+.time-calendar-user {
+    margin-bottom: 5px !important
+}
+
+.time-calendar-total {
+    margin: 7px 0 2px !important
+}
+
+.time-calendar-message {
+    margin: 4px 0 !important;
+    min-height: 14px !important
+}
+
+.time-calendar-close {
+    margin-top: 7px !important
+}
+
+.time-calendar-pull {
+    height: 12px;
+    text-align: center;
+    font-size: 13px;
+    line-height: 12px;
+    color: #a49b8c;
+    transition: .15s
+}
+
+.time-calendar-pull.ready {
+    transform: translateY(3px);
+    color: var(--green)
+}
+
+.time-day-details {
+    display: none;
+    margin-top: 9px;
+    background: var(--paper2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 8px 12px
+}
+
+.time-day-details.visible {
+    display: block
+}
+
+.time-day-details .day-summary-row {
+    padding: 6px 0
+}
+
+.usage-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin: 10px 0
+}
+
+.usage-kpi {
+    background: var(--paper2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px;
+    text-align: center
+}
+
+.usage-kpi strong {
+    display: block;
+    font-size: 20px
+}
+
+.usage-kpi span {
+    font-size: 11px;
+    color: var(--muted)
+}
+
+@media(max-width:480px) {
+    .app {
+        padding: 10px 11px 14px !important
+    }
+
+    .work-buttons {
+        gap: 7px !important
+    }
+
+    .app button {
+        font-size: 14px !important
+    }
+
+    .time-calendar-content {
+        width: 98vw !important;
+        padding: 8px !important
+    }
+
+    .time-calendar-grid {
+        gap: 2px !important
+    }
+
+    .time-calendar-day {
+        min-height: 39px !important
+    }
+
+    .time-calendar-weekday {
+        font-size: 9px !important
+    }
+
+    .day-summary-row {
+        font-size: 14px
+    }
+}
+
 .password-wrap {
     position: relative;
     width: 100%;
