@@ -19,6 +19,19 @@ function projectParts() {
     };
 }
 
+function normalizeProjectNumber(value) {
+    return String(value || "").trim();
+}
+
+function firebaseProjectKey(companyId, projectNumber) {
+    // Firebase Realtime Database keys cannot contain '.', '#', '$', '[', ']' or '/'.
+    // Keep the visible/reference format EA.1234, but store it under the safe key EA_1234.
+    const safeNumber = normalizeProjectNumber(projectNumber)
+        .replace(/[.#$\[\]\/]/g, "_")
+        .replace(/\s+/g, "_");
+    return `${companyId}_${safeNumber}`;
+}
+
 async function openProjectManagement() {
     const { modal } = projectParts();
     if (!modal) return;
@@ -73,7 +86,9 @@ async function loadProjectCompanies() {
     const { title, list, addButton } = projectParts();
     selectedProjectCompanyKey = null;
     selectedProjectCompanyData = null;
+    title.className = "";
     title.textContent = projectText("projectsTitle", "PROJECTS");
+    list.className = "project-company-list";
     list.textContent = projectText("companiesLoading", "Loading companies...");
     addButton.style.display = "none";
 
@@ -90,17 +105,25 @@ async function loadProjectCompanies() {
         }
 
         entries.forEach(([key, company]) => {
-            const row = document.createElement("div");
-            row.className = "company-position-row";
-
             const button = document.createElement("button");
             button.type = "button";
-            button.className = "company-position-main";
-            button.textContent = `${company?.companyId ? company.companyId + " · " : ""}${company?.name || key}`;
-            button.onclick = () => openCompanyProjects(key, company, true);
+            button.className = "project-company-button";
 
-            row.appendChild(button);
-            list.appendChild(row);
+            const id = document.createElement("span");
+            id.className = "project-company-id";
+            id.textContent = company?.companyId || "—";
+
+            const name = document.createElement("span");
+            name.className = "project-company-name";
+            name.textContent = company?.name || key;
+
+            const arrow = document.createElement("span");
+            arrow.className = "project-company-arrow";
+            arrow.textContent = "›";
+
+            button.append(id, name, arrow);
+            button.onclick = () => openCompanyProjects(key, company, true);
+            list.appendChild(button);
         });
     } catch (error) {
         console.error(error);
@@ -113,8 +136,31 @@ async function openCompanyProjects(companyKey, companyData, showBack = false) {
     selectedProjectCompanyKey = companyKey;
     selectedProjectCompanyData = companyData;
 
-    title.textContent = `${companyData?.name || companyKey} · ${projectText("projectsTitle", "PROJECTS")}`;
+    title.innerHTML = "";
+    title.className = "project-company-title";
+
+    if (showBack && window.currentUserRole === "programer") {
+        const back = document.createElement("button");
+        back.type = "button";
+        back.className = "project-back-button";
+        back.textContent = `‹ ${projectText("backToCompaniesShort", "COMPANIES")}`;
+        back.onclick = loadProjectCompanies;
+        title.appendChild(back);
+    }
+
+    const companyName = document.createElement("span");
+    companyName.className = "project-title-company";
+    companyName.textContent = companyData?.name || companyKey;
+
+    const sectionName = document.createElement("span");
+    sectionName.className = "project-title-section";
+    sectionName.textContent = projectText("projectsTitle", "PROJECTS");
+
+    title.append(companyName, sectionName);
+
+    list.className = "project-items-list";
     list.textContent = projectText("projectsLoading", "Loading projects...");
+    addButton.textContent = projectText("newProjectButton", "+ NEW PROJECT");
     addButton.style.display = "block";
 
     try {
@@ -129,38 +175,40 @@ async function openCompanyProjects(companyKey, companyData, showBack = false) {
             )
         );
 
-        if (!entries.length) list.textContent = projectText("projectsEmpty", "No projects.");
+        if (!entries.length) {
+            const empty = document.createElement("div");
+            empty.className = "project-empty-message";
+            empty.textContent = projectText("projectsEmpty", "No projects.");
+            list.appendChild(empty);
+        }
 
         entries.forEach(([, project]) => {
-            const row = document.createElement("div");
-            row.className = "company-position-row";
-
-            const main = document.createElement("div");
-            main.className = "company-position-main";
-            main.style.cursor = "default";
+            const card = document.createElement("div");
+            card.className = "project-card";
 
             const reference = project?.projectReference ||
-                `${companyData?.companyId || ""}-${project?.projectNumber || ""}`;
+                `${companyData?.companyId || ""}.${project?.projectNumber || ""}`;
 
-            main.innerHTML =
-                `<strong>${reference}</strong><br>` +
-                `${project?.name || ""}<br>` +
-                `<small>${project?.location || ""}` +
-                `${project?.startDate ? " · " + project.startDate : ""}` +
-                `${project?.endDate ? " → " + project.endDate : ""}</small>`;
+            const ref = document.createElement("div");
+            ref.className = "project-card-reference";
+            ref.textContent = reference;
 
-            row.appendChild(main);
-            list.appendChild(row);
+            const name = document.createElement("div");
+            name.className = "project-card-name";
+            name.textContent = project?.name || "";
+
+            const meta = document.createElement("div");
+            meta.className = "project-card-meta";
+            meta.textContent = [
+                project?.location || "",
+                project?.startDate || "",
+                project?.endDate ? `→ ${project.endDate}` : ""
+            ].filter(Boolean).join(" · ");
+
+            card.append(ref, name);
+            if (meta.textContent) card.appendChild(meta);
+            list.appendChild(card);
         });
-
-        if (showBack && window.currentUserRole === "programer") {
-            const back = document.createElement("button");
-            back.type = "button";
-            back.className = "company-position-back";
-            back.textContent = projectText("backToCompaniesButton", "BACK TO COMPANIES");
-            back.onclick = loadProjectCompanies;
-            list.appendChild(back);
-        }
     } catch (error) {
         console.error(error);
         showProjectError(projectText("projectLoadError", "Projects could not be loaded."));
@@ -176,11 +224,15 @@ async function addProject() {
         return;
     }
 
+    const projectNumber = prompt(projectText("newProjectNumberPrompt", "Internal project number:"));
+    if (!projectNumber?.trim()) return;
+
+    const normalizedNumber = normalizeProjectNumber(projectNumber);
+    const projectReference = `${companyId}.${normalizedNumber}`;
+    const projectId = firebaseProjectKey(companyId, normalizedNumber);
+
     const name = prompt(projectText("newProjectNamePrompt", "Project name:"));
     if (!name?.trim()) return;
-
-    const projectNumber = prompt(projectText("newProjectNumberPrompt", "Project number:"));
-    if (!projectNumber?.trim()) return;
 
     const location = prompt(projectText("newProjectLocationPrompt", "Location:"));
     if (!location?.trim()) return;
@@ -200,24 +252,22 @@ async function addProject() {
         if (!check.ok) throw new Error("Project check failed.");
         const projects = await check.json() || {};
 
-        if (Object.values(projects).some(project =>
-            String(project?.projectNumber || "").toLowerCase() === projectNumber.trim().toLowerCase()
+        if (projects[projectId] || Object.values(projects).some(project =>
+            String(project?.projectReference || "").toLowerCase() === projectReference.toLowerCase() ||
+            String(project?.projectNumber || "").toLowerCase() === normalizedNumber.toLowerCase()
         )) {
             alert(projectText("projectNumberExists", "Project number already exists."));
             return;
         }
 
-        const projectId = `project_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        const projectReference = `${companyId}-${projectNumber.trim()}`;
-
         const response = await fetch(
-            `${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${projectId}.json`,
+            `${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(projectId)}.json`,
             {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     name: name.trim(),
-                    projectNumber: projectNumber.trim(),
+                    projectNumber: normalizedNumber,
                     projectReference,
                     location: location.trim(),
                     startDate: startDate.trim(),
@@ -247,8 +297,17 @@ function showProjectError(message) {
 }
 
 function closeProjectManagement() {
-    const { modal } = projectParts();
+    const { modal, title, list, addButton } = projectParts();
     if (modal) modal.style.display = "none";
+    if (title) {
+        title.className = "";
+        title.textContent = projectText("projectsTitle", "PROJECTS");
+    }
+    if (list) list.className = "";
+    if (addButton) {
+        addButton.textContent = "+";
+        addButton.style.display = "none";
+    }
     selectedProjectCompanyKey = null;
     selectedProjectCompanyData = null;
 }
