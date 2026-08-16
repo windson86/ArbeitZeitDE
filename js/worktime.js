@@ -34,7 +34,15 @@ function updateUserStateText(type) {
     const user = window.currentUser;
     if (!userInfo || !user) return;
 
-    const name = user.displayName || user.email || "";
+  const name =
+    window.currentUserData?.displayName ||
+    [
+        window.currentUserData?.firstName,
+        window.currentUserData?.lastName
+    ].filter(Boolean).join(" ") ||
+    user.displayName ||
+    user.email ||
+    "";
 
     if (type === "START" || type === "ENDE_PAUSE") {
         userInfo.textContent = `${name} - 🟢 ArbaitZeit`;

@@ -199,6 +199,22 @@ async function refreshAuthenticatedState(user) {
 
     await loadUserRole(user.uid);
 
+const profileName =
+    window.currentUserData?.displayName ||
+    [
+        window.currentUserData?.firstName,
+        window.currentUserData?.lastName
+    ].filter(Boolean).join(" ") ||
+    user.displayName ||
+    user.email ||
+    "";
+
+if (userInfo) {
+    userInfo.textContent =
+        `${profileName} - provjera stanja...`;
+}
+
+
     const jobs = [];
     if (typeof window.checkPauseState === "function") jobs.push(window.checkPauseState(user.uid));
     if (typeof window.checkWorkState === "function") jobs.push(window.checkWorkState(user.uid));
