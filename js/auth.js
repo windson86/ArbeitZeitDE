@@ -1,10 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
-
 import {
     getAuth,
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,
-    signInWithRedirect,
     signInWithPopup,
     getRedirectResult,
     GoogleAuthProvider,
@@ -12,1027 +10,341 @@ import {
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 
+const APP_VERSION = "1.ea.20260816.1";
 
 const firebaseConfig = {
-
     apiKey: "AIzaSyBO_FIpSGEWdOJQB6uRm2cAszxO6weZ0P4",
-
-    authDomain:
-        "arbeitzeitde.firebaseapp.com",
-
-    databaseURL:
-        "https://arbeitzeitde-default-rtdb.europe-west1.firebasedatabase.app",
-
-    projectId:
-        "arbeitzeitde",
-
-    storageBucket:
-        "arbeitzeitde.firebasestorage.app",
-
-    messagingSenderId:
-        "186505142346",
-
-    appId:
-        "1:186505142346:web:9eb14ae93af3b93ac286b3"
-
+    authDomain: "arbeitzeitde.firebaseapp.com",
+    databaseURL: "https://arbeitzeitde-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "arbeitzeitde",
+    storageBucket: "arbeitzeitde.firebasestorage.app",
+    messagingSenderId: "186505142346",
+    appId: "1:186505142346:web:9eb14ae93af3b93ac286b3"
 };
 
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const secondaryApp = initializeApp(firebaseConfig, "Secondary");
+const secondaryAuth = getAuth(secondaryApp);
+const googleProvider = new GoogleAuthProvider();
 
-const app =
-    initializeApp(firebaseConfig);
+function applyStaticVersion() {
+    document.querySelectorAll(".version").forEach(element => {
+        element.textContent = element.closest("#loginScreen")
+            ? `Version ${APP_VERSION}`
+            : APP_VERSION;
+    });
+}
 
-const auth =
-    getAuth(app);
+// ea-ui.js još pokušava dohvatiti broj commita preko javnog GitHub API-ja.
+// Repo je sada private, zato ovdje držimo pouzdanu lokalnu verziju.
+applyStaticVersion();
+setTimeout(applyStaticVersion, 250);
+setTimeout(applyStaticVersion, 1000);
+setTimeout(applyStaticVersion, 3000);
 
-
-const secondaryApp =
-    initializeApp(
-        firebaseConfig,
-        "Secondary"
-    );
-
-const secondaryAuth =
-    getAuth(secondaryApp);
-
-
-const googleProvider =
-    new GoogleAuthProvider();
-
-
-
-/*
-============================================================
-FIREBASE TOKEN
-============================================================
-*/
-
-window.getFirebaseIdToken =
-async function(forceRefresh = false) {
-
-    const user =
-        auth.currentUser;
-
-    if (!user) {
-
-        return null;
-
-    }
-
-    return await user.getIdToken(
-        forceRefresh
-    );
-
+window.getFirebaseIdToken = async function(forceRefresh = false) {
+    const user = auth.currentUser;
+    if (!user) return null;
+    return await user.getIdToken(forceRefresh);
 };
 
+window.firebaseFetch = async function(url, options = {}) {
+    const rawUrl = String(url || "");
 
-
-/*
-============================================================
-SIGURNI FIREBASE REST FETCH
-============================================================
-
-Sve REST pozive prema Firebase Realtime Database
-radimo kroz firebaseFetch().
-
-Token se može poslati samo prema FIREBASE_URL.
-Na taj način ga ne možemo slučajno poslati
-OpenStreetMapu ili nekom drugom serveru.
-*/
-
-window.firebaseFetch =
-async function(
-    url,
-    options = {}
-) {
-
-    const rawUrl =
-        String(url || "");
-
-
-    if (
-        typeof FIREBASE_URL !== "string" ||
-        !rawUrl.startsWith(
-            FIREBASE_URL
-        )
-    ) {
-
-        throw new Error(
-            "firebaseFetch smije se koristiti samo za FIREBASE_URL."
-        );
-
+    if (typeof FIREBASE_URL !== "string") {
+        throw new Error("FIREBASE_URL nije definiran.");
     }
 
+    const requestUrl = new URL(rawUrl, window.location.href);
+    const firebaseRoot = new URL(FIREBASE_URL);
 
-    const user =
-        auth.currentUser;
+    if (requestUrl.origin !== firebaseRoot.origin) {
+        throw new Error("firebaseFetch smije se koristiti samo za Firebase Realtime Database.");
+    }
 
-
+    const user = auth.currentUser;
     if (!user) {
-
-        throw new Error(
-            "Firebase korisnik nije prijavljen."
-        );
-
+        throw new Error("Firebase korisnik nije prijavljen.");
     }
 
-
-    async function sendRequest(
-        forceRefresh = false
-    ) {
-
-        const token =
-            await user.getIdToken(
-                forceRefresh
-            );
-
-
-        const requestUrl =
-            new URL(rawUrl);
-
-
-        requestUrl.searchParams.set(
-            "auth",
-            token
-        );
-
-
-        return await fetch(
-            requestUrl.toString(),
-            options
-        );
-
+    async function sendRequest(forceRefresh = false) {
+        const token = await user.getIdToken(forceRefresh);
+        const tokenUrl = new URL(requestUrl.toString());
+        tokenUrl.searchParams.set("auth", token);
+        return await fetch(tokenUrl.toString(), options);
     }
 
-
-    let response =
-        await sendRequest(false);
-
-
-    /*
-    Ako je token istekao,
-    osvježi ga i pokušaj još jednom.
-    */
-
-    if (
-        response.status === 401
-    ) {
-
-        response =
-            await sendRequest(true);
-
+    let response = await sendRequest(false);
+    if (response.status === 401) {
+        response = await sendRequest(true);
     }
-
-
     return response;
-
 };
 
-
-
-/*
-============================================================
-RUČNO KREIRANJE FIREBASE KORISNIKA
-============================================================
-*/
-
-window.createManualFirebaseUser =
-async function(
-    email,
-    password
-) {
-
-    return await createUserWithEmailAndPassword(
-        secondaryAuth,
-        email,
-        password
-    );
-
+window.createManualFirebaseUser = async function(email, password) {
+    return await createUserWithEmailAndPassword(secondaryAuth, email, password);
 };
 
-
-window.logoutManualFirebaseUser =
-async function() {
-
-    await signOut(
-        secondaryAuth
-    );
-
+window.logoutManualFirebaseUser = async function() {
+    await signOut(secondaryAuth);
 };
-
-
-
-/*
-============================================================
-LOGIN / APP DISPLAY
-============================================================
-*/
 
 function showAuthenticatedApp() {
+    const loader = document.getElementById("authLoader");
+    const loginScreen = document.getElementById("loginScreen");
+    const appScreen = document.querySelector(".app");
 
-    const loader =
-        document.getElementById(
-            "authLoader"
-        );
-
-    const loginScreen =
-        document.getElementById(
-            "loginScreen"
-        );
-
-    const appScreen =
-        document.querySelector(
-            ".app"
-        );
-
-
-    if (loader) {
-
-        loader.style.display =
-            "none";
-
-    }
-
-
-    if (loginScreen) {
-
-        loginScreen.style.display =
-            "none";
-
-    }
-
-
-    if (appScreen) {
-
-        appScreen.style.display =
-            "block";
-
-    }
-
+    if (loader) loader.style.display = "none";
+    if (loginScreen) loginScreen.style.display = "none";
+    if (appScreen) appScreen.style.display = "block";
 }
-
-
 
 function showLoginScreen() {
+    const loader = document.getElementById("authLoader");
+    const loginScreen = document.getElementById("loginScreen");
+    const appScreen = document.querySelector(".app");
 
-    const loader =
-        document.getElementById(
-            "authLoader"
-        );
-
-    const loginScreen =
-        document.getElementById(
-            "loginScreen"
-        );
-
-    const appScreen =
-        document.querySelector(
-            ".app"
-        );
-
-
-    if (loader) {
-
-        loader.style.display =
-            "none";
-
-    }
-
-
-    if (appScreen) {
-
-        appScreen.style.display =
-            "none";
-
-    }
-
-
-    if (loginScreen) {
-
-        loginScreen.style.display =
-            "flex";
-
-    }
-
+    if (loader) loader.style.display = "none";
+    if (appScreen) appScreen.style.display = "none";
+    if (loginScreen) loginScreen.style.display = "flex";
 }
-
-
-
-/*
-============================================================
-ADMIN GUMBI
-============================================================
-*/
 
 function hideAdminButtons() {
-
     document
-        .querySelectorAll(
-            ".admin[data-permission]"
-        )
-        .forEach(
-            button => {
+        .querySelectorAll(".admin[data-permission]")
+        .forEach(button => {
+            button.style.display = "none";
+        });
 
-                button.style.display =
-                    "none";
-
-            }
-        );
-
+    const reportsButton = document.getElementById("reportsButton");
+    if (reportsButton) reportsButton.style.display = "none";
 }
 
-
-
-/*
-============================================================
-USER DATA / ROLE / PERMISSIONS
-============================================================
-*/
-
-async function loadUserRole(
-    userId
-) {
-
+async function loadUserRole(userId) {
     try {
-
-
-        const response =
-            await window.firebaseFetch(
-
-                `${FIREBASE_URL}/users/${userId}.json`
-
-            );
-
+        const response = await window.firebaseFetch(
+            `${FIREBASE_URL}/users/${encodeURIComponent(userId)}.json`
+        );
 
         if (!response.ok) {
-
-            throw new Error(
-
-                `Nije moguće dohvatiti korisnika (${response.status}).`
-
-            );
-
+            throw new Error(`Nije moguće dohvatiti korisnika (${response.status}).`);
         }
 
+        const data = await response.json();
+        window.currentUserData = data || null;
 
-        const data =
-            await response.json();
+        if (typeof applyLanguage === "function") {
+            applyLanguage(data?.preferredLanguage || "de");
+        }
 
-
-        window.currentUserData =
-            data || null;
-
-
-        applyLanguage(
-
-            data?.preferredLanguage ||
-            "de"
-
-        );
-
-
-        if (
-            !data ||
-            !data.role
-        ) {
-
-            window.currentUserRole =
-                null;
-
+        if (!data || !data.role) {
+            window.currentUserRole = null;
             hideAdminButtons();
-
             return null;
-
         }
 
+        window.currentUserRole = data.role;
 
-        window.currentUserRole =
-            data.role;
-
-
-        const permissionsResponse =
-            await window.firebaseFetch(
-
-                `${FIREBASE_URL}/permissions/${data.role}.json`
-
-            );
-
-
-        let permissions =
-            {};
-
-
-        if (
-            permissionsResponse.ok
-        ) {
-
-            permissions =
-                await permissionsResponse.json()
-                || {};
-
-        }
-
-
-        const adminButtons =
-            document.querySelectorAll(
-
-                ".admin[data-permission]"
-
-            );
-
-
-        adminButtons.forEach(
-            button => {
-
-
-                const permission =
-                    button.dataset.permission;
-
-
-                button.style.display =
-
-                    permissions[
-                        permission
-                    ] === true
-
-                        ? "block"
-                        : "none";
-
-            }
+        const permissionsResponse = await window.firebaseFetch(
+            `${FIREBASE_URL}/permissions/${encodeURIComponent(data.role)}.json`
         );
 
+        let permissions = {};
+        if (permissionsResponse.ok) {
+            permissions = (await permissionsResponse.json()) || {};
+        }
+
+        document
+            .querySelectorAll(".admin[data-permission]")
+            .forEach(button => {
+                const permission = button.dataset.permission;
+                button.style.display = permissions[permission] === true ? "block" : "none";
+            });
+
+        const reportsButton = document.getElementById("reportsButton");
+        if (reportsButton) {
+            reportsButton.style.display = ["programer", "editor"].includes(data.role)
+                ? "block"
+                : "none";
+        }
 
         return data;
-
-
     } catch (error) {
-
-
-        console.error(
-
-            "Greška pri dohvaćanju role/dozvola:",
-
-            error
-
-        );
-
-
-        window.currentUserRole =
-            null;
-
-
-        window.currentUserData =
-            null;
-
-
+        console.error("Greška pri dohvaćanju role/dozvola:", error);
+        window.currentUserRole = null;
+        window.currentUserData = null;
         hideAdminButtons();
-
-
         return null;
-
     }
-
 }
 
-
-
-/*
-Omogućuje drugim fileovima
-ponovno učitavanje aktualnog user profila.
-*/
-
-window.reloadCurrentUserData =
-async function() {
-
-
-    if (
-        !auth.currentUser?.uid
-    ) {
-
-        window.currentUserData =
-            null;
-
-        window.currentUserRole =
-            null;
-
+window.reloadCurrentUserData = async function() {
+    if (!auth.currentUser?.uid) {
+        window.currentUserData = null;
+        window.currentUserRole = null;
         hideAdminButtons();
-
         return null;
-
     }
-
-
-    return await loadUserRole(
-
-        auth.currentUser.uid
-
-    );
-
+    return await loadUserRole(auth.currentUser.uid);
 };
 
-
-
-/*
-============================================================
-GOOGLE REDIRECT RESULT
-============================================================
-*/
-
-getRedirectResult(auth)
-
-    .then(
-        result => {
-
-
-            if (
-                result &&
-                result.user
-            ) {
-
-                showAuthenticatedApp();
-
-            }
-
-        }
-    )
-
-    .catch(
-        error => {
-
-            console.error(
-
-                "Google Redirect Fehler:",
-
-                error
-
-            );
-
-        }
-    );
-
-
-
-/*
-============================================================
-AUTH STATE
-============================================================
-*/
-
-onAuthStateChanged(
-
-    auth,
-
-    async user => {
-
-
-        if (user) {
-
-
-            window.currentUser =
-                user;
-
-
-            const userInfo =
-                document.getElementById(
-                    "userInfo"
-                );
-
-
-            if (userInfo) {
-
-                userInfo.textContent =
-
-                    (
-                        user.displayName ||
-                        user.email ||
-                        ""
-                    )
-
-                    +
-
-                    " - provjera stanja...";
-
-            }
-
-
-            await loadUserRole(
-                user.uid
-            );
-
-
-            /*
-            Ove funkcije su u drugim JS fileovima.
-            Njihove Firebase pozive ćemo također
-            prebaciti na firebaseFetch().
-            */
-
-
-            if (
-                typeof window.checkPauseState
-                    === "function"
-            ) {
-
-                await window.checkPauseState(
-                    user.uid
-                );
-
-            }
-            else if (
-                typeof checkPauseState
-                    === "function"
-            ) {
-
-                await checkPauseState(
-                    user.uid
-                );
-
-            }
-
-
-            if (
-                typeof window.checkWorkState
-                    === "function"
-            ) {
-
-                await window.checkWorkState(
-                    user.uid
-                );
-
-            }
-            else if (
-                typeof checkWorkState
-                    === "function"
-            ) {
-
-                await checkWorkState(
-                    user.uid
-                );
-
-            }
-
-
-            if (
-                typeof window.loadTodaySummary
-                    === "function"
-            ) {
-
-                await window.loadTodaySummary();
-
-            }
-            else if (
-                typeof loadTodaySummary
-                    === "function"
-            ) {
-
-                await loadTodaySummary();
-
-            }
-
-
-            showAuthenticatedApp();
-
-
-        } else {
-
-
-            window.currentUser =
-                null;
-
-
-            window.currentUserData =
-                null;
-
-
-            window.currentUserRole =
-                null;
-
-
-            hideAdminButtons();
-
-
-            showLoginScreen();
-
-        }
-
+async function refreshAuthenticatedState(user) {
+    window.currentUser = user;
+
+    const userInfo = document.getElementById("userInfo");
+    if (userInfo) {
+        userInfo.textContent = `${user.displayName || user.email || ""} - provjera stanja...`;
     }
 
-);
+    await loadUserRole(user.uid);
 
+    const jobs = [];
+    if (typeof window.checkPauseState === "function") jobs.push(window.checkPauseState(user.uid));
+    if (typeof window.checkWorkState === "function") jobs.push(window.checkWorkState(user.uid));
+    if (typeof window.loadTodaySummary === "function") jobs.push(window.loadTodaySummary());
 
+    if (jobs.length) {
+        const results = await Promise.allSettled(jobs);
+        results.forEach(result => {
+            if (result.status === "rejected") {
+                console.error("Greška pri inicijalnom osvježavanju:", result.reason);
+            }
+        });
+    }
 
-/*
-============================================================
-GOOGLE LOGIN
-============================================================
-*/
+    showAuthenticatedApp();
+    applyStaticVersion();
+}
 
-window.loginWithGoogle =
-async function() {
+getRedirectResult(auth).catch(error => {
+    console.error("Google Redirect Fehler:", error);
+});
 
+onAuthStateChanged(auth, async user => {
+    if (user) {
+        await refreshAuthenticatedState(user);
+    } else {
+        window.currentUser = null;
+        window.currentUserData = null;
+        window.currentUserRole = null;
+        hideAdminButtons();
+        showLoginScreen();
+        applyStaticVersion();
+    }
+});
 
-    const status =
-        document.getElementById(
-            "loginStatus"
-        );
+window.loginWithGoogle = async function() {
+    const status = document.getElementById("loginStatus");
+    const button = document.getElementById("googleLoginButton");
 
-
-    status.textContent =
-        t(
-            "googleLoginRunning"
-        );
-
+    if (status) status.textContent = typeof t === "function" ? t("googleLoginRunning") : "Google-Anmeldung läuft...";
+    if (button) button.disabled = true;
 
     try {
+        const result = await signInWithPopup(auth, googleProvider);
+        const user = result.user;
+        const userRef = `${FIREBASE_URL}/users/${encodeURIComponent(user.uid)}.json`;
 
-
-        const result =
-            await signInWithPopup(
-
-                auth,
-
-                googleProvider
-
-            );
-
-
-        const user =
-            result.user;
-
-
-        const userRef =
-
-            `${FIREBASE_URL}/users/${user.uid}.json`;
-
-
-        const checkResponse =
-            await window.firebaseFetch(
-                userRef
-            );
-
-
-        if (
-            !checkResponse.ok
-        ) {
-
-            throw new Error(
-
-                `Korisnika nije moguće provjeriti (${checkResponse.status}).`
-
-            );
-
+        const checkResponse = await window.firebaseFetch(userRef);
+        if (!checkResponse.ok) {
+            throw new Error(`Korisnika nije moguće provjeriti (${checkResponse.status}).`);
         }
 
-
-        const existingUser =
-            await checkResponse.json();
-
-
-        if (
-            !existingUser
-        ) {
-
-
+        const existingUser = await checkResponse.json();
+        if (!existingUser) {
             const newUser = {
-
-                uid:
-                    user.uid,
-
-                email:
-                    user.email,
-
-                displayName:
-                    user.displayName,
-
-                role:
-                    "user",
-
-                position:
-                    "newUser"
-
+                uid: user.uid,
+                email: user.email,
+                displayName: user.displayName,
+                role: "user",
+                position: "newUser"
             };
 
+            const saveResponse = await window.firebaseFetch(userRef, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(newUser)
+            });
 
-            /*
-            createdManually namjerno ne dodajemo.
-
-            Samo korisnik kojeg firma napravi
-            ima:
-
-            createdManually === true
-
-            Sve ostalo tretiramo kao
-            nezavisnog korisnika.
-            */
-
-
-            const saveResponse =
-                await window.firebaseFetch(
-
-                    userRef,
-
-                    {
-
-                        method:
-                            "PUT",
-
-                        headers: {
-
-                            "Content-Type":
-                                "application/json"
-
-                        },
-
-                        body:
-                            JSON.stringify(
-                                newUser
-                            )
-
-                    }
-
-                );
-
-
-            if (
-                !saveResponse.ok
-            ) {
-
-                throw new Error(
-
-                    `Korisnika nije moguće spremiti (${saveResponse.status}).`
-
-                );
-
+            if (!saveResponse.ok) {
+                throw new Error(`Korisnika nije moguće spremiti (${saveResponse.status}).`);
             }
-
         }
 
-
-        await loadUserRole(
-            user.uid
-        );
-
-
-        status.textContent =
-            t(
-                "loginSuccess"
-            );
-
-
-        document
-            .getElementById(
-                "loginScreen"
-            )
-            .style.display =
-                "none";
-
-
+        if (status) status.textContent = typeof t === "function" ? t("loginSuccess") : "Anmeldung erfolgreich!";
+        await refreshAuthenticatedState(user);
     } catch (error) {
-
-
-        console.error(
-
-            "Google Anmeldung Fehler:",
-
-            error
-
-        );
-
-
-        status.textContent =
-            t(
-                "googleLoginFailed"
-            );
-
+        console.error("Google Anmeldung Fehler:", error);
+        if (status) status.textContent = typeof t === "function" ? t("googleLoginFailed") : "Google-Anmeldung fehlgeschlagen.";
+    } finally {
+        if (button) button.disabled = false;
     }
-
 };
 
+function loginErrorText(error) {
+    const code = String(error?.code || "");
 
+    if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+        return "E-Mail oder Passwort falsch. Prüfe auch, ob der Benutzer unter Firebase Authentication > Users existiert.";
+    }
+    if (code === "auth/too-many-requests") {
+        return "Zu viele Anmeldeversuche. Bitte kurz warten und erneut versuchen.";
+    }
+    if (code === "auth/network-request-failed") {
+        return "Netzwerkfehler. Internetverbindung prüfen.";
+    }
+    return code || "Anmeldung fehlgeschlagen.";
+}
 
-/*
-============================================================
-EMAIL / PASSWORD LOGIN
-============================================================
-*/
+window.login = async function() {
+    const emailInput = document.getElementById("loginEmail");
+    const passwordInput = document.getElementById("loginPassword");
+    const status = document.getElementById("loginStatus");
+    const button = document.getElementById("loginButton");
 
-window.login =
-async function() {
+    const email = String(emailInput?.value || "").trim();
+    const password = String(passwordInput?.value || "");
 
-
-    const email =
-        document.getElementById(
-            "loginEmail"
-        ).value;
-
-
-    const password =
-        document.getElementById(
-            "loginPassword"
-        ).value;
-
-
-    const status =
-        document.getElementById(
-            "loginStatus"
-        );
-
-
-    status.textContent =
-        t(
-            "loginChecking"
-        );
-
-
-    try {
-
-
-        await signInWithEmailAndPassword(
-
-            auth,
-
-            email,
-
-            password
-
-        );
-
-
-        status.textContent =
-            t(
-                "loginSuccess"
-            );
-
-
-        document
-            .getElementById(
-                "loginScreen"
-            )
-            .style.display =
-                "none";
-
-
-    } catch (error) {
-
-
-        console.error(
-            error
-        );
-
-
-        status.textContent =
-            error.code;
-
+    if (!email || !password) {
+        if (status) status.textContent = "E-Mail und Passwort eingeben.";
+        return;
     }
 
-};
-
-
-
-/*
-============================================================
-LOGOUT
-============================================================
-*/
-
-window.logout =
-async function() {
-
+    if (status) status.textContent = typeof t === "function" ? t("loginChecking") : "Anmeldung wird geprüft...";
+    if (button) button.disabled = true;
 
     try {
+        const credential = await signInWithEmailAndPassword(auth, email, password);
 
+        if (status) status.textContent = typeof t === "function" ? t("loginSuccess") : "Anmeldung erfolgreich!";
+        await refreshAuthenticatedState(credential.user);
+    } catch (error) {
+        console.error("Email/Passwort Anmeldung Fehler:", error);
+        if (status) status.textContent = loginErrorText(error);
+        showLoginScreen();
+    } finally {
+        if (button) button.disabled = false;
+    }
+};
 
-        await signOut(
-            auth
-        );
+window.logout = async function() {
+    try {
+        await signOut(auth);
+        const records = document.getElementById("records");
+        if (records) records.innerHTML = "";
+    } catch (error) {
+        console.error(error);
+        alert(typeof t === "function" ? t("logoutFailed") : "Abmeldung fehlgeschlagen.");
+    }
+};
 
-
-        const records =
-            document.getElementById(
-                "records"
-            );
-
-
-        if (records) {
-
-            records.innerHTML =
-                "";
-
+const passwordInput = document.getElementById("loginPassword");
+if (passwordInput) {
+    passwordInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            window.login();
         }
-
-
-    } catch (error) {
-
-
-        console.error(
-            error
-        );
-
-
-        alert(
-            t(
-                "logoutFailed"
-            )
-        );
-
-    }
-
-};
+    });
+}
