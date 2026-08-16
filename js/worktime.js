@@ -251,44 +251,86 @@ async function loadTodaySummary() {
         const tomorrow = new Date(today);
         tomorrow.setDate(today.getDate() + 1);
 
-        const todayRecords = (await getUserRecords(user.uid)).filter(record =>
-            Number(record.timestamp) >= today.getTime() &&
-            Number(record.timestamp) < tomorrow.getTime()
-        );
+        const todayRecords = (await getUserRecords(user.uid))
+            .filter(record =>
+                Number(record.timestamp) >= today.getTime() &&
+                Number(record.timestamp) < tomorrow.getTime()
+            )
+            .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
 
-        const session = latestSession(todayRecords);
-
-        if (session.start) {
-            arrivalElement.textContent = formatTodayTime(session.start.timestamp);
-        }
-
-        if (session.stop) {
-            departureElement.textContent = formatTodayTime(session.stop.timestamp);
-        }
-
+        const arrivals = [];
+        const departures = [];
         const pauses = [];
-        const records = session.records;
 
-        for (let i = 0; i < records.length; i += 1) {
-            if (records[i].type !== "PAUSE") continue;
+        let sessionActive = false;
+        let pauseStart = null;
 
-            const pauseStart = records[i];
-            const pauseEnd = records
-                .slice(i + 1)
-                .find(record => record.type === "ENDE_PAUSE" || record.type === "STOP");
+        for (const record of todayRecords) {
+            if (record.type === "START") {
+                arrivals.push(formatTodayTime(record.timestamp));
+                sessionActive = true;
+                pauseStart = null;
+                continue;
+            }
 
-            pauses.push(
-                pauseEnd
-                    ? `${formatTodayTime(pauseStart.timestamp)}–${formatTodayTime(pauseEnd.timestamp)}`
-                    : `${formatTodayTime(pauseStart.timestamp)}–…`
-            );
+            if (record.type === "PAUSE" && sessionActive) {
+                pauseStart = record;
+                continue;
+            }
+
+            if (record.type === "ENDE_PAUSE" && sessionActive && pauseStart) {
+                const durationMinutes = Math.round(
+                    (Number(record.timestamp) - Number(pauseStart.timestamp)) / 60000
+                );
+
+                pauses.push(
+                    `${formatTodayTime(pauseStart.timestamp)} (${durationMinutes} min)`
+                );
+
+                pauseStart = null;
+                continue;
+            }
+
+            if (record.type === "STOP" && sessionActive) {
+                if (pauseStart) {
+                    const durationMinutes = Math.round(
+                        (Number(record.timestamp) - Number(pauseStart.timestamp)) / 60000
+                    );
+
+                    pauses.push(
+                        `${formatTodayTime(pauseStart.timestamp)} (${durationMinutes} min)`
+                    );
+
+                    pauseStart = null;
+                }
+
+                departures.push(formatTodayTime(record.timestamp));
+                sessionActive = false;
+            }
         }
 
-        if (pauses.length) pauseElement.textContent = pauses.join(", ");
+        if (pauseStart) {
+            pauses.push(`${formatTodayTime(pauseStart.timestamp)} (…)`);
+        }
+
+        if (arrivals.length) {
+            arrivalElement.textContent = arrivals.join(", ");
+        }
+
+        if (pauses.length) {
+            pauseElement.textContent = pauses.join(", ");
+        }
+
+        if (departures.length) {
+            departureElement.textContent = departures.join(", ");
+        }
+
     } catch (error) {
         console.error("Greška pri učitavanju današnjeg pregleda:", error);
     }
 }
+
+
 
 async function getAddressFromCoordinates(latitude, longitude) {
     const url =
