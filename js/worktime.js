@@ -333,7 +333,6 @@ async function saveWorktimeRecord(userId, record) {
 async function refreshWorktimeDisplay(userId) {
     const results = await Promise.allSettled([
         loadMemory(),
-        checkWorkState(userId),
         loadTodaySummary()
     ]);
 
