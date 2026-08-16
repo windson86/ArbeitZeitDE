@@ -10,7 +10,8 @@ import {
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 
-const APP_VERSION = "1.ea.20260816.1";
+
+const APP_VERSION = "1.ea.x";
 
 const firebaseConfig = {
     apiKey: "AIzaSyBO_FIpSGEWdOJQB6uRm2cAszxO6weZ0P4",
