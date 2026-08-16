@@ -57,7 +57,7 @@ function updateUserStateText(type) {
     const companyName = window.currentUserData?.companyDisplayName || "";
     const projectReference = window.currentUserData?.activeProject || "";
     const projectName = window.currentUserData?.activeProjectName || "";
-    const projectPosition = window.currentUserData?.projectPosition || "";
+   const projectPosition = window.currentUserData?.projectPositionName || window.currentUserData?.projectPosition || "";
 
     const identityLine = [name, companyName].filter(Boolean).join(" · ");
     const projectMain = [projectReference, projectName].filter(Boolean).join(" · ");

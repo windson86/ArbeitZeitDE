@@ -104,7 +104,7 @@ async function openCompanyProjects(companyKey, companyData, showBack = false) {
         const response = await fetch(`${FIREBASE_URL}/companies/${companyKey}/projects.json`);
         if (!response.ok) throw new Error("Projects load failed.");
         const projects = await response.json() || {}; list.innerHTML = "";
-        const entries = Object.entries(projects).sort((a,b) => String(a[1]?.projectNumber||"").localeCompare(String(b[1]?.projectNumber||""), undefined,{numeric:true}));
+        const entries = Object.entries(projects).sort((a, b) => String(a[1]?.projectNumber || "").localeCompare(String(b[1]?.projectNumber || ""), undefined, { numeric: true }));
         if (!entries.length) {
             const empty = document.createElement("div"); empty.className = "project-empty-message"; empty.textContent = projectText("projectsEmpty", "No projects."); list.appendChild(empty);
         }
@@ -164,7 +164,7 @@ async function renderProjectAdministration() {
         selectedProjectData = project;
         const projectPositions = project.positions || {};
         const assignments = project.assignments || {};
-        const companyUsers = Object.entries(users).filter(([,user]) => sameCompany(user?.company, selectedProjectCompanyKey, selectedProjectCompanyData));
+        const companyUsers = Object.entries(users).filter(([, user]) => sameCompany(user?.company, selectedProjectCompanyKey, selectedProjectCompanyData));
 
         list.innerHTML = "";
         const sectionTitle = document.createElement("div"); sectionTitle.className = "project-section-title";
@@ -186,7 +186,7 @@ async function renderProjectAdministration() {
             remove.onclick = () => removeProjectPosition(positionKey, positionName, assignments);
             head.append(label, remove); block.appendChild(head);
 
-            const workers = Object.entries(assignments).filter(([,a]) => a?.positionKey === positionKey);
+            const workers = Object.entries(assignments).filter(([, a]) => a?.positionKey === positionKey);
             if (!workers.length) {
                 const none = document.createElement("div"); none.className = "project-position-empty"; none.textContent = projectText("noWorkerAssigned", "No worker assigned"); block.appendChild(none);
             } else {
@@ -257,9 +257,9 @@ function showProjectEditor() {
     save.onclick = async () => {
         if (!name.value.trim() || !location.value.trim() || !startDate.value) { alert(projectText("projectRequiredFields", "Name, location and start date are required.")); return; }
         if (endDate.value && endDate.value < startDate.value) { alert(projectText("projectEndBeforeStart", "End date cannot be before start date.")); return; }
-        const patch = { name:name.value.trim(), location:location.value.trim(), startDate:startDate.value, endDate:endDate.value || null, active:status.value === "true", updatedAt:Date.now(), updatedBy:window.currentUser?.uid || null };
+        const patch = { name: name.value.trim(), location: location.value.trim(), startDate: startDate.value, endDate: endDate.value || null, active: status.value === "true", updatedAt: Date.now(), updatedBy: window.currentUser?.uid || null };
         try {
-            const response = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}.json`, { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(patch) });
+            const response = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
             if (!response.ok) throw new Error("Project update failed.");
             selectedProjectData = { ...project, ...patch };
             await openProjectDetails(selectedProjectKey, selectedProjectData);
@@ -275,7 +275,7 @@ function showProjectPositionSelector(companyPositions, projectPositions) {
     const panel = document.createElement("div"); panel.className = "project-inline-editor";
     const title = document.createElement("strong"); title.textContent = projectText("chooseProjectPosition", "Choose company position");
     const select = document.createElement("select");
-    available.forEach(([key,data]) => { const o=document.createElement("option"); o.value=key; o.textContent=data?.value || key; select.appendChild(o); });
+    available.forEach(([key, data]) => { const o = document.createElement("option"); o.value = key; o.textContent = data?.value || key; select.appendChild(o); });
     const row = editorButtons();
     row.save.textContent = projectText("addButton", "ADD"); row.cancel.onclick = renderProjectAdministration;
     row.save.disabled = !available.length;
@@ -283,14 +283,14 @@ function showProjectPositionSelector(companyPositions, projectPositions) {
         const key = select.value; if (!key) return;
         const value = companyPositions[key]?.value || key;
         const response = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/positions/${encodeURIComponent(key)}.json`, {
-            method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({value})
+            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value })
         });
         if (!response.ok) return alert(projectText("projectPositionSaveError", "Position could not be added."));
         await renderProjectAdministration();
     };
-    if (!available.length) { const msg=document.createElement("div"); msg.className="project-position-empty"; msg.textContent=projectText("allPositionsAdded","All company positions are already added."); panel.append(title,msg,row.wrap); }
-    else panel.append(title,select,row.wrap);
-    list.appendChild(panel); panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+    if (!available.length) { const msg = document.createElement("div"); msg.className = "project-position-empty"; msg.textContent = projectText("allPositionsAdded", "All company positions are already added."); panel.append(title, msg, row.wrap); }
+    else panel.append(title, select, row.wrap);
+    list.appendChild(panel); panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function showNewAssignmentEditor(companyPositions, projectPositions, companyUsers, assignments) {
@@ -305,11 +305,11 @@ function showAssignmentForm(oldUid, assignment, companyPositions, projectPositio
     const { list } = projectParts();
     list.querySelectorAll(".project-inline-editor").forEach(editor => editor.remove());
     const panel = document.createElement("div"); panel.className = "project-inline-editor";
-    const title = document.createElement("strong"); title.textContent = assignment ? projectText("editAssignmentTitle","EDIT ASSIGNMENT") : projectText("addAssignmentTitle","ADD WORKER");
-    const positionLabel = document.createElement("label"); positionLabel.textContent = projectText("projectPositionLabel","Position");
+    const title = document.createElement("strong"); title.textContent = assignment ? projectText("editAssignmentTitle", "EDIT ASSIGNMENT") : projectText("addAssignmentTitle", "ADD WORKER");
+    const positionLabel = document.createElement("label"); positionLabel.textContent = projectText("projectPositionLabel", "Position");
     const positionSelect = document.createElement("select");
-    Object.entries(projectPositions).forEach(([key,data]) => { const o=document.createElement("option"); o.value=key; o.textContent=data?.value || companyPositions[key]?.value || key; if(key===assignment?.positionKey)o.selected=true; positionSelect.appendChild(o); });
-    const workerLabel = document.createElement("label"); workerLabel.textContent = projectText("projectWorkerLabel","Worker");
+    Object.entries(projectPositions).forEach(([key, data]) => { const o = document.createElement("option"); o.value = key; o.textContent = data?.value || companyPositions[key]?.value || key; if (key === assignment?.positionKey) o.selected = true; positionSelect.appendChild(o); });
+    const workerLabel = document.createElement("label"); workerLabel.textContent = projectText("projectWorkerLabel", "Worker");
     const workerSelect = document.createElement("select");
 
     function fillWorkers() {
@@ -318,124 +318,125 @@ function showAssignmentForm(oldUid, assignment, companyPositions, projectPositio
         // Editor/programer bira bilo kojeg slobodnog korisnika iste firme,
         // a zatim mu dodjeljuje jednu od pozicija omogućenih na projektu.
         const eligible = companyUsers.filter(([uid]) => !assignments[uid] || uid === oldUid);
-        eligible.forEach(([uid,user]) => {
-            const o=document.createElement("option");
-            o.value=uid;
-            o.textContent=projectUserName(user,uid);
-            if(uid===oldUid)o.selected=true;
+        eligible.forEach(([uid, user]) => {
+            const o = document.createElement("option");
+            o.value = uid;
+            o.textContent = projectUserName(user, uid);
+            if (uid === oldUid) o.selected = true;
             workerSelect.appendChild(o);
         });
         if (!eligible.length) {
-            const o=document.createElement("option");
-            o.value="";
-            o.textContent=projectText("noEligibleWorkers","No available workers in this company");
+            const o = document.createElement("option");
+            o.value = "";
+            o.textContent = projectText("noEligibleWorkers", "No available workers in this company");
             workerSelect.appendChild(o);
         }
     }
     positionSelect.onchange = fillWorkers; fillWorkers();
-    const row = editorButtons(); row.save.textContent = projectText("saveAssignmentButton","SAVE"); row.cancel.onclick = renderProjectAdministration;
+    const row = editorButtons(); row.save.textContent = projectText("saveAssignmentButton", "SAVE"); row.cancel.onclick = renderProjectAdministration;
     row.save.onclick = () => saveProjectAssignment(oldUid, assignment, workerSelect.value, positionSelect.value, companyPositions, projectPositions, companyUsers);
-    panel.append(title,positionLabel,positionSelect,workerLabel,workerSelect,row.wrap);
+    panel.append(title, positionLabel, positionSelect, workerLabel, workerSelect, row.wrap);
     if (assignment) {
-        const remove=document.createElement("button"); remove.type="button"; remove.className="project-remove-assignment"; remove.textContent=projectText("removeAssignmentButton","REMOVE FROM PROJECT");
-        remove.onclick=()=>removeProjectAssignment(oldUid,assignment); panel.appendChild(remove);
+        const remove = document.createElement("button"); remove.type = "button"; remove.className = "project-remove-assignment"; remove.textContent = projectText("removeAssignmentButton", "REMOVE FROM PROJECT");
+        remove.onclick = () => removeProjectAssignment(oldUid, assignment); panel.appendChild(remove);
     }
-    list.appendChild(panel); panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+    list.appendChild(panel); panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function editorButtons() {
-    const wrap=document.createElement("div"); wrap.className="project-editor-buttons";
-    const cancel=document.createElement("button"); cancel.type="button"; cancel.className="project-editor-cancel"; cancel.textContent=projectText("cancelButton","CANCEL");
-    const save=document.createElement("button"); save.type="button"; save.className="project-editor-save";
-    wrap.append(cancel,save); return {wrap,cancel,save};
+    const wrap = document.createElement("div"); wrap.className = "project-editor-buttons";
+    const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "project-editor-cancel"; cancel.textContent = projectText("cancelButton", "CANCEL");
+    const save = document.createElement("button"); save.type = "button"; save.className = "project-editor-save";
+    wrap.append(cancel, save); return { wrap, cancel, save };
 }
 
 async function saveProjectAssignment(oldUid, oldAssignment, newUid, positionKey, companyPositions, projectPositions, companyUsers) {
-    if (!newUid || !positionKey) return alert(projectText("assignmentRequired","Choose a worker and position."));
+    if (!newUid || !positionKey) return alert(projectText("assignmentRequired", "Choose a worker and position."));
     const user = Object.fromEntries(companyUsers)[newUid];
     const positionName = projectPositions[positionKey]?.value || companyPositions[positionKey]?.value || positionKey;
-    if (!user) return alert(projectText("assignmentRequired","Choose a worker and position."));
-    const now=Date.now();
-    const assignment={userId:newUid,userName:projectUserName(user,newUid),positionKey,positionName,assignedAt:oldUid===newUid && oldAssignment?.assignedAt ? oldAssignment.assignedAt : now,updatedAt:now,updatedBy:window.currentUser?.uid||null};
+    if (!user) return alert(projectText("assignmentRequired", "Choose a worker and position."));
+    const now = Date.now();
+    const assignment = { userId: newUid, userName: projectUserName(user, newUid), positionKey, positionName, assignedAt: oldUid === newUid && oldAssignment?.assignedAt ? oldAssignment.assignedAt : now, updatedAt: now, updatedBy: window.currentUser?.uid || null };
     try {
         if (oldUid && oldUid !== newUid) {
-            const del=await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(oldUid)}.json`,{method:"DELETE"});
-            if(!del.ok) throw new Error("Old assignment delete failed");
+            const del = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(oldUid)}.json`, { method: "DELETE" });
+            if (!del.ok) throw new Error("Old assignment delete failed");
         }
-        const save=await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(newUid)}.json`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(assignment)});
-        if(!save.ok) throw new Error("Assignment save failed");
+        const save = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(newUid)}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(assignment) });
+        if (!save.ok) throw new Error("Assignment save failed");
         // Spremi i trenutno dodijeljeni projekt na korisnika za glavni display.
         const userProjectUpdate = {
             activeProject: selectedProjectData?.projectReference || selectedProjectKey,
             activeProjectName: selectedProjectData?.name || "",
-            projectPosition: positionName,
+           projectPosition: positionKey,
+           projectPositionName: positionName,
             activeProjectCompanyKey: selectedProjectCompanyKey
         };
         const userSave = await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(newUid)}.json`, {
-            method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(userProjectUpdate)
+            method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(userProjectUpdate)
         });
-        if(!userSave.ok) throw new Error("User project assignment save failed");
+        if (!userSave.ok) throw new Error("User project assignment save failed");
         if (oldUid && oldUid !== newUid) {
             await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(oldUid)}.json`, {
-                method:"PATCH", headers:{"Content-Type":"application/json"},
-                body:JSON.stringify({activeProject:null,activeProjectName:null,projectPosition:null,activeProjectCompanyKey:null})
+                method: "PATCH", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ activeProject: null, activeProjectName: null, projectPosition: null, activeProjectCompanyKey: null })
             });
         }
-        const event={action:oldAssignment?"edited":"assigned",timestamp:now,changedBy:window.currentUser?.uid||null,from:oldAssignment?{userId:oldUid,userName:oldAssignment.userName||null,positionKey:oldAssignment.positionKey||null,positionName:oldAssignment.positionName||null}:null,to:{userId:newUid,userName:assignment.userName,positionKey,positionName}};
-        await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignmentHistory/${historyKey()}.json`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(event)});
+        const event = { action: oldAssignment ? "edited" : "assigned", timestamp: now, changedBy: window.currentUser?.uid || null, from: oldAssignment ? { userId: oldUid, userName: oldAssignment.userName || null, positionKey: oldAssignment.positionKey || null, positionName: oldAssignment.positionName || null } : null, to: { userId: newUid, userName: assignment.userName, positionKey, positionName } };
+        await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignmentHistory/${historyKey()}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(event) });
         await renderProjectAdministration();
-    } catch(error){console.error(error);alert(projectText("assignmentSaveError","Assignment could not be saved."));}
+    } catch (error) { console.error(error); alert(projectText("assignmentSaveError", "Assignment could not be saved.")); }
 }
 
 async function removeProjectAssignment(uid, assignment) {
-    if (!confirm(projectText("confirmRemoveAssignment","Remove this worker from the project?"))) return;
+    if (!confirm(projectText("confirmRemoveAssignment", "Remove this worker from the project?"))) return;
     try {
-        const now=Date.now();
-        const del=await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(uid)}.json`,{method:"DELETE"});
-        if(!del.ok) throw new Error("Assignment delete failed");
+        const now = Date.now();
+        const del = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(uid)}.json`, { method: "DELETE" });
+        if (!del.ok) throw new Error("Assignment delete failed");
         await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(uid)}.json`, {
-            method:"PATCH", headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({activeProject:null,activeProjectName:null,projectPosition:null,activeProjectCompanyKey:null})
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ activeProject: null, activeProjectName: null, projectPosition: null, activeProjectCompanyKey: null })
         });
-        const event={action:"removed",timestamp:now,changedBy:window.currentUser?.uid||null,from:{userId:uid,userName:assignment?.userName||null,positionKey:assignment?.positionKey||null,positionName:assignment?.positionName||null},to:null};
-        await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignmentHistory/${historyKey()}.json`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(event)});
+        const event = { action: "removed", timestamp: now, changedBy: window.currentUser?.uid || null, from: { userId: uid, userName: assignment?.userName || null, positionKey: assignment?.positionKey || null, positionName: assignment?.positionName || null }, to: null };
+        await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignmentHistory/${historyKey()}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(event) });
         await renderProjectAdministration();
-    } catch(error){console.error(error);alert(projectText("assignmentDeleteError","Worker could not be removed."));}
+    } catch (error) { console.error(error); alert(projectText("assignmentDeleteError", "Worker could not be removed.")); }
 }
 
 async function removeProjectPosition(positionKey, positionName, assignments) {
-    if (Object.values(assignments||{}).some(a=>a?.positionKey===positionKey)) { alert(projectText("positionHasWorkers","Remove or edit assigned workers before removing this position.")); return; }
-    const msg=projectText("confirmRemoveProjectPosition",'Remove position “{name}” from this project?').replace("{name}",positionName);
-    if(!confirm(msg)) return;
+    if (Object.values(assignments || {}).some(a => a?.positionKey === positionKey)) { alert(projectText("positionHasWorkers", "Remove or edit assigned workers before removing this position.")); return; }
+    const msg = projectText("confirmRemoveProjectPosition", 'Remove position “{name}” from this project?').replace("{name}", positionName);
+    if (!confirm(msg)) return;
     try {
-        const res=await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/positions/${encodeURIComponent(positionKey)}.json`,{method:"DELETE"});
-        if(!res.ok) throw new Error("Project position delete failed"); await renderProjectAdministration();
-    } catch(error){console.error(error);alert(projectText("projectPositionDeleteError","Position could not be removed."));}
+        const res = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/positions/${encodeURIComponent(positionKey)}.json`, { method: "DELETE" });
+        if (!res.ok) throw new Error("Project position delete failed"); await renderProjectAdministration();
+    } catch (error) { console.error(error); alert(projectText("projectPositionDeleteError", "Position could not be removed.")); }
 }
 
 async function addProject() {
     if (!selectedProjectCompanyKey || !selectedProjectCompanyData) return;
-    const companyId=String(selectedProjectCompanyData.companyId||"").trim().toUpperCase();
-    if(!companyId){alert(projectText("projectCompanyIdMissing","This company has no Company ID."));return;}
-    const projectNumber=prompt(projectText("newProjectNumberPrompt","Internal project number:")); if(!projectNumber?.trim())return;
-    const normalizedNumber=normalizeProjectNumber(projectNumber), projectReference=`${companyId}.${normalizedNumber}`, projectId=firebaseProjectKey(companyId,normalizedNumber);
-    const name=prompt(projectText("newProjectNamePrompt","Project name:")); if(!name?.trim())return;
-    const location=prompt(projectText("newProjectLocationPrompt","Location:")); if(!location?.trim())return;
-    const startDate=prompt(projectText("newProjectStartPrompt","Start date (YYYY-MM-DD):"),new Date().toISOString().slice(0,10)); if(!startDate?.trim())return;
-    const endDate=prompt(projectText("newProjectEndPrompt","End date (YYYY-MM-DD, optional):"),"")||"";
+    const companyId = String(selectedProjectCompanyData.companyId || "").trim().toUpperCase();
+    if (!companyId) { alert(projectText("projectCompanyIdMissing", "This company has no Company ID.")); return; }
+    const projectNumber = prompt(projectText("newProjectNumberPrompt", "Internal project number:")); if (!projectNumber?.trim()) return;
+    const normalizedNumber = normalizeProjectNumber(projectNumber), projectReference = `${companyId}.${normalizedNumber}`, projectId = firebaseProjectKey(companyId, normalizedNumber);
+    const name = prompt(projectText("newProjectNamePrompt", "Project name:")); if (!name?.trim()) return;
+    const location = prompt(projectText("newProjectLocationPrompt", "Location:")); if (!location?.trim()) return;
+    const startDate = prompt(projectText("newProjectStartPrompt", "Start date (YYYY-MM-DD):"), new Date().toISOString().slice(0, 10)); if (!startDate?.trim()) return;
+    const endDate = prompt(projectText("newProjectEndPrompt", "End date (YYYY-MM-DD, optional):"), "") || "";
     try {
-        const check=await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects.json`); if(!check.ok)throw new Error("Project check failed.");
-        const projects=await check.json()||{};
-        if(projects[projectId]||Object.values(projects).some(p=>String(p?.projectReference||"").toLowerCase()===projectReference.toLowerCase()||String(p?.projectNumber||"").toLowerCase()===normalizedNumber.toLowerCase())){alert(projectText("projectNumberExists","Project number already exists."));return;}
-        const response=await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(projectId)}.json`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name.trim(),projectNumber:normalizedNumber,projectReference,location:location.trim(),startDate:startDate.trim(),endDate:endDate.trim()||null,active:true,createdAt:Date.now(),createdBy:window.currentUser?.uid||null,positions:{},assignments:{}})});
-        if(!response.ok)throw new Error("Project save failed."); await openCompanyProjects(selectedProjectCompanyKey,selectedProjectCompanyData,window.currentUserRole==="programer");
-    } catch(error){console.error(error);alert(projectText("projectSaveError","Project could not be saved."));}
+        const check = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects.json`); if (!check.ok) throw new Error("Project check failed.");
+        const projects = await check.json() || {};
+        if (projects[projectId] || Object.values(projects).some(p => String(p?.projectReference || "").toLowerCase() === projectReference.toLowerCase() || String(p?.projectNumber || "").toLowerCase() === normalizedNumber.toLowerCase())) { alert(projectText("projectNumberExists", "Project number already exists.")); return; }
+        const response = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(projectId)}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), projectNumber: normalizedNumber, projectReference, location: location.trim(), startDate: startDate.trim(), endDate: endDate.trim() || null, active: true, createdAt: Date.now(), createdBy: window.currentUser?.uid || null, positions: {}, assignments: {} }) });
+        if (!response.ok) throw new Error("Project save failed."); await openCompanyProjects(selectedProjectCompanyKey, selectedProjectCompanyData, window.currentUserRole === "programer");
+    } catch (error) { console.error(error); alert(projectText("projectSaveError", "Project could not be saved.")); }
 }
 
-function showProjectError(message){const {list}=projectParts();if(list)list.textContent=message;}
-function closeProjectManagement(){
-    const {modal,title,list,addButton}=projectParts(); if(modal)modal.style.display="none";
-    if(title){title.className="";title.textContent=projectText("projectsTitle","PROJECTS");} if(list)list.className="";
-    if(addButton){addButton.textContent="+";addButton.onclick=addProject;addButton.style.display="none";}
-    selectedProjectCompanyKey=null;selectedProjectCompanyData=null;selectedProjectKey=null;selectedProjectData=null;
+function showProjectError(message) { const { list } = projectParts(); if (list) list.textContent = message; }
+function closeProjectManagement() {
+    const { modal, title, list, addButton } = projectParts(); if (modal) modal.style.display = "none";
+    if (title) { title.className = ""; title.textContent = projectText("projectsTitle", "PROJECTS"); } if (list) list.className = "";
+    if (addButton) { addButton.textContent = "+"; addButton.onclick = addProject; addButton.style.display = "none"; }
+    selectedProjectCompanyKey = null; selectedProjectCompanyData = null; selectedProjectKey = null; selectedProjectData = null;
 }
