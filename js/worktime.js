@@ -63,6 +63,85 @@ function updateUserStateText(type) {
     }
 }
 
+
+
+function getCurrentWorkerName() {
+    const user = window.currentUser;
+
+    return (
+        window.currentUserData?.displayName ||
+        [
+            window.currentUserData?.firstName,
+            window.currentUserData?.lastName
+        ].filter(Boolean).join(" ") ||
+        user?.displayName ||
+        user?.email ||
+        "-"
+    );
+}
+
+function showStartConfirmation(record) {
+    const language = window.currentLanguage || "de";
+    const workerName = getCurrentWorkerName();
+
+    let locationText = record.address || "";
+
+    if (!locationText && record.location) {
+        const latitude = Number(record.location.latitude).toFixed(5);
+        const longitude = Number(record.location.longitude).toFixed(5);
+
+        locationText =
+            language === "hr"
+                ? `GPS zabilježen, adresa nije pronađena (${latitude}, ${longitude})`
+                : language === "en"
+                    ? `GPS recorded, address not found (${latitude}, ${longitude})`
+                    : `GPS erfasst, Adresse nicht gefunden (${latitude}, ${longitude})`;
+    }
+
+    if (!locationText) {
+        locationText =
+            language === "hr"
+                ? "Lokacija nije dostupna"
+                : language === "en"
+                    ? "Location unavailable"
+                    : "Standort nicht verfügbar";
+    }
+
+    if (language === "hr") {
+        alert(
+            `RAD POKRENUT\n\n` +
+            `Radnik: ${workerName}\n` +
+            `Vrijeme: ${record.dateTime}\n` +
+            `Lokacija: ${locationText}\n\n` +
+            `Provjerite podatke.\n` +
+            `Ako nešto nije ispravno, kontaktirajte svoju firmu.`
+        );
+        return;
+    }
+
+    if (language === "en") {
+        alert(
+            `WORK STARTED\n\n` +
+            `Employee: ${workerName}\n` +
+            `Time: ${record.dateTime}\n` +
+            `Location: ${locationText}\n\n` +
+            `Please check the information.\n` +
+            `If anything is incorrect, contact your company.`
+        );
+        return;
+    }
+
+    alert(
+        `ARBEIT GESTARTET\n\n` +
+        `Mitarbeiter: ${workerName}\n` +
+        `Zeit: ${record.dateTime}\n` +
+        `Standort: ${locationText}\n\n` +
+        `Bitte prüfen Sie die Angaben.\n` +
+        `Wenn etwas nicht stimmt, kontaktieren Sie Ihre Firma.`
+    );
+}
+
+
 async function getUserRecords(userId) {
     if (!userId) return [];
 
@@ -405,6 +484,17 @@ async function addRecord(type, pauseMinutes = null) {
             document.documentElement.classList.add("ea-work-ready");
 
             setStatus("✓ Spremljeno na server.");
+
+            // Statistika nikada ne blokira worktime spremanje.
+            if (window.UsageTracker) {
+                void window.UsageTracker.logAction(type);
+            }
+
+            // Potvrda se prikazuje samo za uspješan START i pokazuje
+            // upravo one podatke koji su spremljeni u Firebase.
+            if (type === "START") {
+                showStartConfirmation(record);
+            }
 
             // Refresh ne smije pretvoriti uspješno spremanje u lažnu grešku.
             try {

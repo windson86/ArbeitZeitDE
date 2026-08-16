@@ -82,6 +82,291 @@ window.firebaseFetch = async function(url, options = {}) {
     return response;
 };
 
+
+
+/*
+============================================================
+APP USAGE / PROGRAMER STATISTIKA
+============================================================
+
+Bilježimo samo minimalne tehničke događaje:
+SESSION, START, STOP, PAUSE, ENDE_PAUSE.
+Ne spremamo GPS, adresu, email niti ime korisnika.
+*/
+
+(function setupUsageTracker() {
+    function pad2(value) {
+        return String(value).padStart(2, "0");
+    }
+
+    function usageParts(timestamp = Date.now()) {
+        const date = new Date(timestamp);
+        return {
+            year: String(date.getFullYear()),
+            month: pad2(date.getMonth() + 1),
+            day: pad2(date.getDate())
+        };
+    }
+
+    function usageText(hr, de, en) {
+        const language = window.currentLanguage || "de";
+        if (language === "hr") return hr;
+        if (language === "en") return en;
+        return de;
+    }
+
+    function createUsageUi() {
+        let button = document.getElementById("usageButton");
+
+        if (!button) {
+            const grid = document.querySelector(".admin-grid");
+            if (grid) {
+                button = document.createElement("button");
+                button.type = "button";
+                button.id = "usageButton";
+                button.className = "admin";
+                button.style.display = "none";
+                button.textContent = "📈 APP STATISTIK";
+                button.onclick = () => window.UsageTracker.openStats();
+                grid.appendChild(button);
+            }
+        }
+
+        if (!document.getElementById("usageModal")) {
+            const modal = document.createElement("div");
+            modal.id = "usageModal";
+            modal.className = "reports-modal";
+            modal.innerHTML = `
+                <div class="reports-content">
+                    <h2 id="usageTitle">APP STATISTIK</h2>
+                    <div id="usageMonth" class="reports-company"></div>
+                    <div id="usageSummary" class="reports-message"></div>
+                    <div id="usageList" class="reports-list"></div>
+                    <button type="button" class="reports-close" id="usageCloseButton">SCHLIESSEN</button>
+                </div>
+            `;
+
+            modal.querySelector("#usageCloseButton").onclick = () => {
+                modal.style.display = "none";
+            };
+
+            document.body.appendChild(modal);
+        }
+    }
+
+    async function writeEvent(type) {
+        const user = window.currentUser;
+        if (!user?.uid || typeof window.firebaseFetch !== "function") return;
+
+        const parts = usageParts();
+        const payload = {
+            timestamp: Date.now(),
+            type: String(type || "UNKNOWN"),
+            role: window.currentUserRole || null,
+            company: window.currentUserData?.company || null
+        };
+
+        const response = await window.firebaseFetch(
+            `${FIREBASE_URL}/usage/${parts.year}/${parts.month}/${parts.day}/${encodeURIComponent(user.uid)}.json`,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`Usage write failed (${response.status}).`);
+        }
+    }
+
+    async function logSession() {
+        const uid = window.currentUser?.uid;
+        if (!uid) return;
+
+        const key = `arbeitzeit_usage_session_${uid}`;
+        if (sessionStorage.getItem(key) === "1") return;
+
+        try {
+            await writeEvent("SESSION");
+            sessionStorage.setItem(key, "1");
+        } catch (error) {
+            // Statistika nikada ne smije blokirati rad aplikacije.
+            console.warn("Usage SESSION nije spremljen:", error);
+        }
+    }
+
+    async function logAction(type) {
+        try {
+            await writeEvent(type);
+        } catch (error) {
+            // Worktime zapis je važniji od statistike.
+            console.warn("Usage action nije spremljen:", error);
+        }
+    }
+
+    function collectEvents(monthNode) {
+        const events = [];
+
+        Object.entries(monthNode || {}).forEach(([day, users]) => {
+            Object.entries(users || {}).forEach(([uid, userEvents]) => {
+                Object.values(userEvents || {}).forEach(event => {
+                    if (!event || typeof event !== "object") return;
+                    events.push({ ...event, day, uid });
+                });
+            });
+        });
+
+        return events;
+    }
+
+    function aggregateByDay(events) {
+        const result = {};
+
+        events.forEach(event => {
+            if (!result[event.day]) {
+                result[event.day] = {
+                    users: new Set(),
+                    sessions: 0,
+                    start: 0,
+                    stop: 0,
+                    pause: 0
+                };
+            }
+
+            const day = result[event.day];
+            day.users.add(event.uid);
+
+            if (event.type === "SESSION") day.sessions += 1;
+            if (event.type === "START") day.start += 1;
+            if (event.type === "STOP") day.stop += 1;
+            if (event.type === "PAUSE") day.pause += 1;
+        });
+
+        return result;
+    }
+
+    async function openStats() {
+        if (window.currentUserRole !== "programer") {
+            alert(usageText(
+                "Pristup je dozvoljen samo programeru.",
+                "Zugriff nur für den Programmierer.",
+                "Access is limited to the programmer."
+            ));
+            return;
+        }
+
+        createUsageUi();
+
+        const modal = document.getElementById("usageModal");
+        const monthElement = document.getElementById("usageMonth");
+        const summaryElement = document.getElementById("usageSummary");
+        const listElement = document.getElementById("usageList");
+        const closeButton = document.getElementById("usageCloseButton");
+
+        modal.style.display = "flex";
+        listElement.textContent = usageText("Učitavam...", "Wird geladen...", "Loading...");
+        summaryElement.textContent = "";
+
+        const now = new Date();
+        const parts = usageParts(now.getTime());
+        monthElement.textContent = `${parts.month}/${parts.year}`;
+        closeButton.textContent = usageText("ZATVORI", "SCHLIESSEN", "CLOSE");
+
+        try {
+            const response = await window.firebaseFetch(
+                `${FIREBASE_URL}/usage/${parts.year}/${parts.month}.json`,
+                { cache: "no-store" }
+            );
+
+            if (!response.ok) {
+                throw new Error(`Usage read failed (${response.status}).`);
+            }
+
+            const monthNode = (await response.json()) || {};
+            const events = collectEvents(monthNode);
+            const byDay = aggregateByDay(events);
+            const allUsers = new Set(events.map(event => event.uid));
+
+            const sessions = events.filter(event => event.type === "SESSION").length;
+            const starts = events.filter(event => event.type === "START").length;
+            const stops = events.filter(event => event.type === "STOP").length;
+            const pauses = events.filter(event => event.type === "PAUSE").length;
+
+            summaryElement.textContent = usageText(
+                `Korisnici: ${allUsers.size} · Sesije: ${sessions} · START: ${starts} · STOP: ${stops} · PAUZA: ${pauses}`,
+                `Benutzer: ${allUsers.size} · Sitzungen: ${sessions} · START: ${starts} · STOP: ${stops} · PAUSE: ${pauses}`,
+                `Users: ${allUsers.size} · Sessions: ${sessions} · START: ${starts} · STOP: ${stops} · PAUSE: ${pauses}`
+            );
+
+            const days = Object.keys(byDay).sort((a, b) => Number(b) - Number(a));
+
+            if (!days.length) {
+                listElement.textContent = usageText(
+                    "Još nema podataka za ovaj mjesec.",
+                    "Für diesen Monat liegen noch keine Daten vor.",
+                    "No data for this month yet."
+                );
+                return;
+            }
+
+            const table = document.createElement("table");
+            table.style.width = "100%";
+            table.style.borderCollapse = "collapse";
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>Tag</th>
+                        <th>User</th>
+                        <th>Sessions</th>
+                        <th>START</th>
+                        <th>STOP</th>
+                        <th>PAUSE</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            `;
+
+            const tbody = table.querySelector("tbody");
+
+            days.forEach(dayKey => {
+                const day = byDay[dayKey];
+                const row = document.createElement("tr");
+                row.innerHTML = `
+                    <td>${dayKey}.${parts.month}.</td>
+                    <td>${day.users.size}</td>
+                    <td>${day.sessions}</td>
+                    <td>${day.start}</td>
+                    <td>${day.stop}</td>
+                    <td>${day.pause}</td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            listElement.innerHTML = "";
+            listElement.appendChild(table);
+
+        } catch (error) {
+            console.error("Usage statistics error:", error);
+            listElement.textContent = usageText(
+                "Statistika se ne može učitati.",
+                "Statistik konnte nicht geladen werden.",
+                "Statistics could not be loaded."
+            );
+        }
+    }
+
+    window.UsageTracker = {
+        createUi: createUsageUi,
+        logSession,
+        logAction,
+        openStats
+    };
+
+    createUsageUi();
+})();
+
+
 window.createManualFirebaseUser = async function(email, password) {
     return await createUserWithEmailAndPassword(secondaryAuth, email, password);
 };
@@ -119,6 +404,9 @@ function hideAdminButtons() {
 
     const reportsButton = document.getElementById("reportsButton");
     if (reportsButton) reportsButton.style.display = "none";
+
+    const usageButton = document.getElementById("usageButton");
+    if (usageButton) usageButton.style.display = "none";
 }
 
 async function loadUserRole(userId) {
@@ -169,6 +457,13 @@ async function loadUserRole(userId) {
                 : "none";
         }
 
+        const usageButton = document.getElementById("usageButton");
+        if (usageButton) {
+            usageButton.style.display = data.role === "programer"
+                ? "block"
+                : "none";
+        }
+
         return data;
     } catch (error) {
         console.error("Greška pri dohvaćanju role/dozvola:", error);
@@ -204,6 +499,10 @@ async function refreshAuthenticatedState(user) {
 
     try {
         await loadUserRole(user.uid);
+
+        if (window.UsageTracker) {
+            void window.UsageTracker.logSession();
+        }
 
         const profileName =
             window.currentUserData?.displayName ||
