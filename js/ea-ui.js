@@ -656,30 +656,22 @@
     };
 
     async function getEaCommitCount() {
-        let page = 1;
-        let total = 0;
+    const response = await fetch(
+        `https://api.github.com/repos/windson86/ArbeitZeitDE/commits?sha=ea&per_page=100`,
+        { cache: "no-store" }
+    );
 
-        while (page <= 50) {
-            const response = await fetch(
-                `https://api.github.com/repos/${EA_REPO}/commits?sha=${encodeURIComponent(EA_BRANCH)}&per_page=100&page=${page}`,
-                { cache: "no-store" }
-            );
-
-            if (!response.ok) {
-                throw new Error(`GitHub ${response.status}`);
-            }
-
-            const commits = await response.json();
-            if (!Array.isArray(commits)) throw new Error("Invalid GitHub response");
-
-            total += commits.length;
-
-            if (commits.length < 100) break;
-            page += 1;
-        }
-
-        return total;
+    if (!response.ok) {
+        throw new Error(`GitHub ${response.status}`);
     }
+
+    const commits = await response.json();
+    if (!Array.isArray(commits)) {
+        throw new Error("Invalid GitHub response");
+    }
+
+    return commits.length;
+}
 
     async function updateEaVersion() {
         let version = "1.ea.?";
