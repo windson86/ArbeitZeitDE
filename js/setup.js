@@ -4,131 +4,200 @@ async function openSetup() {
 }
 
 async function loadSetupRoles() {
-
     const roleSelect = document.getElementById("setupRoleSelect");
 
     roleSelect.innerHTML =
-        '<option value="">Odaberi ulogu</option>';
+        `<option value="">${setupText("setupChooseRole", "Odaberi ulogu")}</option>`;
 
     try {
-
         const response = await fetch(
             `${FIREBASE_URL}/roles/roles.json`
         );
 
         if (!response.ok) {
-            throw new Error("Nije moguće dohvatiti role.");
+            throw new Error("Roles could not be loaded.");
         }
 
         const data = await response.json();
 
-        Object.entries(data || {}).forEach(([roleName, roleData]) => {
-
+        Object.keys(data || {}).forEach(roleName => {
             const option = document.createElement("option");
 
             option.value = roleName;
-            option.textContent = roleName;
+            option.textContent = roleName.toUpperCase();
 
             roleSelect.appendChild(option);
         });
 
-    } catch (error) {
+        document.getElementById("setupPermissionList").innerHTML =
+            `<div class="setup-empty">${setupText(
+                "setupChooseRoleInfo",
+                "Odaberi ulogu za uređivanje dozvola."
+            )}</div>`;
 
+    } catch (error) {
         console.error(
             "Greška pri učitavanju rola za SETUP:",
             error
         );
 
         roleSelect.innerHTML =
-            '<option value="">Greška pri učitavanju</option>';
+            `<option value="">${setupText(
+                "setupLoadError",
+                "Greška pri učitavanju"
+            )}</option>`;
     }
 }
 
-async function loadSetupPermissions() {
 
+async function loadSetupPermissions() {
     const permissionList =
         document.getElementById("setupPermissionList");
-
-    permissionList.innerHTML = "Učitavam dozvole...";
 
     const role =
         document.getElementById("setupRoleSelect").value;
 
     if (!role) {
-        permissionList.innerHTML = "";
+        permissionList.innerHTML =
+            `<div class="setup-empty">${setupText(
+                "setupChooseRoleInfo",
+                "Odaberi ulogu za uređivanje dozvola."
+            )}</div>`;
+
         return;
     }
 
-    try {
+    permissionList.innerHTML =
+        `<div class="setup-empty">${setupText(
+            "setupLoading",
+            "Učitavam dozvole..."
+        )}</div>`;
 
+    try {
         const response = await fetch(
             `${FIREBASE_URL}/permissions/${role}.json`
         );
 
         if (!response.ok) {
-            throw new Error("Nije moguće dohvatiti permissions.");
+            throw new Error(
+                "Permissions could not be loaded."
+            );
         }
 
-        const permissions = await response.json();
+        const permissions = await response.json() || {};
 
-        const adminButtons =
-            document.querySelectorAll(
-                ".admin[data-permission]"
-            );
+        permissionList.innerHTML = "";
 
-        adminButtons.forEach(button => {
+        /*
+         * Ovdje namjerno definiramo permissions koje
+         * želimo prikazivati u SETUP-u.
+         *
+         * PROJECTS je sada službeno dio sustava.
+         */
+        const availablePermissions = [
+            {
+                key: "userManagement",
+                icon: "👥",
+                label: setupText(
+                    "userManagementButton",
+                    "USERS"
+                )
+            },
+            {
+                key: "positionManagement",
+                icon: "🏢",
+                label: setupText(
+                    "positionManagementButton",
+                    "POSITIONS"
+                )
+            },
+            {
+                key: "projectManagement",
+                icon: "📁",
+                label: setupText(
+                    "projectManagementButton",
+                    "PROJECTS"
+                )
+            },
+            {
+                key: "setup",
+                icon: "⚙️",
+                label: setupText(
+                    "setupButton",
+                    "SETUP"
+                )
+            }
+        ];
 
-            const row = document.createElement("div");
+        availablePermissions.forEach(permission => {
+            const row = document.createElement("label");
 
-            row.style.display = "flex";
-            row.style.justifyContent = "space-between";
-            row.style.alignItems = "center";
-            row.style.padding = "10px 0";
-            row.style.borderBottom = "1px solid #ddd";
+            row.className = "setup-permission-row";
 
-            const label = document.createElement("span");
+            const text = document.createElement("span");
+            text.className = "setup-permission-name";
 
-            label.textContent =
-                button.textContent.trim();
+            text.textContent =
+                `${permission.icon} ${removePermissionIcon(
+                    permission.label
+                )}`;
+
+            const toggle =
+                document.createElement("span");
+
+            toggle.className = "setup-switch";
 
             const checkbox =
                 document.createElement("input");
 
             checkbox.type = "checkbox";
-
             checkbox.dataset.permission =
-                button.dataset.permission;
+                permission.key;
 
             checkbox.checked =
-                permissions &&
-                permissions[button.dataset.permission] === true;
+                permissions[permission.key] === true;
 
-            row.appendChild(label);
-            row.appendChild(checkbox);
+            const slider =
+                document.createElement("span");
+
+            slider.className = "setup-slider";
+
+            toggle.appendChild(checkbox);
+            toggle.appendChild(slider);
+
+            row.appendChild(text);
+            row.appendChild(toggle);
 
             permissionList.appendChild(row);
-
         });
 
     } catch (error) {
-
         console.error(
             "Greška pri učitavanju permissionsa:",
             error
         );
 
         permissionList.innerHTML =
-            "Greška pri učitavanju dozvola.";
+            `<div class="setup-empty">${setupText(
+                "setupPermissionError",
+                "Greška pri učitavanju dozvola."
+            )}</div>`;
     }
 }
 
-async function saveSetupPermissions() {
 
+async function saveSetupPermissions() {
     const role =
         document.getElementById("setupRoleSelect").value;
 
     if (!role) {
-        alert("Prvo odaberite ulogu.");
+        alert(
+            setupText(
+                "setupChooseRoleAlert",
+                "Prvo odaberi ulogu."
+            )
+        );
+
         return;
     }
 
@@ -145,7 +214,6 @@ async function saveSetupPermissions() {
     });
 
     try {
-
         const response = await fetch(
             `${FIREBASE_URL}/permissions/${role}.json`,
             {
@@ -159,23 +227,75 @@ async function saveSetupPermissions() {
 
         if (!response.ok) {
             throw new Error(
-                "Nije moguće spremiti permissions."
+                "Permissions could not be saved."
             );
         }
 
-        alert("Dozvole su spremljene.");
+        /*
+         * Ako uređujemo vlastitu rolu,
+         * odmah osvježi admin gumbe.
+         */
+        if (
+            role === window.currentUserRole &&
+            typeof loadUserPermissions === "function"
+        ) {
+            await loadUserPermissions();
+        }
+
+        alert(
+            setupText(
+                "setupSaved",
+                "Dozvole su spremljene."
+            )
+        );
 
     } catch (error) {
-
         console.error(
             "Greška pri spremanju permissionsa:",
             error
         );
 
-        alert("Greška pri spremanju dozvola.");
+        alert(
+            setupText(
+                "setupSaveError",
+                "Greška pri spremanju dozvola."
+            )
+        );
     }
 }
 
+
 function closeSetup() {
     document.getElementById("setupModal").style.display = "none";
+}
+
+
+/*
+ * Koristi postojeći language sustav ako translation postoji.
+ * Ako ne postoji, koristi fallback.
+ */
+function setupText(key, fallback) {
+    if (typeof t === "function") {
+        const translated = t(key);
+
+        if (
+            translated &&
+            translated !== key
+        ) {
+            return translated;
+        }
+    }
+
+    return fallback;
+}
+
+
+/*
+ * USERS/POSITIONS/PROJECTS prijevod već sadrži emoji.
+ * U SETUP-u emoji dodajemo sami.
+ */
+function removePermissionIcon(text) {
+    return String(text || "")
+        .replace(/^[^\p{L}\p{N}]+/u, "")
+        .trim();
 }
