@@ -192,54 +192,65 @@ window.reloadCurrentUserData = async function() {
 async function refreshAuthenticatedState(user) {
     window.currentUser = user;
 
+    // Login je već uspio u Firebase Authentication.
+    // Ne čekamo RTDB/role/worktime da bismo korisniku otvorili aplikaciju.
+    showAuthenticatedApp();
+    applyStaticVersion();
+
     const userInfo = document.getElementById("userInfo");
     if (userInfo) {
         userInfo.textContent = `${user.displayName || user.email || ""} - provjera stanja...`;
     }
 
-    await loadUserRole(user.uid);
+    try {
+        await loadUserRole(user.uid);
 
-const profileName =
-    window.currentUserData?.displayName ||
-    [
-        window.currentUserData?.firstName,
-        window.currentUserData?.lastName
-    ].filter(Boolean).join(" ") ||
-    user.displayName ||
-    user.email ||
-    "";
+        const profileName =
+            window.currentUserData?.displayName ||
+            [
+                window.currentUserData?.firstName,
+                window.currentUserData?.lastName
+            ].filter(Boolean).join(" ") ||
+            user.displayName ||
+            user.email ||
+            "";
 
-if (userInfo) {
-    userInfo.textContent =
-        `${profileName} - provjera stanja...`;
-}
+        if (userInfo) {
+            userInfo.textContent = `${profileName} - provjera stanja...`;
+        }
 
+        const jobs = [];
+        if (typeof window.checkPauseState === "function") jobs.push(window.checkPauseState(user.uid));
+        if (typeof window.checkWorkState === "function") jobs.push(window.checkWorkState(user.uid));
+        if (typeof window.loadTodaySummary === "function") jobs.push(window.loadTodaySummary());
 
-    const jobs = [];
-    if (typeof window.checkPauseState === "function") jobs.push(window.checkPauseState(user.uid));
-    if (typeof window.checkWorkState === "function") jobs.push(window.checkWorkState(user.uid));
-    if (typeof window.loadTodaySummary === "function") jobs.push(window.loadTodaySummary());
-
-    if (jobs.length) {
-        const results = await Promise.allSettled(jobs);
-        results.forEach(result => {
-            if (result.status === "rejected") {
-                console.error("Greška pri inicijalnom osvježavanju:", result.reason);
-            }
-        });
+        if (jobs.length) {
+            const results = await Promise.allSettled(jobs);
+            results.forEach(result => {
+                if (result.status === "rejected") {
+                    console.error("Greška pri inicijalnom osvježavanju:", result.reason);
+                }
+            });
+        }
+    } catch (error) {
+        // Auth je uspio; greška u podacima ne vraća korisnika na login.
+        console.error("Greška nakon uspješnog logina:", error);
+        if (userInfo) {
+            userInfo.textContent =
+                `${user.displayName || user.email || ""} - podaci nisu potpuno učitani`;
+        }
     }
-
-    showAuthenticatedApp();
-    applyStaticVersion();
 }
 
 getRedirectResult(auth).catch(error => {
     console.error("Google Redirect Fehler:", error);
 });
 
-onAuthStateChanged(auth, async user => {
+onAuthStateChanged(auth, user => {
     if (user) {
-        await refreshAuthenticatedState(user);
+        window.currentUser = user;
+        showAuthenticatedApp();
+        void refreshAuthenticatedState(user);
     } else {
         window.currentUser = null;
         window.currentUserData = null;
@@ -333,8 +344,18 @@ window.login = async function() {
     try {
         const credential = await signInWithEmailAndPassword(auth, email, password);
 
-        if (status) status.textContent = typeof t === "function" ? t("loginSuccess") : "Anmeldung erfolgreich!";
-        await refreshAuthenticatedState(credential.user);
+        // Firebase Authentication je uspješan -> odmah ulazimo u app.
+        window.currentUser = credential.user;
+        showAuthenticatedApp();
+
+        if (status) {
+            status.textContent =
+                typeof t === "function"
+                    ? t("loginSuccess")
+                    : "Anmeldung erfolgreich!";
+        }
+
+        // onAuthStateChanged učitava profil/role/worktime u pozadini.
     } catch (error) {
         console.error("Email/Passwort Anmeldung Fehler:", error);
         if (status) status.textContent = loginErrorText(error);

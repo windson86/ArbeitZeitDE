@@ -34,15 +34,15 @@ function updateUserStateText(type) {
     const user = window.currentUser;
     if (!userInfo || !user) return;
 
-  const name =
-    window.currentUserData?.displayName ||
-    [
-        window.currentUserData?.firstName,
-        window.currentUserData?.lastName
-    ].filter(Boolean).join(" ") ||
-    user.displayName ||
-    user.email ||
-    "";
+    const name =
+        window.currentUserData?.displayName ||
+        [
+            window.currentUserData?.firstName,
+            window.currentUserData?.lastName
+        ].filter(Boolean).join(" ") ||
+        user.displayName ||
+        user.email ||
+        "";
 
     if (type === "START" || type === "ENDE_PAUSE") {
         userInfo.textContent = `${name} - 🟢 ArbaitZeit`;
@@ -257,13 +257,34 @@ async function refreshWorktimeDisplay(userId) {
 
 async function addRecord(type, pauseMinutes = null) {
     const user = window.currentUser;
+
     if (!user) {
         alert("Niste prijavljeni.");
         return;
     }
 
+    // Zaštita od dvoklika / double-tapa.
     if (workActionPending) {
-        setStatus("Operacija je već u tijeku...");
+        return;
+    }
+
+    // Vraćamo provjerenu lokalnu logiku.
+    // Server se više NE čita prije spremanja zapisa.
+    if (type === "START" && workActive) {
+        setStatus("Rad je već pokrenut.", true);
+        return;
+    }
+
+    if (type === "STOP" && !workActive) {
+        setStatus("Rad nije pokrenut.", true);
+        return;
+    }
+
+    if (
+        (type === "PAUSE" || type === "ENDE_PAUSE") &&
+        !workActive
+    ) {
+        setStatus("Rad nije pokrenut.", true);
         return;
     }
 
@@ -271,6 +292,7 @@ async function addRecord(type, pauseMinutes = null) {
     updateWorkButtons();
 
     const userId = user.uid;
+
     const processingText =
         type === "START" ? "Pokretanje rada..." :
         type === "STOP" ? "Zaustavljanje rada..." :
@@ -278,56 +300,17 @@ async function addRecord(type, pauseMinutes = null) {
 
     try {
         await processing(processingText, async () => {
-            // Autoritativno stanje čitamo neposredno prije spremanja.
-            // Time stari lokalni workActive više ne može proizvesti dupli START.
-            const records = await getUserRecords(userId);
-            const last = latestRecord(records);
-            const serverActive = !!last && isActiveWorkType(last.type);
-            const serverPause = !!last && last.type === "PAUSE";
-
-            if (type === "START" && serverActive) {
-                workActive = true;
-                pauseActive = serverPause;
-                updateWorkButtons();
-                updatePauseButtonText();
-                setStatus("Rad je već pokrenut.", true);
-                return;
-            }
-
-            if (type === "STOP" && !serverActive) {
-                workActive = false;
-                pauseActive = false;
-                updateWorkButtons();
-                updatePauseButtonText();
-                setStatus("Rad nije pokrenut.", true);
-                return;
-            }
-
-            if (type === "PAUSE" && (!serverActive || serverPause)) {
-                workActive = serverActive;
-                pauseActive = serverPause;
-                updateWorkButtons();
-                updatePauseButtonText();
-                setStatus(serverPause ? "Pauza je već aktivna." : "Rad nije pokrenut.", true);
-                return;
-            }
-
-            if (type === "ENDE_PAUSE" && (!serverActive || !serverPause)) {
-                workActive = serverActive;
-                pauseActive = serverPause;
-                updateWorkButtons();
-                updatePauseButtonText();
-                setStatus("Pauza nije aktivna.", true);
-                return;
-            }
-
             const now = new Date();
+
             const day = String(now.getDate()).padStart(2, "0");
             const month = String(now.getMonth() + 1).padStart(2, "0");
             const year = now.getFullYear();
+
             const hours = String(now.getHours()).padStart(2, "0");
             const minutes = String(now.getMinutes()).padStart(2, "0");
-            const dateTime = `${day}/${month}/${year} ${hours}:${minutes}`;
+
+            const dateTime =
+                `${day}/${month}/${year} ${hours}:${minutes}`;
 
             let location = null;
             let address = null;
@@ -335,11 +318,15 @@ async function addRecord(type, pauseMinutes = null) {
             if (type === "START" || type === "STOP") {
                 try {
                     const position = await new Promise((resolve, reject) => {
-                        navigator.geolocation.getCurrentPosition(resolve, reject, {
-                            enableHighAccuracy: true,
-                            timeout: 10000,
-                            maximumAge: 0
-                        });
+                        navigator.geolocation.getCurrentPosition(
+                            resolve,
+                            reject,
+                            {
+                                enableHighAccuracy: true,
+                                timeout: 10000,
+                                maximumAge: 0
+                            }
+                        );
                     });
 
                     location = {
@@ -348,10 +335,24 @@ async function addRecord(type, pauseMinutes = null) {
                         accuracy: position.coords.accuracy
                     };
 
-                    address = await getAddressFromCoordinates(location.latitude, location.longitude);
+                    // Ako reverse geocode zakaže, GPS zapis ipak ostaje valjan.
+                    try {
+                        address = await getAddressFromCoordinates(
+                            location.latitude,
+                            location.longitude
+                        );
+                    } catch (addressError) {
+                        console.warn(
+                            "Adresa nije dohvaćena, spremam GPS bez adrese:",
+                            addressError
+                        );
+                        address = null;
+                    }
+
                 } catch (error) {
                     console.error("GPS greška:", error);
                     setStatus("Nije moguće dobiti GPS lokaciju.", true);
+                    alert("Nije moguće dobiti GPS lokaciju. Provjeri dozvolu za lokaciju.");
                     return;
                 }
             }
@@ -367,8 +368,11 @@ async function addRecord(type, pauseMinutes = null) {
             };
 
             setStatus("Spremam na server...");
+
+            // Ovo je jedina operacija koja odlučuje je li akcija uspjela.
             await saveWorktimeRecord(userId, record);
 
+            // Tek nakon potvrđenog spremanja mijenjamo lokalno stanje.
             if (type === "START") {
                 workActive = true;
                 pauseActive = false;
@@ -384,15 +388,27 @@ async function addRecord(type, pauseMinutes = null) {
             }
 
             updateUserStateText(type);
+            updateWorkButtons();
             updatePauseButtonText();
+
             setStatus("✓ Spremljeno na server.");
 
-            await refreshWorktimeDisplay(userId);
+            // Refresh ne smije pretvoriti uspješno spremanje u lažnu grešku.
+            try {
+                await refreshWorktimeDisplay(userId);
+            } catch (refreshError) {
+                console.error(
+                    "Zapis je spremljen, ali prikaz nije osvježen:",
+                    refreshError
+                );
+            }
         });
+
     } catch (error) {
         console.error("Greška pri spremanju zapisa:", error);
         setStatus("Greška pri spremanju na server.", true);
         alert("Nije moguće spremiti zapis u Firebase.");
+
     } finally {
         workActionPending = false;
         updateWorkButtons();
@@ -401,8 +417,18 @@ async function addRecord(type, pauseMinutes = null) {
 }
 
 function togglePause() {
-    if (!workActive || workActionPending) return;
-    addRecord(pauseActive ? "ENDE_PAUSE" : "PAUSE");
+    if (workActionPending) return;
+
+    if (!workActive) {
+        setStatus("Rad nije pokrenut.", true);
+        return;
+    }
+
+    addRecord(
+        pauseActive
+            ? "ENDE_PAUSE"
+            : "PAUSE"
+    );
 }
 
 async function loadMemory() {
