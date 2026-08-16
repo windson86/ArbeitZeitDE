@@ -712,15 +712,9 @@
         let naturalHeight = app.scrollHeight;
         let scale = Math.min(1, viewportHeight / Math.max(naturalHeight, 1));
 
-        if (scale < 0.999) {
-            const logicalWidth = Math.min(600, viewportWidth / scale);
-            app.style.width = `${logicalWidth}px`;
-            app.style.maxWidth = `${logicalWidth}px`;
-
-            naturalHeight = app.scrollHeight;
-            scale = Math.min(1, viewportHeight / Math.max(naturalHeight, 1));
-            app.style.transform = `scale(${scale})`;
-        }
+       if (scale < 0.999) {
+    app.style.transform = `scale(${scale})`;
+}
     }
 
     function scheduleFitApp() {
