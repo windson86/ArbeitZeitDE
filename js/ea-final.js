@@ -3,6 +3,8 @@
 (function(){
   const lang=()=>window.currentLanguage||"de";
   const txt=(de,hr,en)=>lang()==="hr"?hr:lang()==="en"?en:de;
+  const hhmm=ts=>{const d=new Date(Number(ts));return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
+  const duration=ms=>{const total=Math.max(0,Math.round(ms/60000));const h=Math.floor(total/60),m=total%60;return h?`${h}:${String(m).padStart(2,"0")} h`:`${m} min`};
 
   function hideInternalUserFields(){
     document.querySelectorAll("#userEditFields .user-edit-row").forEach(row=>{
@@ -53,13 +55,8 @@
       await original();
       await new Promise(r=>setTimeout(r,250));
       if(!window.currentUser){
-        if(status){
-          status.textContent=txt("Erfolgreich abgemeldet.","Uspješno ste odjavljeni.","Signed out successfully.");
-          status.style.color="#259c55";
-        }
-      }else{
-        console.warn("Logout did not clear currentUser; mobile browser/Firebase sign-out failure remains active.");
-      }
+        if(status){status.textContent=txt("Erfolgreich abgemeldet.","Uspješno ste odjavljeni.","Signed out successfully.");status.style.color="#259c55";}
+      }else console.warn("Logout did not clear currentUser; mobile browser/Firebase sign-out failure remains active.");
     };
   }
 
@@ -67,49 +64,87 @@
     const content=document.querySelector(".time-calendar-content");
     const pull=document.getElementById("timeCalendarPull");
     if(!content||!pull) return;
-    let y0=null, ready=false;
+    let y0=null,ready=false;
     content.addEventListener("touchstart",e=>{if(content.scrollTop<=0){y0=e.touches[0].clientY;ready=false}},{passive:true});
-    content.addEventListener("touchmove",e=>{
-      if(y0===null)return; const dy=e.touches[0].clientY-y0;
-      ready=dy>65; pull.classList.toggle("ready",ready); pull.textContent=ready?"↻":"↓";
-    },{passive:true});
-    content.addEventListener("touchend",async()=>{
-      if(ready && typeof window.openMyTimeCalendar==="function"){
-        pull.textContent="↻";
-        try{
-          /* Re-open current personal calendar = fresh Firebase month read, while keeping feature simple. */
-          await window.openMyTimeCalendar();
-        }finally{pull.textContent="↓";pull.classList.remove("ready")}
-      }
-      y0=null;ready=false;
-    },{passive:true});
+    content.addEventListener("touchmove",e=>{if(y0===null)return;const dy=e.touches[0].clientY-y0;ready=dy>65;pull.classList.toggle("ready",ready);pull.textContent=ready?"↻":"↓";},{passive:true});
+    content.addEventListener("touchend",async()=>{if(ready&&typeof window.openMyTimeCalendar==="function"){pull.textContent="↻";try{await window.openMyTimeCalendar()}finally{pull.textContent="↓";pull.classList.remove("ready")}}y0=null;ready=false;},{passive:true});
   }
 
   function enhanceUsageStats(){
     if(!window.UsageTracker?.openStats)return;
     const original=window.UsageTracker.openStats;
     window.UsageTracker.openStats=async function(...args){
-      const r=await original.apply(this,args);
-      const summary=document.getElementById("usageSummary");
-      const table=document.querySelector("#usageList table");
-      if(!summary||!table)return r;
-      const rows=[...table.querySelectorAll("tbody tr")];
-      if(!rows.length)return r;
-      let users=0,sessions=0,starts=0,stops=0,pauses=0;
+      const r=await original.apply(this,args);const summary=document.getElementById("usageSummary");const table=document.querySelector("#usageList table");if(!summary||!table)return r;
+      const rows=[...table.querySelectorAll("tbody tr")];if(!rows.length)return r;let users=0,sessions=0,starts=0,stops=0,pauses=0;
       rows.forEach(row=>{const c=row.querySelectorAll("td");users+=Number(c[1]?.textContent)||0;sessions+=Number(c[2]?.textContent)||0;starts+=Number(c[3]?.textContent)||0;stops+=Number(c[4]?.textContent)||0;pauses+=Number(c[5]?.textContent)||0});
-      const activeDays=rows.length;
-      const k=document.createElement("div");k.className="usage-kpis";
-      const cards=[
-        [activeDays,txt("Aktive Tage","Aktivni dani","Active days")],
-        [(sessions/activeDays).toFixed(1),txt("Sitzungen/Tag","Sesije/dan","Sessions/day")],
-        [starts,txt("Arbeitsstarts","Pokretanja rada","Work starts")],
-        [pauses,txt("Pausen","Pauze","Breaks")]
-      ];
-      cards.forEach(([v,l])=>{const d=document.createElement("div");d.className="usage-kpi";d.innerHTML=`<strong>${v}</strong><span>${l}</span>`;k.appendChild(d)});
-      summary.insertAdjacentElement("afterend",k);
-      return r;
+      const activeDays=rows.length,k=document.createElement("div");k.className="usage-kpis";
+      [[activeDays,txt("Aktive Tage","Aktivni dani","Active days")],[(sessions/activeDays).toFixed(1),txt("Sitzungen/Tag","Sesije/dan","Sessions/day")],[starts,txt("Arbeitsstarts","Pokretanja rada","Work starts")],[pauses,txt("Pausen","Pauze","Breaks")]].forEach(([v,l])=>{const d=document.createElement("div");d.className="usage-kpi";d.innerHTML=`<strong>${v}</strong><span>${l}</span>`;k.appendChild(d)});
+      summary.insertAdjacentElement("afterend",k);return r;
     }
   }
+
+  function reorderMainActions(){
+    const wrap=document.querySelector(".work-buttons"),start=document.getElementById("startButton"),pause=document.getElementById("pauseButton"),stop=document.getElementById("stopButton");
+    if(wrap&&start&&pause&&stop) wrap.append(start,pause,stop);
+  }
+
+  function getDayRecords(records,year,month,day){
+    const from=new Date(year,month,day,0,0,0,0).getTime(),to=new Date(year,month,day+1,0,0,0,0).getTime();
+    return records.filter(r=>Number(r.timestamp)>=from&&Number(r.timestamp)<to).sort((a,b)=>Number(a.timestamp)-Number(b.timestamp));
+  }
+
+  function dayModel(records){
+    const start=records.find(r=>r.type==="START")||null;
+    const stops=records.filter(r=>r.type==="STOP"),stop=stops.length?stops[stops.length-1]:null;
+    const pauses=[];
+    records.forEach((r,i)=>{if(r.type!=="PAUSE")return;const end=records.slice(i+1).find(x=>x.type==="ENDE_PAUSE"||x.type==="STOP");pauses.push({start:r,end:end||null});});
+    return {start,stop,pauses};
+  }
+
+  function renderDaySummary(target,records,title){
+    if(!target)return;const m=dayModel(records);target.innerHTML="";
+    const head=document.createElement("div");head.className="day-summary-title";head.textContent=title;target.appendChild(head);
+    const add=(icon,label,value,cls="")=>{const row=document.createElement("div");row.className=`day-summary-row ${cls}`;row.innerHTML=`<span class="day-summary-label">${icon} ${label}</span><span class="day-summary-value">${value}</span>`;target.appendChild(row)};
+    add("🟢",txt("Arbeitsbeginn","Dolazak","Arrival"),m.start?hhmm(m.start.timestamp):"—","arrival");
+    if(m.pauses.length){m.pauses.forEach((p,i)=>add("☕",`${txt("Pause","Pauza","Break")} ${m.pauses.length>1?i+1:""}`.trim(),p.end?`${hhmm(p.start.timestamp)} · ${duration(Number(p.end.timestamp)-Number(p.start.timestamp))}`:`${hhmm(p.start.timestamp)} · …`,"break"));}
+    else add("☕",txt("Pause","Pauza","Break"),"—","break");
+    add("🔴",txt("Arbeitsende","Odlazak","Departure"),m.stop?hhmm(m.stop.timestamp):"—","departure");
+  }
+
+  function prepareTodayCard(){
+    const card=document.querySelector(".today-card");if(!card)return null;
+    card.classList.add("day-summary-card");
+    return card;
+  }
+
+  async function loadRichTodaySummary(){
+    const card=prepareTodayCard(),user=window.currentUser;if(!card||!user)return;
+    try{
+      const records=typeof window.getUserRecords==="function"?await window.getUserRecords(user.uid):await window.WorktimeStore.getAll(user.uid);
+      const n=new Date(),today=getDayRecords(records,n.getFullYear(),n.getMonth(),n.getDate());
+      renderDaySummary(card,today,txt("HEUTE","DANAS","TODAY"));
+    }catch(e){console.error("Rich today summary:",e)}
+  }
+
+  function installTodaySummary(){
+    window.loadTodaySummary=loadRichTodaySummary;
+    setTimeout(loadRichTodaySummary,250);
+  }
+
+  function ensureCalendarDetails(){
+    let box=document.getElementById("timeDayDetails");if(box)return box;
+    const grid=document.getElementById("timeCalendarGrid");if(!grid)return null;
+    box=document.createElement("div");box.id="timeDayDetails";box.className="time-day-details";grid.insertAdjacentElement("afterend",box);return box;
+  }
+
+  window.openTimeDayDetails=async function(userId,year,month,day){
+    const box=ensureCalendarDetails();if(!box||!userId)return;
+    try{
+      const records=await window.WorktimeStore.getDay(userId,year,month,day);
+      const title=new Intl.DateTimeFormat(lang()==="hr"?"hr-HR":lang()==="en"?"en-GB":"de-DE",{day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date(year,month,day));
+      renderDaySummary(box,records,title);box.classList.add("visible");
+    }catch(e){console.error("Day details:",e);box.textContent=txt("Tag konnte nicht geladen werden.","Dan nije moguće učitati.","Day could not be loaded.")}
+  };
 
   function loadFinalCss(){
     if(document.querySelector('link[data-ea-final]'))return;
@@ -117,10 +152,6 @@
   }
 
   window.addEventListener("load",()=>{
-    loadFinalCss();
-    installLogoutHook();
-    installUserHooks();
-    installCalendarPullRefresh();
-    enhanceUsageStats();
+    loadFinalCss();installLogoutHook();installUserHooks();installCalendarPullRefresh();enhanceUsageStats();reorderMainActions();installTodaySummary();ensureCalendarDetails();
   });
 })();
