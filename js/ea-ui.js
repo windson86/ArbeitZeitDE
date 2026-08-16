@@ -674,21 +674,14 @@
 }
 
     async function updateEaVersion() {
-        let version = "1.ea.?";
+    const version = "1.ea";
 
-        try {
-            const count = await getEaCommitCount();
-            if (count > 0) version = `1.ea.${count}`;
-        } catch (error) {
-            console.warn("EA version lookup failed:", error);
-        }
-
-        document.querySelectorAll(".version").forEach(element => {
-            element.textContent = element.closest("#loginScreen")
-                ? `Version ${version}`
-                : version;
-        });
-    }
+    document.querySelectorAll(".version").forEach(element => {
+        element.textContent = element.closest("#loginScreen")
+            ? `Version ${version}`
+            : version;
+    });
+}
 
     function fitAppToViewport() {
         const app = document.querySelector(".app");
