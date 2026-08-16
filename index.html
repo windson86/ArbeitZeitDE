@@ -17,7 +17,10 @@
         <h2>ArbeitsZeit</h2><p>Anmelden</p>
         <div class="version">Version 1.0.x | Push #x</div>
         <input type="email" id="loginEmail" placeholder="E-Mail">
-        <input type="password" id="loginPassword" placeholder="Passwort">
+        <div class="password-wrap">
+    <input type="password" id="loginPassword" placeholder="Passwort">
+    <button type="button" class="password-eye" onclick="togglePasswordVisibility()" aria-label="Passwort anzeigen">👁</button>
+</div>
         <button class="login-button" id="loginButton" onclick="login()">ANMELDEN</button>
         <button class="google-button" id="googleLoginButton" onclick="loginWithGoogle()">Mit Google anmelden</button>
         <div id="loginStatus"></div>
@@ -137,5 +140,13 @@
 <script src="js/reports.js"></script>
 <script type="module" src="js/auth.js"></script>
 <script src="js/ea-final.js"></script>
+<script>
+function togglePasswordVisibility() {
+    const password = document.getElementById("loginPassword");
+    if (!password) return;
+
+    password.type = password.type === "password" ? "text" : "password";
+}
+</script>
 </body>
 </html>

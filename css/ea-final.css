@@ -9,3 +9,29 @@ html,body{background:var(--cream)!important;color:var(--text)}body{min-height:10
 .time-day-details{display:none;margin-top:9px;background:var(--paper2);border:1px solid var(--line);border-radius:12px;padding:8px 12px}.time-day-details.visible{display:block}.time-day-details .day-summary-row{padding:6px 0}
 .usage-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}.usage-kpi{background:var(--paper2);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}.usage-kpi strong{display:block;font-size:20px}.usage-kpi span{font-size:11px;color:var(--muted)}
 @media(max-width:480px){.app{padding:10px 11px 14px!important}.work-buttons{gap:7px!important}.app button{font-size:14px!important}.time-calendar-content{width:98vw!important;padding:8px!important}.time-calendar-grid{gap:2px!important}.time-calendar-day{min-height:39px!important}.time-calendar-weekday{font-size:9px!important}.day-summary-row{font-size:14px}}
+.password-wrap {
+    position: relative;
+    width: 100%;
+}
+
+.password-wrap #loginPassword {
+    padding-right: 52px;
+}
+
+.password-eye,
+.login-box .password-eye {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    color: #555 !important;
+    font-size: 20px !important;
+    cursor: pointer;
+}
