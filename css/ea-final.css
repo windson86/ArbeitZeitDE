@@ -364,3 +364,13 @@ body {
     font-size: 20px !important;
     cursor: pointer;
 }
+.today-label {
+    flex: 0 0 auto;
+}
+
+.today-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 70%;
+    overflow-wrap: anywhere;
+}
