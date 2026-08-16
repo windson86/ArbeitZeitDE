@@ -401,7 +401,7 @@ async function removeProjectAssignment(uid, assignment) {
         if (!del.ok) throw new Error("Assignment delete failed");
         await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(uid)}.json`, {
             method: "PATCH", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ activeProject: null, activeProjectName: null, projectPosition: null, activeProjectCompanyKey: null })
+            body: JSON.stringify({ activeProject: null, activeProjectName: null, projectPosition: null,projectPositionName: null, activeProjectCompanyKey: null })
         });
         const event = { action: "removed", timestamp: now, changedBy: window.currentUser?.uid || null, from: { userId: uid, userName: assignment?.userName || null, positionKey: assignment?.positionKey || null, positionName: assignment?.positionName || null }, to: null };
         await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignmentHistory/${historyKey()}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(event) });
