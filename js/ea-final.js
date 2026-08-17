@@ -105,11 +105,12 @@
   const sessions=[];
   let current=null;
   let activePause=null;
+  let activeReisezeit=null;
 
   sorted.forEach(r=>{
     if(r.type==="START"){
       if(current) sessions.push(current);
-      current={start:r,stop:null,pauses:[]};
+      current={start:r,stop:null,pauses:[],reisezeiten:[]};
       activePause=null;
       return;
     }
@@ -127,14 +128,29 @@
       activePause=null;
       return;
     }
+    if(r.type==="REISE_START"){
+  activeReisezeit={start:r,end:null};
+  current.reisezeiten.push(activeReisezeit);
+  return;
+}
+
+if(r.type==="REISE_STOP"){
+  if(activeReisezeit && !activeReisezeit.end) activeReisezeit.end=r;
+  activeReisezeit=null;
+  return;
+}
 
     if(r.type==="STOP"){
-      if(activePause && !activePause.end) activePause.end=r;
-      activePause=null;
-      current.stop=r;
-      sessions.push(current);
-      current=null;
-    }
+  if(activePause && !activePause.end) activePause.end=r;
+  activePause=null;
+
+  if(activeReisezeit && !activeReisezeit.end) activeReisezeit.end=r;
+  activeReisezeit=null;
+
+  current.stop=r;
+  sessions.push(current);
+  current=null;
+}
   });
 
   if(current) sessions.push(current);
@@ -192,7 +208,20 @@ function renderDaySummary(target,records,title){
         );
       });
     }
+if(session.reisezeiten.length){
+  session.reisezeiten.forEach((r,i)=>{
+    const reiseNumber=session.reisezeiten.length>1 ? ` ${i+1}` : "";
 
+    add(
+      "🚗",
+      `${txt("Reisezeit","Putovanje","Travel time")}${reiseNumber}`,
+      r.end
+        ? `${hhmm(r.start.timestamp)} · ${duration(Number(r.end.timestamp)-Number(r.start.timestamp))}`
+        : `${hhmm(r.start.timestamp)} · …`,
+      "reisezeit"
+    );
+  });
+}
     add(
       "🔴",
       `${txt("Arbeitsende","Odlazak","Departure")}${number}`,

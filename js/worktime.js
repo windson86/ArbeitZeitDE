@@ -704,20 +704,51 @@ async function addRecord(type, pauseMinutes = null) {
                 }
             }
 
-            const record = {
-                userId,
-                dateTime,
-                type,
-                pauseMinutes,
-                timestamp: Date.now(),
-                location,
-                address
-            };
+            const timestamp = now.getTime();
 
-            setStatus("Spremam na server...");
+const record = {
+    userId,
+    dateTime,
+    type,
+    pauseMinutes,
+    timestamp,
+    location,
+    address
+};
 
-            // Ovo je jedina operacija koja odlučuje je li akcija uspjela.
-            await saveWorktimeRecord(userId, record);
+setStatus("Spremam na server...");
+
+if (type === "STOP") {
+
+    // Ako je pauza aktivna, zatvori je na isti timestamp kao STOP.
+    if (pauseActive) {
+        await saveWorktimeRecord(userId, {
+            userId,
+            dateTime,
+            type: "ENDE_PAUSE",
+            pauseMinutes: null,
+            timestamp,
+            location: null,
+            address: null
+        });
+    }
+
+    // Ako je Reisezeit aktivan, zatvori ga na isti timestamp kao STOP.
+    if (reisezeitActive) {
+        await saveWorktimeRecord(userId, {
+            userId,
+            dateTime,
+            type: "REISE_STOP",
+            pauseMinutes: null,
+            timestamp,
+            location: null,
+            address: null
+        });
+    }
+}
+
+// STOP se sprema zadnji.
+await saveWorktimeRecord(userId, record);
 
             // Tek nakon potvrđenog spremanja mijenjamo lokalno stanje.
             if (type === "START") {
