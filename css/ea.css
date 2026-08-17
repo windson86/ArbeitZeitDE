@@ -1510,21 +1510,19 @@ th {
 
 .app-header .language-flags {
     justify-self: end;
+     align-self: center;
 }
 
 .gps-mode-button {
-
-    width: 32px !important;
-    min-width: 32px !important;
-    height: 32px !important;
-    flex: 0 0 32px !important;
-    padding: 0 !important;
-    font-size: 10px;
-    font-weight: 700;
     justify-self: start;
-    background: transparent;
-    border: 1px solid #222;
-    border-radius: 5px;
+    align-self: stretch;
 
-    cursor: pointer;
+    height: 100% !important;
+    aspect-ratio: 1 / 1;
+
+    padding: 0 !important;
+    background: transparent;
+    border: none;
+
+    font-size: 1.6em !important;
 }
