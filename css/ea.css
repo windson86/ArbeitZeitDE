@@ -41,8 +41,13 @@ body {
     text-align: center;
 }
 
-.login-box h2 { margin-bottom: 5px; }
-.login-box p { color: #555; }
+.login-box h2 {
+    margin-bottom: 5px;
+}
+
+.login-box p {
+    color: #555;
+}
 
 .login-button,
 .google-button {
@@ -55,9 +60,21 @@ body {
     font-weight: bold;
 }
 
-.login-button { background: #555; color: #fff; }
-.google-button { background: #fff; color: #333; border: 1px solid #ccc; }
-#loginStatus { margin-top: 15px; font-size: 14px; }
+.login-button {
+    background: #555;
+    color: #fff;
+}
+
+.google-button {
+    background: #fff;
+    color: #333;
+    border: 1px solid #ccc;
+}
+
+#loginStatus {
+    margin-top: 15px;
+    font-size: 14px;
+}
 
 .app {
     display: none;
@@ -121,12 +138,29 @@ button {
     font-size: clamp(14px, 2.05vh, 18px) !important;
 }
 
-.start { background: #20a044; }
-.stop { background: #d62828; }
-.pause { background: #e06b6b; }
-.pause.inactive { opacity: 0.45; }
-.memory { background: #555; }
-.admin { background: #444; }
+.start {
+    background: #20a044;
+}
+
+.stop {
+    background: #d62828;
+}
+
+.pause {
+    background: #e06b6b;
+}
+
+.pause.inactive {
+    opacity: 0.45;
+}
+
+.memory {
+    background: #555;
+}
+
+.admin {
+    background: #444;
+}
 
 .logout {
     background: #777;
@@ -143,8 +177,14 @@ button {
 }
 
 
-html.ea-work-ready .work-buttons { visibility: visible; }
-.work-buttons button { flex: 1 1 0; width: auto; }
+html.ea-work-ready .work-buttons {
+    visibility: visible;
+}
+
+.work-buttons button {
+    flex: 1 1 0;
+    width: auto;
+}
 
 #reisezeitButton {
     width: 52px !important;
@@ -197,9 +237,20 @@ html.ea-work-ready .work-buttons { visibility: visible; }
     padding: clamp(3px, 0.65vh, 7px) 0 !important;
     border-bottom: 1px solid #e6e6e6;
 }
-.today-row:last-child { border-bottom: none; }
-.today-label { font-weight: bold; color: #444; }
-.today-value { text-align: right; color: #222; }
+
+.today-row:last-child {
+    border-bottom: none;
+}
+
+.today-label {
+    font-weight: bold;
+    color: #444;
+}
+
+.today-value {
+    text-align: right;
+    color: #222;
+}
 
 .memory-wrap {
     display: flex;
@@ -207,7 +258,11 @@ html.ea-work-ready .work-buttons { visibility: visible; }
     flex: 0 0 auto;
     margin: 0 0 clamp(6px, 1.05vh, 12px) !important;
 }
-.memory-wrap .memory { width: 70%; flex: none; }
+
+.memory-wrap .memory {
+    width: 70%;
+    flex: none;
+}
 
 .admin-grid {
     display: grid;
@@ -215,9 +270,17 @@ html.ea-work-ready .work-buttons { visibility: visible; }
     gap: clamp(4px, 0.8vh, 8px) !important;
     margin-top: clamp(4px, 0.8vh, 8px) !important;
 }
-.admin-grid .admin { width: 100%; }
+
+.admin-grid .admin {
+    width: 100%;
+}
+
 #setupButton,
-#reportsButton { grid-column: auto; width: 100%; justify-self: stretch; }
+#reportsButton {
+    grid-column: auto;
+    width: 100%;
+    justify-self: stretch;
+}
 
 .user-modal,
 .reports-modal,
@@ -231,11 +294,31 @@ html.ea-work-ready .work-buttons { visibility: visible; }
     align-items: center;
 }
 
-.user-modal { display: none; z-index: 2000; }
-.reports-modal { display: none; z-index: 2400; }
-.time-calendar-modal { display: none; z-index: 2500; }
-.worktime-edit-modal { display: none; z-index: 3200; }
-.processing-modal { display: none; z-index: 9999; background: rgba(0, 0, 0, 0.35); }
+.user-modal {
+    display: none;
+    z-index: 2000;
+}
+
+.reports-modal {
+    display: none;
+    z-index: 2400;
+}
+
+.time-calendar-modal {
+    display: none;
+    z-index: 2500;
+}
+
+.worktime-edit-modal {
+    display: none;
+    z-index: 3200;
+}
+
+.processing-modal {
+    display: none;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.35);
+}
 
 .user-modal-content,
 .reports-content,
@@ -251,11 +334,19 @@ html.ea-work-ready .work-buttons { visibility: visible; }
     box-sizing: border-box;
 }
 
-.user-modal-content { max-width: 500px; }
-#userEditModal .user-modal-content { max-width: 600px; }
+.user-modal-content {
+    max-width: 500px;
+}
+
+#userEditModal .user-modal-content {
+    max-width: 600px;
+}
+
 .user-modal-content h2,
 .reports-content h2,
-.worktime-edit-content h2 { text-align: center; }
+.worktime-edit-content h2 {
+    text-align: center;
+}
 
 .user-list-row {
     display: flex;
@@ -263,8 +354,19 @@ html.ea-work-ready .work-buttons { visibility: visible; }
     gap: 10px;
     margin-bottom: 10px;
 }
-.user-list-name { flex: 1; color: #333; }
-.user-edit-button { flex: 0 0 auto; padding: 10px 14px; background: #555; height: 42px; }
+
+.user-list-name {
+    flex: 1;
+    color: #333;
+}
+
+.user-edit-button {
+    flex: 0 0 auto;
+    padding: 10px 14px;
+    background: #555;
+    height: 42px;
+}
+
 .user-delete-button {
     flex: 0 0 auto;
     width: 42px;
@@ -286,8 +388,18 @@ html.ea-work-ready .work-buttons { visibility: visible; }
     padding: 12px 0;
     border-bottom: 1px solid #ddd;
 }
-.user-edit-row label { flex: 0 0 90px; font-weight: bold; }
-.user-edit-row span { flex: 1; min-width: 0; word-break: break-word; }
+
+.user-edit-row label {
+    flex: 0 0 90px;
+    font-weight: bold;
+}
+
+.user-edit-row span {
+    flex: 1;
+    min-width: 0;
+    word-break: break-word;
+}
+
 .user-edit-row input,
 .user-edit-row select {
     display: block;
@@ -298,9 +410,14 @@ html.ea-work-ready .work-buttons { visibility: visible; }
     font-size: 16px;
     box-sizing: border-box;
 }
-.user-edit-row .user-edit-button { flex: 0 0 auto; min-width: 90px; padding: 10px 12px; }
 
-#userEditForm > .admin {
+.user-edit-row .user-edit-button {
+    flex: 0 0 auto;
+    min-width: 90px;
+    padding: 10px 12px;
+}
+
+#userEditForm>.admin {
     width: 55px;
     min-width: 55px;
     margin: 15px auto 5px;
@@ -308,9 +425,19 @@ html.ea-work-ready .work-buttons { visibility: visible; }
     display: block;
 }
 
-#userEditModal .user-close-button { margin-top: 20px; }
-.user-close-button { width: 100%; margin-top: 15px; background: #777; }
-#userEditModal button { background: #444; }
+#userEditModal .user-close-button {
+    margin-top: 20px;
+}
+
+.user-close-button {
+    width: 100%;
+    margin-top: 15px;
+    background: #777;
+}
+
+#userEditModal button {
+    background: #444;
+}
 
 .user-edit-buttons,
 .modal-button-row,
@@ -319,19 +446,58 @@ html.ea-work-ready .work-buttons { visibility: visible; }
     gap: 10px;
     margin-top: 15px;
 }
+
 .user-edit-buttons button,
 .modal-button-row button,
-.worktime-edit-buttons button { width: 100%; }
+.worktime-edit-buttons button {
+    width: 100%;
+}
 
-.status { margin-top: 15px; text-align: center; font-size: 14px; }
-.output { display: none; margin-top: 25px; overflow-x: auto; }
-.version { text-align: right; font-size: 12px; color: #888; margin: 0 0 clamp(2px, 0.5vh, 6px) !important; line-height: 1.1; }
+.status {
+    margin-top: 15px;
+    text-align: center;
+    font-size: 14px;
+}
 
-table { width: 100%; border-collapse: collapse; }
-th, td { border: 1px solid #ccc; padding: 10px; text-align: center; }
-th { background: #eee; }
-.start-text { color: #20a044; font-weight: bold; }
-.stop-text { color: #d62828; font-weight: bold; }
+.output {
+    display: none;
+    margin-top: 25px;
+    overflow-x: auto;
+}
+
+.version {
+    text-align: right;
+    font-size: 12px;
+    color: #888;
+    margin: 0 0 clamp(2px, 0.5vh, 6px) !important;
+    line-height: 1.1;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    border: 1px solid #ccc;
+    padding: 10px;
+    text-align: center;
+}
+
+th {
+    background: #eee;
+}
+
+.start-text {
+    color: #20a044;
+    font-weight: bold;
+}
+
+.stop-text {
+    color: #d62828;
+    font-weight: bold;
+}
 
 .processing-box {
     background: #fff;
@@ -347,6 +513,7 @@ th { background: #eee; }
     gap: 5px !important;
     min-height: 24px !important;
 }
+
 .language-flags button,
 .app .language-flags button {
     flex: 0 0 auto;
@@ -362,7 +529,11 @@ th { background: #eee; }
     font-size: 18px !important;
     line-height: 24px !important;
 }
-.language-flags img { display: block; margin: auto; }
+
+.language-flags img {
+    display: block;
+    margin: auto;
+}
 
 .auth-loader {
     position: fixed;
@@ -376,8 +547,16 @@ th { background: #eee; }
     z-index: 3000;
     color: #444;
 }
-.auth-loader-title { font-size: 26px; font-weight: bold; }
-.auth-loader-text { font-size: 14px; color: #777; }
+
+.auth-loader-title {
+    font-size: 26px;
+    font-weight: bold;
+}
+
+.auth-loader-text {
+    font-size: 14px;
+    color: #777;
+}
 
 #addPositionButton,
 #addUserButton {
@@ -403,6 +582,7 @@ th { background: #eee; }
     gap: 10px;
     margin-bottom: 10px;
 }
+
 .company-user-main {
     width: 100%;
     flex: 1;
@@ -415,10 +595,21 @@ th { background: #eee; }
     font-weight: bold;
     text-align: left;
 }
-.company-user-actions { display: flex; align-items: center; gap: 8px; }
-.company-user-delete-slot { width: 42px; min-width: 42px; }
 
-.setup-permission-list { margin-top: 20px; }
+.company-user-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.company-user-delete-slot {
+    width: 42px;
+    min-width: 42px;
+}
+
+.setup-permission-list {
+    margin-top: 20px;
+}
 
 /* MEINE ZEIT / employee calendar */
 .time-calendar-user {
@@ -427,6 +618,7 @@ th { background: #eee; }
     color: #666;
     margin-bottom: 12px;
 }
+
 .time-calendar-header,
 .reports-month-controls {
     display: flex;
@@ -435,6 +627,7 @@ th { background: #eee; }
     gap: 10px;
     margin-bottom: 14px;
 }
+
 .time-calendar-header button,
 .reports-month-controls button {
     flex: 0 0 auto;
@@ -446,6 +639,7 @@ th { background: #eee; }
     color: #fff;
     font-size: 22px !important;
 }
+
 .time-calendar-month,
 .reports-month {
     flex: 1;
@@ -454,11 +648,13 @@ th { background: #eee; }
     font-weight: bold;
     color: #333;
 }
+
 .time-calendar-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 5px;
 }
+
 .time-calendar-weekday {
     text-align: center;
     font-size: 12px;
@@ -466,6 +662,7 @@ th { background: #eee; }
     color: #666;
     padding: 4px 0;
 }
+
 .time-calendar-day {
     position: relative;
     aspect-ratio: 1 / 1;
@@ -483,9 +680,21 @@ th { background: #eee; }
     -webkit-touch-callout: none;
     user-select: none;
 }
-.time-calendar-day.empty { border: none; background: transparent; cursor: default; }
-.time-calendar-day.today { border-width: 2px; }
-.time-calendar-day.long-press-active { transform: scale(0.97); }
+
+.time-calendar-day.empty {
+    border: none;
+    background: transparent;
+    cursor: default;
+}
+
+.time-calendar-day.today {
+    border-width: 2px;
+}
+
+.time-calendar-day.long-press-active {
+    transform: scale(0.97);
+}
+
 .time-calendar-day-number {
     position: static;
     display: block;
@@ -494,6 +703,7 @@ th { background: #eee; }
     line-height: 1;
     color: #222;
 }
+
 .time-calendar-day-hours {
     position: static;
     display: block;
@@ -506,25 +716,53 @@ th { background: #eee; }
     color: #555;
     white-space: nowrap;
 }
-.time-calendar-total { text-align: center; margin: 16px 0 4px; font-size: 14px; color: #555; }
-.time-calendar-close { width: 100%; margin-top: 14px; background: #777; }
-.time-calendar-message { text-align: center; margin: 12px 0; min-height: 18px; color: #666; font-size: 14px; }
+
+.time-calendar-total {
+    text-align: center;
+    margin: 16px 0 4px;
+    font-size: 14px;
+    color: #555;
+}
+
+.time-calendar-close {
+    width: 100%;
+    margin-top: 14px;
+    background: #777;
+}
+
+.time-calendar-message {
+    text-align: center;
+    margin: 12px 0;
+    min-height: 18px;
+    color: #666;
+    font-size: 14px;
+}
 
 /* Time correction modal */
-.worktime-edit-content { max-width: 420px; }
+.worktime-edit-content {
+    max-width: 420px;
+}
+
 .worktime-edit-date {
     text-align: center;
     margin: 4px 0 18px;
     color: #555;
     font-weight: bold;
 }
+
 .worktime-edit-field {
     display: block;
     margin: 14px 0;
     font-weight: bold;
     color: #333;
 }
-.worktime-edit-field span { display: block; margin-bottom: 7px; text-align: center; }
+
+.worktime-edit-field span {
+    display: block;
+    margin-bottom: 7px;
+    text-align: center;
+}
+
 .worktime-edit-field input[type="time"] {
     width: 100%;
     margin: 0;
@@ -534,11 +772,20 @@ th { background: #eee; }
     text-align: center;
     background: #fafafa;
 }
-#timeEditCancelButton { background: #777; }
-#timeEditSaveButton { background: #20a044; }
+
+#timeEditCancelButton {
+    background: #777;
+}
+
+#timeEditSaveButton {
+    background: #20a044;
+}
 
 /* Reports */
-.reports-content { max-width: 600px; }
+.reports-content {
+    max-width: 600px;
+}
+
 .reports-company {
     text-align: center;
     margin: -4px 0 12px;
@@ -546,7 +793,15 @@ th { background: #eee; }
     font-size: 14px;
     font-weight: bold;
 }
-.reports-message { text-align: center; min-height: 18px; margin: 8px 0; color: #666; font-size: 14px; }
+
+.reports-message {
+    text-align: center;
+    min-height: 18px;
+    margin: 8px 0;
+    color: #666;
+    font-size: 14px;
+}
+
 .reports-list-title {
     text-align: center;
     margin: 10px 0;
@@ -554,6 +809,7 @@ th { background: #eee; }
     font-size: 14px;
     font-weight: bold;
 }
+
 .report-company-button,
 .report-worker-row {
     width: 100%;
@@ -565,21 +821,40 @@ th { background: #eee; }
     color: #333;
     text-align: left;
 }
+
 .report-worker-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
 }
-.report-worker-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.report-worker-hours { flex: 0 0 auto; color: #555; }
-.reports-close { width: 100%; margin-top: 12px; background: #777; }
+
+.report-worker-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.report-worker-hours {
+    flex: 0 0 auto;
+    color: #555;
+}
+
+.reports-close {
+    width: 100%;
+    margin-top: 12px;
+    background: #777;
+}
 
 /* Eruda is intentionally not loaded in production. Hide stale injected entries just in case. */
 .eruda-entry-btn,
-.eruda-dev-tools { display: none !important; }
+.eruda-dev-tools {
+    display: none !important;
+}
 
 @media (max-width: 480px) {
+
     .user-modal-content,
     .reports-content,
     .time-calendar-content,
@@ -588,12 +863,30 @@ th { background: #eee; }
         padding: 12px !important;
     }
 
-    .time-calendar-grid { gap: 3px; }
-    .time-calendar-day { border-radius: 7px; gap: 2px; }
-    .time-calendar-day-number { font-size: 20px; }
-    .time-calendar-day-hours { font-size: 9px; }
-    .time-calendar-weekday { font-size: 10px; }
-    .worktime-edit-field input[type="time"] { font-size: 28px; }
+    .time-calendar-grid {
+        gap: 3px;
+    }
+
+    .time-calendar-day {
+        border-radius: 7px;
+        gap: 2px;
+    }
+
+    .time-calendar-day-number {
+        font-size: 20px;
+    }
+
+    .time-calendar-day-hours {
+        font-size: 9px;
+    }
+
+    .time-calendar-weekday {
+        font-size: 10px;
+    }
+
+    .worktime-edit-field input[type="time"] {
+        font-size: 28px;
+    }
 }
 
 /* =========================================================
@@ -741,11 +1034,11 @@ th { background: #eee; }
     transition: 0.2s;
 }
 
-.setup-switch input:checked + .setup-slider {
+.setup-switch input:checked+.setup-slider {
     background: #333;
 }
 
-.setup-switch input:checked + .setup-slider::before {
+.setup-switch input:checked+.setup-slider::before {
     transform: translateX(20px);
 }
 
@@ -931,45 +1224,248 @@ th { background: #eee; }
 }
 
 /* PROJECT ADMINISTRATION: positions and workers */
-#projectManagementModal .project-card-button { position: relative; display: block; text-align: left; padding-right: 42px; cursor: pointer; }
-#projectManagementModal .project-card-arrow { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 28px; color: #888; }
-#projectManagementModal .project-detail-content { display: flex; flex-direction: column; gap: 10px; }
-#projectManagementModal .project-section-title { margin: 2px 0 4px; font-size: 13px; font-weight: 800; letter-spacing: 1px; color: #777; text-align: center; }
-#projectManagementModal .project-position-block { border: 1px solid #ddd; border-radius: 10px; background: #fafafa; overflow: hidden; }
-#projectManagementModal .project-position-head { display: flex; align-items: center; gap: 10px; padding: 11px 12px; background: #f0f0f0; color: #333; }
-#projectManagementModal .project-position-head strong { flex: 1; }
-#projectManagementModal .project-mini-delete { flex: 0 0 34px; width: 34px; min-width: 34px; height: 34px; padding: 0; border-radius: 7px; background: #c94a4a; font-size: 20px; }
-#projectManagementModal .project-worker-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid #e4e4e4; color: #333; }
-#projectManagementModal .project-worker-row span { flex: 1; min-width: 0; }
-#projectManagementModal .project-edit-assignment { flex: 0 0 auto; width: auto; min-width: 64px; padding: 8px 10px; background: #555; border-radius: 7px; font-size: 12px; }
-#projectManagementModal .project-position-empty { padding: 10px 12px; color: #888; font-size: 13px; text-align: center; }
-#projectManagementModal .project-detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
-#projectManagementModal .project-detail-actions button { min-width: 0; padding: 11px 8px; font-size: 13px; }
-#projectManagementModal .project-secondary-action { background: #666; }
-#projectManagementModal .project-primary-action { background: #444; }
-#projectManagementModal .project-primary-action:disabled { opacity: .45; cursor: default; }
-#projectManagementModal .project-inline-editor { margin-top: 4px; padding: 12px; border: 1px solid #cfcfcf; border-radius: 10px; background: #fff; color: #333; }
-#projectManagementModal .project-inline-editor > strong { display: block; margin-bottom: 10px; text-align: center; }
-#projectManagementModal .project-inline-editor label { display: block; margin: 8px 0 5px; font-size: 12px; font-weight: 700; color: #666; }
-#projectManagementModal .project-inline-editor select { margin: 0; padding: 10px; font-size: 14px; }
-#projectManagementModal .project-editor-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-#projectManagementModal .project-editor-buttons button { padding: 10px 8px; font-size: 13px; }
-#projectManagementModal .project-editor-cancel { background: #777; }
-#projectManagementModal .project-editor-save { background: #444; }
-#projectManagementModal .project-remove-assignment { width: 100%; margin-top: 8px; padding: 10px; background: #b94a48; font-size: 12px; }
+#projectManagementModal .project-card-button {
+    position: relative;
+    display: block;
+    text-align: left;
+    padding-right: 42px;
+    cursor: pointer;
+}
+
+#projectManagementModal .project-card-arrow {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 28px;
+    color: #888;
+}
+
+#projectManagementModal .project-detail-content {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#projectManagementModal .project-section-title {
+    margin: 2px 0 4px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #777;
+    text-align: center;
+}
+
+#projectManagementModal .project-position-block {
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    background: #fafafa;
+    overflow: hidden;
+}
+
+#projectManagementModal .project-position-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    background: #f0f0f0;
+    color: #333;
+}
+
+#projectManagementModal .project-position-head strong {
+    flex: 1;
+}
+
+#projectManagementModal .project-mini-delete {
+    flex: 0 0 34px;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 7px;
+    background: #c94a4a;
+    font-size: 20px;
+}
+
+#projectManagementModal .project-worker-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-top: 1px solid #e4e4e4;
+    color: #333;
+}
+
+#projectManagementModal .project-worker-row span {
+    flex: 1;
+    min-width: 0;
+}
+
+#projectManagementModal .project-edit-assignment {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 64px;
+    padding: 8px 10px;
+    background: #555;
+    border-radius: 7px;
+    font-size: 12px;
+}
+
+#projectManagementModal .project-position-empty {
+    padding: 10px 12px;
+    color: #888;
+    font-size: 13px;
+    text-align: center;
+}
+
+#projectManagementModal .project-detail-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+#projectManagementModal .project-detail-actions button {
+    min-width: 0;
+    padding: 11px 8px;
+    font-size: 13px;
+}
+
+#projectManagementModal .project-secondary-action {
+    background: #666;
+}
+
+#projectManagementModal .project-primary-action {
+    background: #444;
+}
+
+#projectManagementModal .project-primary-action:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+#projectManagementModal .project-inline-editor {
+    margin-top: 4px;
+    padding: 12px;
+    border: 1px solid #cfcfcf;
+    border-radius: 10px;
+    background: #fff;
+    color: #333;
+}
+
+#projectManagementModal .project-inline-editor>strong {
+    display: block;
+    margin-bottom: 10px;
+    text-align: center;
+}
+
+#projectManagementModal .project-inline-editor label {
+    display: block;
+    margin: 8px 0 5px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #666;
+}
+
+#projectManagementModal .project-inline-editor select {
+    margin: 0;
+    padding: 10px;
+    font-size: 14px;
+}
+
+#projectManagementModal .project-editor-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+#projectManagementModal .project-editor-buttons button {
+    padding: 10px 8px;
+    font-size: 13px;
+}
+
+#projectManagementModal .project-editor-cancel {
+    background: #777;
+}
+
+#projectManagementModal .project-editor-save {
+    background: #444;
+}
+
+#projectManagementModal .project-remove-assignment {
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px;
+    background: #b94a48;
+    font-size: 12px;
+}
 
 
 /* EDIT PROJECT */
-#projectManagementModal .project-edit-project-button { width: 100%; margin-top: 4px; padding: 12px; background: #555; font-size: 14px; }
-#projectManagementModal .project-edit-form { display: flex; flex-direction: column; gap: 12px; color: #333; }
-#projectManagementModal .project-edit-form-title { text-align: center; font-size: 18px; font-weight: 800; }
-#projectManagementModal .project-edit-reference { text-align: center; padding: 9px; border-radius: 8px; background: #f2f2f2; font-size: 17px; font-weight: 800; color: #444; }
-#projectManagementModal .project-edit-field { display: block; margin: 0; }
-#projectManagementModal .project-edit-field > span { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 800; color: #666; }
+#projectManagementModal .project-edit-project-button {
+    width: 100%;
+    margin-top: 4px;
+    padding: 12px;
+    background: #555;
+    font-size: 14px;
+}
+
+#projectManagementModal .project-edit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: #333;
+}
+
+#projectManagementModal .project-edit-form-title {
+    text-align: center;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+#projectManagementModal .project-edit-reference {
+    text-align: center;
+    padding: 9px;
+    border-radius: 8px;
+    background: #f2f2f2;
+    font-size: 17px;
+    font-weight: 800;
+    color: #444;
+}
+
+#projectManagementModal .project-edit-field {
+    display: block;
+    margin: 0;
+}
+
+#projectManagementModal .project-edit-field>span {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #666;
+}
+
 #projectManagementModal .project-edit-field input,
-#projectManagementModal .project-edit-field select { width: 100%; margin: 0; padding: 11px; font-size: 15px; }
-#projectManagementModal .project-edit-form-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
-#projectManagementModal .project-edit-form-buttons button { padding: 11px 8px; font-size: 13px; }
+#projectManagementModal .project-edit-field select {
+    width: 100%;
+    margin: 0;
+    padding: 11px;
+    font-size: 15px;
+}
+
+#projectManagementModal .project-edit-form-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+#projectManagementModal .project-edit-form-buttons button {
+    padding: 11px 8px;
+    font-size: 13px;
+}
 
 /* USER HEADER: company + assigned project */
 .user-info .user-project-info {
@@ -977,9 +1473,11 @@ th { background: #eee; }
     font-size: 0.92em;
     color: #555;
 }
+
 .user-info .user-work-state {
     margin-top: 3px;
 }
+
 .user-info .user-project-select {
     width: auto;
     max-width: min(78vw, 360px);
@@ -994,17 +1492,22 @@ th { background: #eee; }
     line-height: 1.35;
     vertical-align: middle;
 }
+
 .user-info .user-project-select:disabled {
     opacity: .65;
 }
+
 .user-info .user-project-position {
     white-space: nowrap;
 }
 
 .gps-mode-button {
-    
 
-    padding: 4px 7px;
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    flex: 0 0 32px !important;
+    padding: 0 !important;
     font-size: 10px;
     font-weight: 700;
 
