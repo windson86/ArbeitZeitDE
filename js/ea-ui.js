@@ -762,3 +762,14 @@
     setTimeout(scheduleFitApp, 250);
     setTimeout(scheduleFitApp, 1000);
 })();
+
+let useGps = false;
+
+function toggleGpsMode() {
+    useGps = !useGps;
+
+    const gpsStatus = document.getElementById("gpsStatus");
+    if (!gpsStatus) return;
+
+    gpsStatus.textContent = useGps ? "📍 🟢" : "📍 🔴";
+}

@@ -167,6 +167,7 @@ function appendProjectDisplay(userInfo, projectReference, projectName, projectPo
         address.textContent = location;
 
         const gpsStatus = document.createElement("span");
+        gpsStatus.id = "gpsStatus";
         gpsStatus.className = "user-project-gps-status";
         gpsStatus.textContent = "📍 🔴";
         gpsStatus.setAttribute("aria-label", "GPS off");
