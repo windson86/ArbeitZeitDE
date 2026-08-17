@@ -695,12 +695,19 @@ window.login = async function() {
 window.logout = async function() {
     try {
         await signOut(auth);
-        const records = document.getElementById("records");
-        if (records) records.innerHTML = "";
     } catch (error) {
-        console.error(error);
-        alert(typeof t === "function" ? t("logoutFailed") : "Abmeldung fehlgeschlagen.");
+        console.error("Firebase signOut error:", error);
+
+        if (auth.currentUser) {
+            alert(typeof t === "function" ? t("logoutFailed") : "Abmeldung fehlgeschlagen.");
+            return;
+        }
     }
+
+    const records = document.getElementById("records");
+    if (records) records.innerHTML = "";
+
+    showLoginScreen();
 };
 
 const passwordInput = document.getElementById("loginPassword");
