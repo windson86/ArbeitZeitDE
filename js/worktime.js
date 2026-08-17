@@ -77,7 +77,7 @@ async function resolveCurrentUserCompanyKey() {
 }
 
 async function loadAssignedProjectOptions(force = false) {
-    if (window.currentUserRole !== "user" || !window.currentUser?.uid) return [];
+    if (!window.currentUser?.uid) return [];
 
     const currentUid = window.currentUser.uid;
     if (assignedProjectUserId !== currentUid) {
@@ -158,12 +158,6 @@ function appendProjectDisplay(userInfo, projectReference, projectName, projectPo
 
     const project = document.createElement("div");
     project.className = "user-project-info";
-
-    if (window.currentUserRole !== "user") {
-        project.textContent = projectLine;
-        userInfo.appendChild(project);
-        return;
-    }
 
     const options = assignedProjectOptions;
     if (!Array.isArray(options)) {

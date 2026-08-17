@@ -375,7 +375,24 @@ body {
     overflow-wrap: anywhere;
 }
 
-.reisezeit-button,
+.reisezeit-button {
+    width: 100% !important;
+    min-height: 54px !important;
+    padding: 10px 14px !important;
+    border-radius: 12px !important;
+    font-size: 16px !important;
+    font-weight: 800 !important;
+    background: var(--nav) !important;
+    color: var(--navtext) !important;
+    border: 1px solid #d8ceba !important;
+    box-shadow: 0 2px 5px rgba(70, 55, 30, .08) !important;
+}
+
+.reisezeit-button.active {
+    background: #d9e6ef !important;
+    border-color: #b9cbd8 !important;
+}
+
 .change-project-button {
     width: auto !important;
     min-height: 34px !important;
@@ -385,7 +402,4 @@ body {
     background: var(--nav) !important;
     color: var(--navtext) !important;
     border: 1px solid var(--line) !important;
-}
-.reisezeit-button.active {
-    font-weight: 800;
 }
