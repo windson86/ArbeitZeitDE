@@ -145,7 +145,7 @@ button {
     width: 52px !important;
     min-width: 52px;
     flex: 0 0 52px;
-    margin-left: auto;
+    margin-right: auto;
 }
 
 html.ea-work-ready .work-buttons { visibility: visible; }
