@@ -1000,3 +1000,19 @@ th { background: #eee; }
 .user-info .user-project-position {
     white-space: nowrap;
 }
+
+.gps-mode-button {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+
+    padding: 4px 7px;
+    font-size: 10px;
+    font-weight: 700;
+
+    background: transparent;
+    border: 1px solid #222;
+    border-radius: 5px;
+
+    cursor: pointer;
+}
