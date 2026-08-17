@@ -812,9 +812,23 @@ await saveWorktimeRecord(userId, record);
 
 async function toggleReisezeit() {
     const user = window.currentUser;
+    
     if (!user || reisezeitActionPending) return;
 
-    reisezeitActionPending = true;
+if (!workActive) {
+    setStatus("Rad nije pokrenut.", true);
+    alert("Reisezeit se može pokrenuti tek nakon početka rada.");
+    return;
+}
+
+if (!reisezeitActive && pauseActive) {
+    setStatus("Prvo završite pauzu.", true);
+    alert("Reisezeit se ne može pokrenuti dok traje pauza.");
+    return;
+}
+
+reisezeitActionPending = true;
+
     updateReisezeitButton();
     const type = reisezeitActive ? "REISE_STOP" : "REISE_START";
 
