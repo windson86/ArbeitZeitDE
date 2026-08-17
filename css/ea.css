@@ -145,11 +145,11 @@ button {
     width: 52px !important;
     min-width: 52px;
     flex: 0 0 52px;
-    margin-right: auto;
+    margin-left: auto;
 }
 
 html.ea-work-ready .work-buttons { visibility: visible; }
-.work-buttons button { width: 100%; flex: none; }
+.work-buttons button { flex: 1 1 0; width: auto; }
 
 .app h1,
 .language-flags,
