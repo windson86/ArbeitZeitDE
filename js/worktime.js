@@ -44,7 +44,7 @@ function updateReisezeitButton() {
     if (!button) return;
     button.disabled = reisezeitActionPending;
     button.classList.toggle("active", reisezeitActive);
-    button.textContent = reisezeitActive ? "🏁 REISEZEIT ENDE" : "🚗 REISEZEIT";
+    button.textContent = reisezeitActive ? "🏁" : "🚗";
 }
 
 function updatePauseButtonText() {
