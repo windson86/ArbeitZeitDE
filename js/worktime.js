@@ -757,6 +757,7 @@ await saveWorktimeRecord(userId, record);
             } else if (type === "STOP") {
                 workActive = false;
                 pauseActive = false;
+                reisezeitActive = false;
             } else if (type === "PAUSE") {
                 workActive = true;
                 pauseActive = true;
@@ -768,6 +769,7 @@ await saveWorktimeRecord(userId, record);
             updateUserStateText(type);
             updateWorkButtons();
             updatePauseButtonText();
+            updateReisezeitButton();
 
             // Prikaz gumba je već promijenjen lokalno i ne ovisi o refreshu.
             document.documentElement.classList.add("ea-work-ready");
