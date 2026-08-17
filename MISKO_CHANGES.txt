@@ -20,3 +20,14 @@ EA UI/GPS package (2026-08-17):
 - START/STOP uses project address when useGps=false, GPS when true/mandatory, and stores locationSource.
 - Added central refreshMainAppState() for controlled resync on return from major modals.
 - Added protection so older in-flight state reads do not overwrite a newer local work action.
+
+EA compact controls / cigarette pause package (2026-08-17):
+- Work action row keeps the same 35/35/15/15 width ratio on all screen widths (7fr/7fr/3fr/3fr).
+- START and STOP share the first 35% slot; PAUSE/ENDE PAUSE uses 35%; cigarette and Reisezeit use 15% each.
+- Added icon-only cigarette button. It stores the existing PAUSE event with pauseKind=cigarette; no new worktime event type was introduced.
+- Cigarette pause can be closed either with ENDE PAUSE or by tapping the cigarette icon again; both store ENDE_PAUSE.
+- Cigarette pauses remain ordinary pauses for all time calculations and statistics, but render with a cigarette icon/label.
+- TODAY has a stable reserved height independent of user role and keeps its own vertical scroll.
+- Main app can vertically scroll when screen height is tight/landscape; horizontal app scroll remains disabled.
+- Narrow screens use a more compact admin grid while preserving readable button text.
+

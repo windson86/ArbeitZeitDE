@@ -1,4 +1,5 @@
 let pauseActive = false;
+let activePauseKind = null;
 let workActive = false;
 let workActionPending = false;
 let reisezeitActive = false;
@@ -38,14 +39,28 @@ function updateWorkButtons() {
 
     startButton.disabled = workActionPending;
     stopButton.disabled = workActionPending;
+
+    updateCigaretteButton();
+    updateReisezeitButton();
 }
 
 function updateReisezeitButton() {
     const button = document.getElementById("reisezeitButton");
     if (!button) return;
-    button.disabled = reisezeitActionPending;
+    button.disabled = reisezeitActionPending || !workActive || (pauseActive && !reisezeitActive);
     button.classList.toggle("active", reisezeitActive);
     button.textContent = reisezeitActive ? "🏁" : "🚗";
+}
+
+function updateCigaretteButton() {
+    const button = document.getElementById("cigaretteButton");
+    if (!button) return;
+
+    const cigarettePauseActive = pauseActive && activePauseKind === "cigarette";
+    const anotherPauseActive = pauseActive && !cigarettePauseActive;
+    button.disabled = workActionPending || !workActive || reisezeitActive || anotherPauseActive;
+    button.classList.toggle("active", cigarettePauseActive);
+    button.setAttribute("aria-pressed", cigarettePauseActive ? "true" : "false");
 }
 
 function updatePauseButtonText() {
@@ -444,6 +459,7 @@ async function syncStateFromServer(userId) {
 
     workActive = !!lastWork && isActiveWorkType(lastWork.type);
     pauseActive = !!lastWork && lastWork.type === "PAUSE";
+    activePauseKind = pauseActive ? (lastWork.pauseKind || null) : null;
 
     const lastReiseStart = [...records].reverse().find(record => record.type === "REISE_START");
     const lastReiseStop = [...records].reverse().find(record => record.type === "REISE_STOP");
@@ -498,8 +514,10 @@ async function checkWorkState(userId) {
         console.error("Greška pri provjeri rada:", error);
         workActive = false;
         pauseActive = false;
+        activePauseKind = null;
         updateWorkButtons();
         updatePauseButtonText();
+        updateCigaretteButton();
     }
 }
 
@@ -686,7 +704,7 @@ async function refreshWorktimeDisplay(userId) {
     });
 }
 
-async function addRecord(type, pauseMinutes = null) {
+async function addRecord(type, pauseMinutes = null, metadata = null) {
     const user = window.currentUser;
 
     if (!user) {
@@ -821,7 +839,8 @@ const record = {
     locationSource,
     projectKey,
     projectReference,
-    projectCompanyKey
+    projectCompanyKey,
+    ...(type === "PAUSE" && metadata?.pauseKind ? { pauseKind: metadata.pauseKind } : {})
 };
 
 setStatus("Spremam na server...");
@@ -862,21 +881,26 @@ await saveWorktimeRecord(userId, record);
             if (type === "START") {
                 workActive = true;
                 pauseActive = false;
+                activePauseKind = null;
             } else if (type === "STOP") {
                 workActive = false;
                 pauseActive = false;
+                activePauseKind = null;
                 reisezeitActive = false;
             } else if (type === "PAUSE") {
                 workActive = true;
                 pauseActive = true;
+                activePauseKind = metadata?.pauseKind || null;
             } else if (type === "ENDE_PAUSE") {
                 workActive = true;
                 pauseActive = false;
+                activePauseKind = null;
             }
 
             updateUserStateText(type);
             updateWorkButtons();
             updatePauseButtonText();
+            updateCigaretteButton();
             updateReisezeitButton();
 
             // Prikaz gumba je već promijenjen lokalno i ne ovisi o refreshu.
@@ -915,6 +939,8 @@ await saveWorktimeRecord(userId, record);
         workActionPending = false;
         updateWorkButtons();
         updatePauseButtonText();
+        updateCigaretteButton();
+        updateReisezeitButton();
     }
 }
 
@@ -959,6 +985,7 @@ reisezeitActionPending = true;
 
         reisezeitActive = type === "REISE_START";
         updateReisezeitButton();
+        updateCigaretteButton();
         await loadTodaySummary();
         if (typeof loadMemory === "function") await loadMemory();
     } catch (error) {
@@ -967,7 +994,39 @@ reisezeitActionPending = true;
     } finally {
         reisezeitActionPending = false;
         updateReisezeitButton();
+        updateCigaretteButton();
     }
+}
+
+function toggleCigarettePause() {
+    if (workActionPending) return;
+
+    if (!workActive) {
+        setStatus("Rad nije pokrenut.", true);
+        return;
+    }
+
+    const cigarettePauseActive = pauseActive && activePauseKind === "cigarette";
+
+    // A second click on the cigarette icon closes the cigarette pause
+    // through the same ENDE_PAUSE event used by the normal pause button.
+    if (cigarettePauseActive) {
+        addRecord("ENDE_PAUSE");
+        return;
+    }
+
+    if (pauseActive) {
+        setStatus("Pauza je već aktivna.", true);
+        return;
+    }
+
+    if (reisezeitActive) {
+        setStatus("Prvo završite Reisezeit.", true);
+        alert("Pauza se ne može pokrenuti dok traje Reisezeit.");
+        return;
+    }
+
+    addRecord("PAUSE", null, { pauseKind: "cigarette" });
 }
 
 function togglePause() {
@@ -1050,6 +1109,10 @@ function appendRecord(record, allRecords) {
         record.type === "STOP" ? "🔴 STOP" :
         record.type || "";
 
+    if (record.type === "PAUSE") {
+        typeCell.textContent = record.pauseKind === "cigarette" ? "🚬 Cigarette" : "🟠 Pause";
+    }
+
     if (record.type === "REISE_START") typeCell.textContent = "🚗 Reisezeit Start";
     if (record.type === "REISE_STOP") {
         const startRecord = allRecords
@@ -1072,7 +1135,9 @@ function appendRecord(record, allRecords) {
             const totalMinutes = Math.floor(difference / 60000);
             const pauseHours = Math.floor(totalMinutes / 60);
             const pauseMins = totalMinutes % 60;
-            typeCell.textContent = `🟠 Pause ${String(pauseHours).padStart(2, "0")}:${String(pauseMins).padStart(2, "0")}`;
+            const pauseIcon = pauseRecord.pauseKind === "cigarette" ? "🚬" : "🟠";
+            const pauseLabel = pauseRecord.pauseKind === "cigarette" ? "Cigarette" : "Pause";
+            typeCell.textContent = `${pauseIcon} ${pauseLabel} ${String(pauseHours).padStart(2, "0")}:${String(pauseMins).padStart(2, "0")}`;
         }
     }
 

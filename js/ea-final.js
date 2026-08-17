@@ -87,12 +87,14 @@
   function reorderMainActions() {
     const wrap = document.querySelector(".work-buttons"),
         start = document.getElementById("startButton"),
-        pause = document.getElementById("pauseButton"),
         stop = document.getElementById("stopButton"),
+        pause = document.getElementById("pauseButton"),
+        cigarette = document.getElementById("cigaretteButton"),
         reisezeit = document.getElementById("reisezeitButton");
 
-    if (wrap && start && pause && stop && reisezeit) {
-        wrap.append(start, pause, stop, reisezeit);
+    if (wrap && start && stop && pause && cigarette && reisezeit) {
+        // START and STOP share the first 35% slot because only one is visible.
+        wrap.append(start, stop, pause, cigarette, reisezeit);
     }
 }
 
@@ -217,26 +219,31 @@ function renderDaySummary(target,records,title){
     const worked=sessionWorkedMilliseconds(session);
     const workedSuffix=worked===null ? "" : ` (${decimalHours(worked)} h)`;
 
-    add(
-      "🔴",
-      `${txt("Arbeitsende","Odlazak","Departure")}${number}${workedSuffix}`,
-      session.stop ? hhmm(session.stop.timestamp) : "—",
-      "departure"
-    );
+    // Do not invent a Departure row for an open session.
+    // The summary shows only events that actually exist in memory.
+    if (session.stop) {
+      add(
+        "🔴",
+        `${txt("Arbeitsende","Odlazak","Departure")}${number}${workedSuffix}`,
+        hhmm(session.stop.timestamp),
+        "departure"
+      );
+    }
 
     const middle=[];
 
     (session.pauses || []).forEach((p,i)=>{
       const pauseNumber=session.pauses.length>1 ? ` ${i+1}` : "";
+      const isCigarette=p.start?.pauseKind === "cigarette";
       middle.push({
         timestamp:Number(p.end?.timestamp ?? p.start?.timestamp ?? 0),
         startTimestamp:Number(p.start?.timestamp ?? 0),
-        icon:"☕",
-        label:`${txt("Pause","Pauza","Break")}${pauseNumber}`,
+        icon:isCigarette ? "🚬" : "☕",
+        label:`${isCigarette ? txt("Zigarette","Cigareta","Cigarette") : txt("Pause","Pauza","Break")}${pauseNumber}`,
         value:p.end
           ? `${hhmm(p.start.timestamp)} · ${duration(Number(p.end.timestamp)-Number(p.start.timestamp))}`
           : `${hhmm(p.start.timestamp)} · …`,
-        cls:"break",
+        cls:isCigarette ? "break cigarette" : "break",
         priority:1
       });
     });

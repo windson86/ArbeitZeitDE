@@ -88,7 +88,8 @@ body {
     background: transparent !important;
     border-radius: 0 !important;
     flex-direction: column;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
     transform: none !important;
     zoom: 1 !important;
 }
@@ -169,28 +170,27 @@ button {
 }
 
 .work-buttons {
-    display: flex;
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: 7fr 7fr 3fr 3fr;
     visibility: hidden;
     gap: clamp(4px, 0.7vh, 8px) !important;
     margin-top: clamp(5px, 0.9vh, 10px) !important;
 }
-
 
 html.ea-work-ready .work-buttons {
     visibility: visible;
 }
 
 .work-buttons button {
-    flex: 1 1 0;
-    width: auto;
+    width: 100%;
+    min-width: 0;
 }
 
+#cigaretteButton,
 #reisezeitButton {
-    width: 52px !important;
-    min-width: 52px;
-    flex: 0 0 52px;
-    margin-left: auto;
+    width: 100% !important;
+    min-width: 0;
+    margin-left: 0;
 }
 
 
@@ -208,8 +208,9 @@ html.ea-work-ready .work-buttons {
 }
 
 .today-card {
-    flex: 1 1 auto;
-    min-height: 0;
+    flex: 0 0 auto;
+    height: clamp(210px, 36dvh, 340px);
+    min-height: 210px;
     margin-top: clamp(6px, 1.1vh, 14px) !important;
     margin-bottom: clamp(6px, 1.05vh, 12px) !important;
     padding: clamp(7px, 1.15vh, 13px) clamp(10px, 2.5vw, 18px) !important;

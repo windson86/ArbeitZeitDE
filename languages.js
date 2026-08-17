@@ -4,6 +4,7 @@ window.translations = {
         startButton: "🟢 START",
         stopButton: "🔴 STOP",
         pauseButton: "🟠 PAUSE",
+        cigaretteButton: "🚬",
         memoryButton: "🕒 MEINE ZEIT",
         logoutButton: "ABMELDEN",
 
@@ -189,6 +190,7 @@ window.translations = {
         startButton: "🟢 POČETAK",
         stopButton: "🔴 STOP",
         pauseButton: "🟠 PAUZA",
+        cigaretteButton: "🚬",
         memoryButton: "🕒 MOJE VRIJEME",
         logoutButton: "ODJAVA",
 
@@ -374,6 +376,7 @@ window.translations = {
         startButton: "🟢 START",
         stopButton: "🔴 STOP",
         pauseButton: "🟠 BREAK",
+        cigaretteButton: "🚬",
         memoryButton: "🕒 MY TIME",
         logoutButton: "LOG OUT",
 
