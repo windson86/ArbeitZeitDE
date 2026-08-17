@@ -1501,6 +1501,17 @@ th {
     white-space: nowrap;
 }
 
+.app-header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    width: 100%;
+}
+
+.app-header .language-flags {
+    justify-self: end;
+}
+
 .gps-mode-button {
 
     width: 32px !important;
@@ -1510,7 +1521,7 @@ th {
     padding: 0 !important;
     font-size: 10px;
     font-weight: 700;
-
+    justify-self: start;
     background: transparent;
     border: 1px solid #222;
     border-radius: 5px;
