@@ -1002,9 +1002,7 @@ th { background: #eee; }
 }
 
 .gps-mode-button {
-    position: absolute;
-    top: 12px;
-    left: 12px;
+    
 
     padding: 4px 7px;
     font-size: 10px;
