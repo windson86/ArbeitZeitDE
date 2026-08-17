@@ -136,7 +136,7 @@ button {
 
 .work-buttons {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     visibility: hidden;
     gap: clamp(4px, 0.7vh, 8px) !important;
     margin-top: clamp(5px, 0.9vh, 10px) !important;
