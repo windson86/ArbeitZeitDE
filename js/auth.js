@@ -527,6 +527,9 @@ async function refreshAuthenticatedState(user) {
     try {
         await loadUserRole(user.uid);
         await enrichCurrentUserDisplayData();
+        if (typeof window.refreshActiveProjectChooser === "function") {
+            void window.refreshActiveProjectChooser();
+        }
 
         if (window.UsageTracker) {
             void window.UsageTracker.logSession();

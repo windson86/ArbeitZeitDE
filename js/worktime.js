@@ -1,6 +1,8 @@
 let pauseActive = false;
 let workActive = false;
 let workActionPending = false;
+let reisezeitActive = false;
+let reisezeitActionPending = false;
 
 function isActiveWorkType(type) {
     return type === "START" || type === "PAUSE" || type === "ENDE_PAUSE";
@@ -31,6 +33,14 @@ function updateWorkButtons() {
 
     startButton.disabled = workActionPending;
     stopButton.disabled = workActionPending;
+}
+
+function updateReisezeitButton() {
+    const button = document.getElementById("reisezeitButton");
+    if (!button) return;
+    button.disabled = reisezeitActionPending;
+    button.classList.toggle("active", reisezeitActive);
+    button.textContent = reisezeitActive ? "🏁 REISEZEIT ENDE" : "🚗 REISEZEIT";
 }
 
 function updatePauseButtonText() {
@@ -217,13 +227,19 @@ function latestSession(records) {
 async function syncStateFromServer(userId) {
     const records = await getUserRecords(userId);
     const last = latestRecord(records);
+    const lastWork = [...records].reverse().find(record => ["START", "STOP", "PAUSE", "ENDE_PAUSE"].includes(record.type)) || null;
 
-    workActive = !!last && isActiveWorkType(last.type);
-    pauseActive = !!last && last.type === "PAUSE";
+    workActive = !!lastWork && isActiveWorkType(lastWork.type);
+    pauseActive = !!lastWork && lastWork.type === "PAUSE";
 
-    if (last) updateUserStateText(last.type);
+    const lastReiseStart = [...records].reverse().find(record => record.type === "REISE_START");
+    const lastReiseStop = [...records].reverse().find(record => record.type === "REISE_STOP");
+    reisezeitActive = !!lastReiseStart && (!lastReiseStop || Number(lastReiseStart.timestamp) > Number(lastReiseStop.timestamp));
+
+    if (lastWork) updateUserStateText(lastWork.type);
     updateWorkButtons();
     updatePauseButtonText();
+    updateReisezeitButton();
 
     return records;
 }
@@ -257,12 +273,14 @@ async function loadTodaySummary() {
     const arrivalElement = document.getElementById("todayArrival");
     const pauseElement = document.getElementById("todayPause");
     const departureElement = document.getElementById("todayDeparture");
+    const reisezeitElement = document.getElementById("todayReisezeit");
 
-    if (!arrivalElement || !pauseElement || !departureElement) return;
+    if (!arrivalElement || !pauseElement || !departureElement || !reisezeitElement) return;
 
     arrivalElement.textContent = "—";
     pauseElement.textContent = "—";
     departureElement.textContent = "—";
+    reisezeitElement.textContent = "—";
 
     const user = window.currentUser;
     if (!user) return;
@@ -284,11 +302,25 @@ async function loadTodaySummary() {
         const arrivals = [];
         const departures = [];
         const pauses = [];
+        const reisezeiten = [];
 
         let sessionActive = false;
+        let reiseStart = null;
         let pauseStart = null;
 
         for (const record of todayRecords) {
+            if (record.type === "REISE_START") {
+                reiseStart = record;
+                continue;
+            }
+
+            if (record.type === "REISE_STOP" && reiseStart) {
+                const durationMinutes = Math.round((Number(record.timestamp) - Number(reiseStart.timestamp)) / 60000);
+                reisezeiten.push(`${formatTodayTime(reiseStart.timestamp)} (${durationMinutes} min)`);
+                reiseStart = null;
+                continue;
+            }
+
             if (record.type === "START") {
                 arrivals.push(formatTodayTime(record.timestamp));
                 sessionActive = true;
@@ -335,6 +367,9 @@ async function loadTodaySummary() {
         if (pauseStart) {
             pauses.push(`${formatTodayTime(pauseStart.timestamp)} (…)`);
         }
+        if (reiseStart) {
+            reisezeiten.push(`${formatTodayTime(reiseStart.timestamp)} (…)`);
+        }
 
         if (arrivals.length) {
             arrivalElement.textContent = arrivals.join(", ");
@@ -342,6 +377,10 @@ async function loadTodaySummary() {
 
         if (pauses.length) {
             pauseElement.textContent = pauses.join(", ");
+        }
+
+        if (reisezeiten.length) {
+            reisezeitElement.textContent = reisezeiten.join(", ");
         }
 
         if (departures.length) {
@@ -583,6 +622,43 @@ async function addRecord(type, pauseMinutes = null) {
     }
 }
 
+async function toggleReisezeit() {
+    const user = window.currentUser;
+    if (!user || reisezeitActionPending) return;
+
+    reisezeitActionPending = true;
+    updateReisezeitButton();
+    const type = reisezeitActive ? "REISE_STOP" : "REISE_START";
+
+    try {
+        const now = new Date();
+        const record = {
+            userId: user.uid,
+            dateTime: `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+            type,
+            pauseMinutes: null,
+            timestamp: now.getTime(),
+            location: null,
+            address: null
+        };
+
+        const saveAction = async () => saveWorktimeRecord(user.uid, record);
+        if (typeof processing === "function") await processing(type === "REISE_START" ? "Reisezeit starten..." : "Reisezeit beenden...", saveAction);
+        else await saveAction();
+
+        reisezeitActive = type === "REISE_START";
+        updateReisezeitButton();
+        await loadTodaySummary();
+        if (typeof loadMemory === "function") await loadMemory();
+    } catch (error) {
+        console.error("Reisezeit error:", error);
+        alert("Reisezeit konnte nicht gespeichert werden.");
+    } finally {
+        reisezeitActionPending = false;
+        updateReisezeitButton();
+    }
+}
+
 function togglePause() {
     if (workActionPending) return;
 
@@ -654,6 +730,15 @@ function appendRecord(record, allRecords) {
         record.type === "START" ? "🟢 START" :
         record.type === "STOP" ? "🔴 STOP" :
         record.type || "";
+
+    if (record.type === "REISE_START") typeCell.textContent = "🚗 Reisezeit Start";
+    if (record.type === "REISE_STOP") {
+        const startRecord = allRecords.filter(r => r.type === "REISE_START" && Number(r.timestamp) < Number(record.timestamp)).sort((a,b) => Number(b.timestamp)-Number(a.timestamp))[0];
+        if (startRecord) {
+            const totalMinutes = Math.floor((Number(record.timestamp) - Number(startRecord.timestamp)) / 60000);
+            typeCell.textContent = `🚗 Reisezeit ${Math.floor(totalMinutes / 60)}:${String(totalMinutes % 60).padStart(2, "0")}`;
+        }
+    }
 
     if (record.type === "ENDE_PAUSE") {
         const pauseRecord = allRecords

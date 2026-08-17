@@ -51,12 +51,19 @@
             <button class="pause" id="pauseButton" onclick="togglePause()">🟠 PAUZA</button>
         </div>
 
+        <div class="user-quick-actions">
+            <button type="button" id="reisezeitButton" class="reisezeit-button" onclick="toggleReisezeit()">🚗 REISEZEIT</button>
+            <button type="button" id="changeProjectButton" class="change-project-button" onclick="openActiveProjectChooser()" style="display:none">🔄 PROJEKT</button>
+        </div>
+
         <div class="today-card">
             <div class="today-title" id="todayTitle">DANAS</div>
             <div class="today-row"><span class="today-label" id="todayArrivalLabel">Dolazak</span><span
                     class="today-value" id="todayArrival">—</span></div>
             <div class="today-row"><span class="today-label" id="todayPauseLabel">Pauza</span><span class="today-value"
                     id="todayPause">—</span></div>
+            <div class="today-row"><span class="today-label" id="todayReisezeitLabel">Reisezeit</span><span class="today-value"
+                    id="todayReisezeit">—</span></div>
             <div class="today-row"><span class="today-label" id="todayDepartureLabel">Odlazak</span><span
                     class="today-value" id="todayDeparture">—</span></div>
         </div>
