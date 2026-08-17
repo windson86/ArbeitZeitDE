@@ -855,6 +855,14 @@ function togglePause() {
         return;
     }
 
+    // Ne dopuštamo pokretanje pauze dok traje Reisezeit.
+    // Aktivna pauza se i dalje može normalno završiti.
+    if (!pauseActive && reisezeitActive) {
+        setStatus("Prvo završite Reisezeit.", true);
+        alert("Pauza se ne može pokrenuti dok traje Reisezeit.");
+        return;
+    }
+
     addRecord(
         pauseActive
             ? "ENDE_PAUSE"
