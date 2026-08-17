@@ -257,7 +257,19 @@ function showProjectEditor() {
     save.onclick = async () => {
         if (!name.value.trim() || !location.value.trim() || !startDate.value) { alert(projectText("projectRequiredFields", "Name, location and start date are required.")); return; }
         if (endDate.value && endDate.value < startDate.value) { alert(projectText("projectEndBeforeStart", "End date cannot be before start date.")); return; }
-        const patch = { name: name.value.trim(), location: location.value.trim(), startDate: startDate.value, endDate: endDate.value || null, active: status.value === "true", updatedAt: Date.now(), updatedBy: window.currentUser?.uid || null };
+        const nextLocation = location.value.trim();
+        const patch = {
+            name: name.value.trim(),
+            location: nextLocation,
+            startDate: startDate.value,
+            endDate: endDate.value || null,
+            active: status.value === "true",
+            updatedAt: Date.now(),
+            updatedBy: window.currentUser?.uid || null
+        };
+        if (nextLocation !== String(project.location || "")) {
+            patch.address = { display: nextLocation };
+        }
         try {
             const response = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
             if (!response.ok) throw new Error("Project update failed.");
@@ -421,21 +433,127 @@ async function removeProjectPosition(positionKey, positionName, assignments) {
 
 async function addProject() {
     if (!selectedProjectCompanyKey || !selectedProjectCompanyData) return;
+    if (typeof window.openEaForm !== "function") return;
+
     const companyId = String(selectedProjectCompanyData.companyId || "").trim().toUpperCase();
-    if (!companyId) { alert(projectText("projectCompanyIdMissing", "This company has no Company ID.")); return; }
-    const projectNumber = prompt(projectText("newProjectNumberPrompt", "Internal project number:")); if (!projectNumber?.trim()) return;
-    const normalizedNumber = normalizeProjectNumber(projectNumber), projectReference = `${companyId}.${normalizedNumber}`, projectId = firebaseProjectKey(companyId, normalizedNumber);
-    const name = prompt(projectText("newProjectNamePrompt", "Project name:")); if (!name?.trim()) return;
-    const location = prompt(projectText("newProjectLocationPrompt", "Location:")); if (!location?.trim()) return;
-    const startDate = prompt(projectText("newProjectStartPrompt", "Start date (YYYY-MM-DD):"), new Date().toISOString().slice(0, 10)); if (!startDate?.trim()) return;
-    const endDate = prompt(projectText("newProjectEndPrompt", "End date (YYYY-MM-DD, optional):"), "") || "";
+    if (!companyId) {
+        alert(projectText("projectCompanyIdMissing", "This company has no Company ID."));
+        return;
+    }
+
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const values = await window.openEaForm({
+        title: projectText("newProjectTitle", "NEW PROJECT"),
+        subtitle: `${selectedProjectCompanyData.name || selectedProjectCompanyKey} · ${companyId}`,
+        saveText: projectText("saveProjectCreateButton", "SAVE PROJECT"),
+        cancelText: projectText("closeProjectManagementButton", "CLOSE"),
+        fields: [
+            {
+                name: "projectNumber",
+                label: projectText("projectNumberLabel", "Internal project number"),
+                required: true,
+                placeholder: "11393"
+            },
+            {
+                name: "name",
+                label: projectText("projectNameLabel", "Project name"),
+                required: true,
+                placeholder: projectText("projectNamePlaceholder", "e.g. Pustefix commissioning")
+            },
+            {
+                name: "location",
+                label: projectText("projectAddressLabel", "Project address"),
+                type: "address",
+                required: true,
+                placeholder: projectText("projectAddressPlaceholder", "Start typing an address or place"),
+                hint: projectText("projectAddressHint", "Choose a result when available, or enter the address manually.")
+            },
+            {
+                name: "startDate",
+                label: projectText("projectStartLabel", "Start"),
+                type: "date",
+                value: today,
+                required: true
+            },
+            {
+                name: "endDate",
+                label: projectText("projectEndLabel", "End"),
+                type: "date"
+            }
+        ],
+        validate(values) {
+            if (values.endDate && values.endDate < values.startDate) {
+                return projectText("projectEndBeforeStart", "End date cannot be before start date.");
+            }
+            return true;
+        }
+    });
+
+    if (!values) return;
+
+    const normalizedNumber = normalizeProjectNumber(values.projectNumber);
+    const projectReference = `${companyId}.${normalizedNumber}`;
+    const projectId = firebaseProjectKey(companyId, normalizedNumber);
+    const address = values.locationAddress || { display: values.location };
+
     try {
-        const check = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects.json`); if (!check.ok) throw new Error("Project check failed.");
+        const check = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects.json`);
+        if (!check.ok) throw new Error("Project check failed.");
         const projects = await check.json() || {};
-        if (projects[projectId] || Object.values(projects).some(p => String(p?.projectReference || "").toLowerCase() === projectReference.toLowerCase() || String(p?.projectNumber || "").toLowerCase() === normalizedNumber.toLowerCase())) { alert(projectText("projectNumberExists", "Project number already exists.")); return; }
-        const response = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(projectId)}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), projectNumber: normalizedNumber, projectReference, location: location.trim(), startDate: startDate.trim(), endDate: endDate.trim() || null, active: true, createdAt: Date.now(), createdBy: window.currentUser?.uid || null, positions: {}, assignments: {} }) });
-        if (!response.ok) throw new Error("Project save failed."); await openCompanyProjects(selectedProjectCompanyKey, selectedProjectCompanyData, window.currentUserRole === "programer");
-    } catch (error) { console.error(error); alert(projectText("projectSaveError", "Project could not be saved.")); }
+
+        if (
+            projects[projectId] ||
+            Object.values(projects).some(project =>
+                String(project?.projectReference || "").toLowerCase() === projectReference.toLowerCase() ||
+                String(project?.projectNumber || "").toLowerCase() === normalizedNumber.toLowerCase()
+            )
+        ) {
+            alert(projectText("projectNumberExists", "Project number already exists."));
+            return;
+        }
+
+        const response = await fetch(
+            `${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(projectId)}.json`,
+            {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: values.name,
+                    projectNumber: normalizedNumber,
+                    projectReference,
+                    location: address.display || values.location,
+                    address: {
+                        street: address.street || "",
+                        houseNumber: address.houseNumber || "",
+                        postalCode: address.postalCode || "",
+                        city: address.city || "",
+                        state: address.state || "",
+                        country: address.country || "",
+                        countryCode: address.countryCode || "",
+                        display: address.display || values.location
+                    },
+                    startDate: values.startDate,
+                    endDate: values.endDate || null,
+                    active: true,
+                    createdAt: Date.now(),
+                    createdBy: window.currentUser?.uid || null,
+                    positions: {},
+                    assignments: {}
+                })
+            }
+        );
+
+        if (!response.ok) throw new Error("Project save failed.");
+        await openCompanyProjects(
+            selectedProjectCompanyKey,
+            selectedProjectCompanyData,
+            window.currentUserRole === "programer"
+        );
+    } catch (error) {
+        console.error(error);
+        alert(projectText("projectSaveError", "Project could not be saved."));
+    }
 }
 
 function showProjectError(message) { const { list } = projectParts(); if (list) list.textContent = message; }
@@ -444,4 +562,11 @@ function closeProjectManagement() {
     if (title) { title.className = ""; title.textContent = projectText("projectsTitle", "PROJECTS"); } if (list) list.className = "";
     if (addButton) { addButton.textContent = "+"; addButton.onclick = addProject; addButton.style.display = "none"; }
     selectedProjectCompanyKey = null; selectedProjectCompanyData = null; selectedProjectKey = null; selectedProjectData = null;
+
+    if (typeof window.invalidateAssignedProjectOptions === "function") {
+        window.invalidateAssignedProjectOptions();
+    }
+    if (typeof window.refreshMainAppState === "function") {
+        void window.refreshMainAppState();
+    }
 }

@@ -403,3 +403,316 @@ body {
     color: var(--navtext) !important;
     border: 1px solid var(--line) !important;
 }
+
+/* Shared EA data-entry form system */
+.ea-form-modal {
+    z-index: 4200 !important;
+}
+
+.ea-form-panel {
+    width: min(92vw, 500px) !important;
+    max-height: 90dvh !important;
+    overflow-y: auto !important;
+    padding: 20px !important;
+    border-radius: 18px !important;
+    background: var(--paper) !important;
+}
+
+.ea-form-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.ea-form-heading h2 {
+    margin: 0 !important;
+    text-align: left !important;
+    font-size: 25px !important;
+    line-height: 1.1;
+    color: var(--text);
+}
+
+.ea-form-subtitle {
+    margin-top: 5px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.ea-form-x,
+.user-modal .ea-form-x {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 9px !important;
+    background: var(--paper2) !important;
+    border: 1px solid var(--line) !important;
+    color: #5b554b !important;
+    font-size: 23px !important;
+    line-height: 1 !important;
+}
+
+.ea-form-body {
+    display: grid;
+    gap: 12px;
+}
+
+.ea-form-field {
+    display: block;
+    margin: 0;
+    color: var(--text);
+}
+
+.ea-form-label {
+    display: block;
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .25px;
+    color: #575146;
+}
+
+.ea-form-input,
+.ea-form-panel input,
+.ea-form-panel select {
+    width: 100% !important;
+    min-height: 45px;
+    margin: 0 !important;
+    padding: 10px 12px !important;
+    box-sizing: border-box;
+    border: 2px solid #39342d !important;
+    border-radius: 10px !important;
+    background: #f7f0df !important;
+    color: var(--text) !important;
+    font-size: 15px !important;
+    font-weight: 650;
+    outline: none;
+}
+
+.ea-form-input:focus,
+.ea-form-panel input:focus,
+.ea-form-panel select:focus {
+    border-color: var(--green) !important;
+    box-shadow: 0 0 0 3px rgba(37, 156, 85, .10);
+}
+
+.ea-form-hint,
+.ea-form-attribution {
+    display: block;
+    margin-top: 5px;
+    font-size: 11px;
+    line-height: 1.3;
+    color: var(--muted);
+}
+
+.ea-form-attribution {
+    text-align: right;
+    font-size: 10px;
+}
+
+.ea-address-results {
+    margin-top: 6px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.ea-address-result,
+.user-modal .ea-address-result {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 10px 11px !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid #eee6d8 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    color: var(--text) !important;
+    text-align: left !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+}
+
+.ea-address-result:last-child {
+    border-bottom: 0 !important;
+}
+
+.ea-address-result:hover,
+.ea-address-result:focus {
+    background: var(--paper2) !important;
+}
+
+.ea-address-result strong,
+.ea-address-result span {
+    display: block;
+}
+
+.ea-address-result span {
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.ea-form-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 10px;
+    margin-top: 17px;
+}
+
+.ea-form-actions button {
+    min-width: 0 !important;
+    min-height: 46px;
+    padding: 10px 12px !important;
+    border-radius: 11px !important;
+    font-size: 14px !important;
+}
+
+.ea-form-cancel {
+    background: #8a8377 !important;
+    color: #fff !important;
+}
+
+.ea-form-save {
+    background: var(--green) !important;
+    color: #fff !important;
+}
+
+/* New/Edit user adopts the same visual language. */
+#userEditModal .user-modal-content {
+    width: min(92vw, 500px) !important;
+    max-height: 90dvh !important;
+    padding: 20px !important;
+    border-radius: 18px !important;
+    background: var(--paper) !important;
+}
+
+#userEditModal h2 {
+    margin: 0 0 16px !important;
+    font-size: 25px !important;
+    color: var(--text);
+}
+
+#userEditModal .user-edit-row {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 0 12px !important;
+    border: 0 !important;
+}
+
+#userEditModal .user-edit-row label {
+    display: block !important;
+    width: auto !important;
+    margin: 0 0 6px !important;
+    font-size: 12px !important;
+    font-weight: 800 !important;
+    color: #575146 !important;
+}
+
+#userEditModal .user-edit-row input,
+#userEditModal .user-edit-row select {
+    width: 100% !important;
+    min-height: 45px;
+    margin: 0 !important;
+    padding: 10px 12px !important;
+    border: 2px solid #39342d !important;
+    border-radius: 10px !important;
+    background: #f7f0df !important;
+    color: var(--text) !important;
+    font-size: 15px !important;
+    font-weight: 650;
+}
+
+#userEditModal .user-edit-row input:focus,
+#userEditModal .user-edit-row select:focus {
+    border-color: var(--green) !important;
+    box-shadow: 0 0 0 3px rgba(37, 156, 85, .10);
+    outline: none;
+}
+
+#userEditModal .user-edit-buttons {
+    display: grid !important;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+#userEditModal .user-edit-buttons button {
+    min-height: 46px;
+    padding: 10px !important;
+    border-radius: 11px !important;
+    font-size: 14px !important;
+}
+
+#closeUserEditButton {
+    background: #8a8377 !important;
+}
+
+#saveUserEditButton {
+    background: var(--green) !important;
+}
+
+#addUserParameterButton {
+    background: var(--paper2) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--line) !important;
+}
+
+/* Existing project editor gets the same contrast without changing its logic. */
+#projectManagementModal .project-edit-form {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper2);
+}
+
+#projectManagementModal .project-edit-field input,
+#projectManagementModal .project-edit-field select,
+.company-position-input {
+    border: 2px solid #39342d !important;
+    border-radius: 10px !important;
+    background: #f7f0df !important;
+    color: var(--text) !important;
+}
+
+.app > .version {
+    margin: 5px 0 0 !important;
+    text-align: center !important;
+    font-size: 10px !important;
+    line-height: 1.1;
+}
+
+@media(max-width:480px) {
+    .ea-form-panel,
+    #userEditModal .user-modal-content {
+        width: 96vw !important;
+        padding: 15px !important;
+        border-radius: 15px !important;
+    }
+
+    .ea-form-heading h2,
+    #userEditModal h2 {
+        font-size: 22px !important;
+    }
+}
+
+.ea-user-form-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+#userEditModal .ea-user-form-heading h2 {
+    margin: 0 !important;
+    text-align: left !important;
+}

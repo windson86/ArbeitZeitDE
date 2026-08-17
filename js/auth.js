@@ -528,6 +528,10 @@ async function refreshAuthenticatedState(user) {
         await loadUserRole(user.uid);
         await enrichCurrentUserDisplayData();
 
+        if (typeof window.refreshGpsModeFromUserData === "function") {
+            await window.refreshGpsModeFromUserData();
+        }
+
         if (window.UsageTracker) {
             void window.UsageTracker.logSession();
         }
@@ -547,9 +551,13 @@ async function refreshAuthenticatedState(user) {
         }
 
         const jobs = [];
-        if (typeof window.checkPauseState === "function") jobs.push(window.checkPauseState(user.uid));
-        if (typeof window.checkWorkState === "function") jobs.push(window.checkWorkState(user.uid));
-        if (typeof window.loadTodaySummary === "function") jobs.push(window.loadTodaySummary());
+        if (typeof window.refreshMainAppState === "function") {
+            // One state read can also render TODAY from the same records.
+            jobs.push(window.refreshMainAppState());
+        } else {
+            if (typeof window.checkWorkState === "function") jobs.push(window.checkWorkState(user.uid));
+            if (typeof window.loadTodaySummary === "function") jobs.push(window.loadTodaySummary());
+        }
 
         if (jobs.length) {
             const results = await Promise.allSettled(jobs);
@@ -612,7 +620,8 @@ window.loginWithGoogle = async function() {
                 email: user.email,
                 displayName: user.displayName,
                 role: "user",
-                position: "newUser"
+                position: "newUser",
+                useGps: false
             };
 
             const saveResponse = await window.firebaseFetch(userRef, {

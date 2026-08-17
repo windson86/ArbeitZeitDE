@@ -411,6 +411,8 @@ window.saveUserGpsPreference = saveUserGpsPreference;
 
     window.openUserEdit = async function (uid, user) {
         window.userEditMode = "edit";
+        const modalTitle = document.querySelector("#userEditModal h2");
+        if (modalTitle) modalTitle.textContent = uiText("editUserTitle", "EDIT USER");
         window.editingUserId = uid;
         window.editingUser = user;
 
@@ -430,6 +432,8 @@ window.saveUserGpsPreference = saveUserGpsPreference;
 
         const fields = document.getElementById("userEditFields");
         fields.innerHTML = "";
+        const addParameterButton = document.getElementById("addUserParameterButton");
+        if (addParameterButton) addParameterButton.style.display = "block";
 
         try {
             for (const [key, rawValue] of Object.entries(user || {})) {
@@ -481,37 +485,42 @@ window.saveUserGpsPreference = saveUserGpsPreference;
         window.editingUserId = null;
         window.editingUser = null;
 
+        const modalTitle = document.querySelector("#userEditModal h2");
+        if (modalTitle) modalTitle.textContent = uiText("newUserTitle", "NEW USER");
+
         const fields = document.getElementById("userEditFields");
         fields.innerHTML = "";
+        const addParameterButton = document.getElementById("addUserParameterButton");
+        if (addParameterButton) addParameterButton.style.display = "none";
 
         try {
             const firstName = document.createElement("input");
             firstName.type = "text";
             firstName.dataset.key = "firstName";
             firstName.required = true;
-            appendFieldRow(fields, "firstName *:", firstName);
+            appendFieldRow(fields, `${uiText("firstNameLabel", "First name")} *`, firstName);
 
             const lastName = document.createElement("input");
             lastName.type = "text";
             lastName.dataset.key = "lastName";
             lastName.required = true;
-            appendFieldRow(fields, "lastName *:", lastName);
+            appendFieldRow(fields, `${uiText("lastNameLabel", "Last name")} *`, lastName);
 
             const email = document.createElement("input");
             email.type = "email";
             email.dataset.key = "email";
             email.required = true;
-            appendFieldRow(fields, "email *:", email);
+            appendFieldRow(fields, `${uiText("emailLabel", "E-mail")} *`, email);
 
             const password = document.createElement("input");
             password.type = "password";
             password.dataset.key = "password";
             password.required = true;
             password.minLength = 8;
-            appendFieldRow(fields, "password *:", password);
+            appendFieldRow(fields, `${uiText("passwordLabel", "Password")} *`, password);
 
             const position = await buildPositionSelect("", true);
-            appendFieldRow(fields, "position *:", position);
+            appendFieldRow(fields, `${uiText("positionLabel", "Position")} *`, position);
 
             document.getElementById("userEditModal").style.display = "flex";
             scheduleFitApp();
@@ -574,7 +583,8 @@ window.saveUserGpsPreference = saveUserGpsPreference;
                 role: "user",
                 company: activeUserCompany.key,
                 preferredLanguage: "de",
-                createdManually: true
+                createdManually: true,
+                useGps: true
             };
 
             const saveResponse = await fetch(`${FIREBASE_URL}/users/${newUser.uid}.json`, {
@@ -672,6 +682,10 @@ window.saveUserGpsPreference = saveUserGpsPreference;
         } else {
             const modal = document.getElementById("userManagementModal");
             if (modal) modal.style.display = "none";
+        }
+
+        if (typeof window.refreshMainAppState === "function") {
+            void window.refreshMainAppState();
         }
     };
 
@@ -774,7 +788,9 @@ window.saveUserGpsPreference = saveUserGpsPreference;
     updateEaVersion();
 
     // Covers the case where auth state was resolved before this file loaded.
-    if (window.currentUser?.uid && typeof window.checkWorkState === "function") {
+    if (window.currentUser?.uid && typeof window.refreshMainAppState === "function") {
+        window.refreshMainAppState();
+    } else if (window.currentUser?.uid && typeof window.checkWorkState === "function") {
         window.checkWorkState(window.currentUser.uid);
     }
 
@@ -785,26 +801,78 @@ window.saveUserGpsPreference = saveUserGpsPreference;
 
 let useGps = false;
 
+function renderGpsModeUi() {
+    const userData = window.currentUserData || {};
+    const manualGpsRequired = userData.createdManually === true;
+    const enabled = manualGpsRequired || useGps === true;
+
+    const gpsStatus = document.getElementById("gpsStatus");
+    if (gpsStatus) {
+        gpsStatus.textContent = enabled ? "📍 🟢" : "📍 🔴";
+        gpsStatus.setAttribute("aria-label", enabled ? "GPS on" : "GPS off");
+    }
+
+    const button = document.getElementById("gpsModeButton");
+    if (button) {
+        button.disabled = manualGpsRequired;
+        button.style.visibility = manualGpsRequired ? "hidden" : "visible";
+        button.setAttribute("aria-pressed", enabled ? "true" : "false");
+        button.title = manualGpsRequired ? "GPS required" : (enabled ? "GPS ON" : "GPS OFF");
+    }
+}
+
+window.setGpsMode = function setGpsMode(value) {
+    useGps = value === true;
+    renderGpsModeUi();
+};
+
+window.refreshGpsModeFromUserData = async function refreshGpsModeFromUserData() {
+    const userData = window.currentUserData || {};
+    useGps = userData.createdManually === true || userData.useGps === true;
+    renderGpsModeUi();
+};
+
 async function toggleGpsMode() {
     const uid = window.currentUser?.uid;
+    const userData = window.currentUserData || {};
 
     if (!uid) {
-        console.error("GPS: nema prijavljenog korisnika.");
+        console.error("GPS: no signed-in user.");
+        return;
+    }
+    if (!window.currentUserData) {
+        console.warn("GPS: user profile is still loading.");
         return;
     }
 
-    useGps = !useGps;
-
-    const gpsStatus = document.getElementById("gpsStatus");
-
-    if (gpsStatus) {
-        gpsStatus.textContent = useGps ? "📍 🟢" : "📍 🔴";
+    // Manually created workers must always use GPS and cannot disable it.
+    if (userData.createdManually === true) {
+        useGps = true;
+        renderGpsModeUi();
+        return;
     }
 
+    const previous = useGps;
+    const next = !previous;
+    useGps = next;
+    window.currentUserData = {
+        ...(window.currentUserData || {}),
+        useGps: next
+    };
+    renderGpsModeUi();
+
     try {
-        await window.saveUserGpsPreference(uid, useGps);
-        console.log("GPS preference saved:", useGps);
+        await window.saveUserGpsPreference(uid, next);
+        console.log("GPS preference saved:", next);
     } catch (error) {
+        useGps = previous;
+        window.currentUserData = {
+            ...(window.currentUserData || {}),
+            useGps: previous
+        };
+        renderGpsModeUi();
         console.error("GPS preference save error:", error);
     }
 }
+
+window.toggleGpsMode = toggleGpsMode;

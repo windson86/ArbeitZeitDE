@@ -356,6 +356,9 @@
         if (modal) modal.style.display = "none";
         activeReportsCompany = null;
         reportsView = "companies";
+        if (typeof window.refreshMainAppState === "function") {
+            void window.refreshMainAppState();
+        }
     }
 
     async function changeReportsMonth(direction) {

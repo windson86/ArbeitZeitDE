@@ -9,13 +9,14 @@
   function hideInternalUserFields() {
     document.querySelectorAll("#userEditFields .user-edit-row").forEach(row => {
       const field = row.querySelector("[data-key]");
-      if (["preferredLanguage", "createdManually"].includes(field?.dataset?.key)) row.remove();
+      if (["preferredLanguage", "createdManually", "useGps"].includes(field?.dataset?.key)) row.remove();
     });
   }
 
   async function refreshCompanyPositionSelect() {
     const select = document.querySelector('#userEditFields select[data-key="position"]');
-    if (!select || !window.currentUserData?.company) return;
+    // ea-ui.js already loads the selected company's positions for programmers.
+    if (!select || !window.currentUserData?.company || window.currentUserRole === "programer") return;
     try {
       const companiesRes = await window.firebaseFetch(`${FIREBASE_URL}/companies.json`, { cache: "no-store" });
       if (!companiesRes.ok) return;
@@ -158,6 +159,32 @@ if(r.type==="REISE_STOP"){
   return sessions;
 }
 
+function sessionWorkedMilliseconds(session) {
+    if (!session?.start || !session?.stop) return null;
+
+    const from = Number(session.start.timestamp);
+    const to = Number(session.stop.timestamp);
+    let paused = 0;
+
+    (session.pauses || []).forEach(pause => {
+      if (!pause?.start || !pause?.end) return;
+      const pauseFrom = Math.max(from, Number(pause.start.timestamp));
+      const pauseTo = Math.min(to, Number(pause.end.timestamp));
+      paused += Math.max(0, pauseTo - pauseFrom);
+    });
+
+    return Math.max(0, to - from - paused);
+  }
+
+  function decimalHours(milliseconds) {
+    if (milliseconds === null) return "";
+    const locale = lang() === "hr" ? "hr-HR" : lang() === "en" ? "en-GB" : "de-DE";
+    return new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(milliseconds / 3600000);
+  }
+
 function renderDaySummary(target,records,title){
   if(!target)return;
 
@@ -183,50 +210,61 @@ function renderDaySummary(target,records,title){
     return;
   }
 
+  // Newest session first. Inside each session the newest event is also rendered first.
   [...sessions].reverse().forEach((session,reverseIndex)=>{
     const originalIndex=sessions.length-1-reverseIndex;
     const number=sessions.length>1 ? ` ${originalIndex+1}` : "";
+    const worked=sessionWorkedMilliseconds(session);
+    const workedSuffix=worked===null ? "" : ` (${decimalHours(worked)} h)`;
+
+    add(
+      "🔴",
+      `${txt("Arbeitsende","Odlazak","Departure")}${number}${workedSuffix}`,
+      session.stop ? hhmm(session.stop.timestamp) : "—",
+      "departure"
+    );
+
+    const middle=[];
+
+    (session.pauses || []).forEach((p,i)=>{
+      const pauseNumber=session.pauses.length>1 ? ` ${i+1}` : "";
+      middle.push({
+        timestamp:Number(p.end?.timestamp ?? p.start?.timestamp ?? 0),
+        startTimestamp:Number(p.start?.timestamp ?? 0),
+        icon:"☕",
+        label:`${txt("Pause","Pauza","Break")}${pauseNumber}`,
+        value:p.end
+          ? `${hhmm(p.start.timestamp)} · ${duration(Number(p.end.timestamp)-Number(p.start.timestamp))}`
+          : `${hhmm(p.start.timestamp)} · …`,
+        cls:"break",
+        priority:1
+      });
+    });
+
+    (session.reisezeiten || []).forEach((r,i)=>{
+      const reiseNumber=session.reisezeiten.length>1 ? ` ${i+1}` : "";
+      middle.push({
+        timestamp:Number(r.end?.timestamp ?? r.start?.timestamp ?? 0),
+        startTimestamp:Number(r.start?.timestamp ?? 0),
+        icon:"🚗",
+        label:`${txt("Reisezeit","Putovanje","Travel time")}${reiseNumber}`,
+        value:r.end
+          ? `${hhmm(r.start.timestamp)} · ${duration(Number(r.end.timestamp)-Number(r.start.timestamp))}`
+          : `${hhmm(r.start.timestamp)} · …`,
+        cls:"reisezeit",
+        priority:2
+      });
+    });
+
+    middle
+      .sort((a,b)=>b.timestamp-a.timestamp || b.startTimestamp-a.startTimestamp || (b.priority || 0)-(a.priority || 0))
+      .forEach(row=>add(row.icon,row.label,row.value,row.cls));
 
     add(
       "🟢",
       `${txt("Arbeitsbeginn","Dolazak","Arrival")}${number}`,
       session.start ? hhmm(session.start.timestamp) : "—",
       "arrival"
-    );
-
-      if(session.pauses.length){
-      session.pauses.forEach((p,i)=>{
-        const pauseNumber=session.pauses.length>1 ? ` ${i+1}` : "";
-
-        add(
-          "☕",
-          `${txt("Pause","Pauza","Break")}${pauseNumber}`,
-          p.end
-            ? `${hhmm(p.start.timestamp)} · ${duration(Number(p.end.timestamp)-Number(p.start.timestamp))}`
-            : `${hhmm(p.start.timestamp)} · …`,
-          "break"
-        );
-      });
-    }
-if(session.reisezeiten.length){
-  session.reisezeiten.forEach((r,i)=>{
-    const reiseNumber=session.reisezeiten.length>1 ? ` ${i+1}` : "";
-
-    add(
-      "🚗",
-      `${txt("Reisezeit","Putovanje","Travel time")}${reiseNumber}`,
-      r.end
-        ? `${hhmm(r.start.timestamp)} · ${duration(Number(r.end.timestamp)-Number(r.start.timestamp))}`
-        : `${hhmm(r.start.timestamp)} · …`,
-      "reisezeit"
-    );
-  });
-}
-    add(
-      "🔴",
-      `${txt("Arbeitsende","Odlazak","Departure")}${number}`,
-      session.stop ? hhmm(session.stop.timestamp) : "—",
-      "departure"
     );
   });
 }
@@ -237,17 +275,25 @@ if(session.reisezeiten.length){
     return card;
   }
 
+  function renderRichTodaySummaryFromRecords(records) {
+    const card = prepareTodayCard();
+    if (!card) return;
+    const n = new Date();
+    const today = getDayRecords(records || [], n.getFullYear(), n.getMonth(), n.getDate());
+    renderDaySummary(card, today, txt("HEUTE", "DANAS", "TODAY"));
+  }
+
   async function loadRichTodaySummary() {
-    const card = prepareTodayCard(), user = window.currentUser; if (!card || !user) return;
+    const user = window.currentUser; if (!user) return;
     try {
       const records = typeof window.getUserRecords === "function" ? await window.getUserRecords(user.uid) : await window.WorktimeStore.getAll(user.uid);
-      const n = new Date(), today = getDayRecords(records, n.getFullYear(), n.getMonth(), n.getDate());
-      renderDaySummary(card, today, txt("HEUTE", "DANAS", "TODAY"));
+      renderRichTodaySummaryFromRecords(records);
     } catch (e) { console.error("Rich today summary:", e) }
   }
 
   function installTodaySummary() {
     window.loadTodaySummary = loadRichTodaySummary;
+    window.refreshTodaySummaryFromRecords = renderRichTodaySummaryFromRecords;
     setTimeout(loadRichTodaySummary, 250);
   }
 

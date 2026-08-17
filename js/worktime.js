@@ -7,6 +7,7 @@ let currentWorkStateType = "";
 let assignedProjectOptions = null;
 let assignedProjectLoadPromise = null;
 let assignedProjectUserId = null;
+let workStateRevision = 0;
 
 function isActiveWorkType(type) {
     return type === "START" || type === "PAUSE" || type === "ENDE_PAUSE";
@@ -124,6 +125,29 @@ async function loadAssignedProjectOptions(force = false) {
     }
 }
 
+function invalidateAssignedProjectOptions() {
+    assignedProjectOptions = null;
+    assignedProjectLoadPromise = null;
+}
+
+window.invalidateAssignedProjectOptions = invalidateAssignedProjectOptions;
+
+async function getActiveProjectSnapshot() {
+    const options = await loadAssignedProjectOptions();
+    const activeReference = window.currentUserData?.activeProject || "";
+    const activeCompany = window.currentUserData?.activeProjectCompanyKey || "";
+
+    return options.find(project =>
+        project.projectReference === activeReference &&
+        (!activeCompany || project.companyKey === activeCompany)
+    ) || options.find(project => project.projectReference === activeReference) || null;
+}
+
+function useGpsForCurrentUser() {
+    const userData = window.currentUserData || {};
+    return userData.createdManually === true || userData.useGps === true;
+}
+
 async function changeActiveProject(projectKey) {
     const selected = (assignedProjectOptions || []).find(project => project.projectKey === projectKey);
     if (!selected || !window.currentUser?.uid) return;
@@ -169,8 +193,9 @@ function appendProjectDisplay(userInfo, projectReference, projectName, projectPo
         const gpsStatus = document.createElement("span");
         gpsStatus.id = "gpsStatus";
         gpsStatus.className = "user-project-gps-status";
-        gpsStatus.textContent = "📍 🔴";
-        gpsStatus.setAttribute("aria-label", "GPS off");
+        const gpsEnabled = useGpsForCurrentUser();
+        gpsStatus.textContent = gpsEnabled ? "📍 🟢" : "📍 🔴";
+        gpsStatus.setAttribute("aria-label", gpsEnabled ? "GPS on" : "GPS off");
 
         locationRow.append(address, gpsStatus);
         container.appendChild(locationRow);
@@ -257,7 +282,7 @@ function updateUserStateText(type) {
     let stateText = "";
     if (currentWorkStateType === "START" || currentWorkStateType === "ENDE_PAUSE") stateText = "🟢 ArbaitZeit";
     else if (currentWorkStateType === "PAUSE") stateText = "🟡 PAUZA";
-    else if (currentWorkStateType === "STOP") stateText = "🔴 STOP";
+    // STOP is already represented by the main START/STOP controls; keep the header clean.
 
     userInfo.replaceChildren();
     const identity = document.createElement("div");
@@ -403,7 +428,16 @@ function latestSession(records) {
 }
 
 async function syncStateFromServer(userId) {
+    const revisionAtStart = workStateRevision;
     const records = await getUserRecords(userId);
+
+    // A newer local action (or an action still being saved) wins over an in-flight read.
+    if (
+        revisionAtStart !== workStateRevision ||
+        workActionPending ||
+        reisezeitActionPending
+    ) return records;
+
     const lastWork = [...records].reverse().find(record =>
         ["START", "STOP", "PAUSE", "ENDE_PAUSE"].includes(record.type)
     ) || null;
@@ -422,6 +456,32 @@ async function syncStateFromServer(userId) {
 
     return records;
 }
+
+async function refreshMainAppState() {
+    const userId = window.currentUser?.uid;
+    if (!userId) return;
+
+    const revisionAtStart = workStateRevision;
+    try {
+        const records = await syncStateFromServer(userId);
+        if (
+            revisionAtStart === workStateRevision &&
+            !workActionPending &&
+            !reisezeitActionPending
+        ) {
+            if (typeof window.refreshTodaySummaryFromRecords === "function") {
+                window.refreshTodaySummaryFromRecords(records);
+            } else if (typeof window.loadTodaySummary === "function") {
+                // Early-login fallback before the richer renderer is installed.
+                await window.loadTodaySummary();
+            }
+        }
+    } catch (error) {
+        console.error("Main app state refresh failed:", error);
+    }
+}
+
+window.refreshMainAppState = refreshMainAppState;
 
 async function checkPauseState(userId) {
     try {
@@ -660,6 +720,7 @@ async function addRecord(type, pauseMinutes = null) {
     }
 
     workActionPending = true;
+    workStateRevision += 1;
     updateWorkButtons();
 
     const userId = user.uid;
@@ -685,46 +746,65 @@ async function addRecord(type, pauseMinutes = null) {
 
             let location = null;
             let address = null;
+            let locationSource = null;
+            let projectKey = null;
+            let projectReference = window.currentUserData?.activeProject || null;
+            let projectCompanyKey = window.currentUserData?.activeProjectCompanyKey || null;
 
             if (type === "START" || type === "STOP") {
-                try {
-                    const position = await new Promise((resolve, reject) => {
-                        navigator.geolocation.getCurrentPosition(
-                            resolve,
-                            reject,
-                            {
-                                enableHighAccuracy: true,
-                                timeout: 10000,
-                                maximumAge: 0
-                            }
-                        );
-                    });
-
-                    location = {
-                        latitude: position.coords.latitude,
-                        longitude: position.coords.longitude,
-                        accuracy: position.coords.accuracy
-                    };
-
-                    // Ako reverse geocode zakaže, GPS zapis ipak ostaje valjan.
+                if (useGpsForCurrentUser()) {
+                    locationSource = "gps";
                     try {
-                        address = await getAddressFromCoordinates(
-                            location.latitude,
-                            location.longitude
-                        );
-                    } catch (addressError) {
-                        console.warn(
-                            "Adresa nije dohvaćena, spremam GPS bez adrese:",
-                            addressError
-                        );
-                        address = null;
-                    }
+                        const position = await new Promise((resolve, reject) => {
+                            navigator.geolocation.getCurrentPosition(
+                                resolve,
+                                reject,
+                                {
+                                    enableHighAccuracy: true,
+                                    timeout: 10000,
+                                    maximumAge: 0
+                                }
+                            );
+                        });
 
-                } catch (error) {
-                    console.error("GPS greška:", error);
-                    setStatus("Nije moguće dobiti GPS lokaciju.", true);
-                    alert("Nije moguće dobiti GPS lokaciju. Provjeri dozvolu za lokaciju.");
-                    return;
+                        location = {
+                            latitude: position.coords.latitude,
+                            longitude: position.coords.longitude,
+                            accuracy: position.coords.accuracy
+                        };
+
+                        // If reverse geocoding fails, the mandatory GPS measurement is still valid.
+                        try {
+                            address = await getAddressFromCoordinates(
+                                location.latitude,
+                                location.longitude
+                            );
+                        } catch (addressError) {
+                            console.warn("Address lookup failed; storing GPS measurement without address:", addressError);
+                            address = null;
+                        }
+                    } catch (error) {
+                        console.error("GPS error:", error);
+                        setStatus("Nije moguće dobiti GPS lokaciju.", true);
+                        alert("Nije moguće dobiti GPS lokaciju. Provjeri dozvolu za lokaciju.");
+                        return;
+                    }
+                } else {
+                    locationSource = "project";
+                    const project = await getActiveProjectSnapshot();
+                    projectKey = project?.projectKey || null;
+                    projectReference = project?.projectReference || projectReference;
+                    projectCompanyKey = project?.companyKey || projectCompanyKey;
+                    address = project?.location || null;
+
+                    if (!address) {
+                        const message = typeof t === "function"
+                            ? t("projectAddressMissingForWork")
+                            : "Active project has no address.";
+                        setStatus(message, true);
+                        alert(message);
+                        return;
+                    }
                 }
             }
 
@@ -737,7 +817,11 @@ const record = {
     pauseMinutes,
     timestamp,
     location,
-    address
+    address,
+    locationSource,
+    projectKey,
+    projectReference,
+    projectCompanyKey
 };
 
 setStatus("Spremam na server...");
@@ -852,6 +936,7 @@ if (!reisezeitActive && pauseActive) {
 }
 
 reisezeitActionPending = true;
+    workStateRevision += 1;
 
     updateReisezeitButton();
     const type = reisezeitActive ? "REISE_STOP" : "REISE_START";

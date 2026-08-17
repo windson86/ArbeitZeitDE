@@ -267,6 +267,9 @@ async function saveSetupPermissions() {
 
 function closeSetup() {
     document.getElementById("setupModal").style.display = "none";
+    if (typeof window.refreshMainAppState === "function") {
+        void window.refreshMainAppState();
+    }
 }
 
 

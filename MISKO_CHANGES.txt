@@ -3,7 +3,20 @@ Changes made on the user's uploaded EA project:
 - PROJECTS admin button/modal/module.
 - Programer: all companies. Editor: assigned company only.
 - Project fields: name, projectNumber, location, startDate, optional endDate.
-- projectReference = companyId-projectNumber.
+- projectReference = companyId.projectNumber.
 - projectNumber unique per company.
 - TODAY/day detail sessions newest -> oldest; original session numbering retained.
 - PROJECTS permission key: projectManagement.
+
+EA UI/GPS package (2026-08-17):
+- Day summary is fully newest-first inside each session; Departure is rendered first.
+- Departure label shows worked session hours as localized decimal (calculation remains in ms).
+- Header STOP text removed; active work/pause status remains.
+- Shared cream/contrast form design for New/Edit User and reusable New Project/Position/Company forms.
+- New Project uses worldwide Photon/OpenStreetMap address search with manual-entry fallback.
+- Project stores readable location plus structured address text fields; no project lat/lon is stored.
+- Google/non-manual users can toggle useGps; preference is loaded from current user profile.
+- Manual users are forced to GPS; their toggle is not available.
+- START/STOP uses project address when useGps=false, GPS when true/mandatory, and stores locationSource.
+- Added central refreshMainAppState() for controlled resync on return from major modals.
+- Added protection so older in-flight state reads do not overwrite a newer local work action.

@@ -451,7 +451,8 @@ async function saveNewUser() {
 
             preferredLanguage: "de",
 
-            createdManually: true
+            createdManually: true,
+            useGps: true
         };
 
         const saveResponse = await fetch(

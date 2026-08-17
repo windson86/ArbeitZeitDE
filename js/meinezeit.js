@@ -497,10 +497,9 @@ async function saveWorktimeEdit() {
         if (message) message.textContent = t("timeEditSaved");
 
         if (window.currentUser.uid === timeCalendarUserId) {
-            if (typeof window.checkPauseState === "function") {
-                await window.checkPauseState(timeCalendarUserId);
-            }
-            if (typeof window.checkWorkState === "function") {
+            if (typeof window.refreshMainAppState === "function") {
+                await window.refreshMainAppState();
+            } else if (typeof window.checkWorkState === "function") {
                 await window.checkWorkState(timeCalendarUserId);
             }
             if (typeof window.loadTodaySummary === "function") {
@@ -568,6 +567,9 @@ function closeTimeCalendar() {
     closeWorktimeEdit();
     const modal = document.getElementById("timeCalendarModal");
     if (modal) modal.style.display = "none";
+    if (typeof window.refreshMainAppState === "function") {
+        void window.refreshMainAppState();
+    }
 }
 
 async function changeTimeCalendarMonth(direction) {

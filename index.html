@@ -35,7 +35,7 @@
     <div class="app">
 
         <div class="app-header">
-            <button type="button" id="gpsModeButton" class="gps-mode-button" title="GPS" onclick="toggleGpsMode()">
+            <button type="button" id="gpsModeButton" class="gps-mode-button" title="GPS" style="visibility:hidden" onclick="toggleGpsMode()">
                 <span class="gps-icon">🛰️</span>
             </button>
 
@@ -108,7 +108,6 @@
                 </thead>
                 <tbody id="records"></tbody>
             </table>
-             <div class="version">1.0.x</div>
         </div>
     </div>
 
@@ -164,12 +163,32 @@
 
     <div id="userEditModal" class="user-modal">
         <div class="user-modal-content">
-            <h2>UREĐIVANJE KORISNIKA</h2>
+            <div class="ea-user-form-heading">
+                <h2>UREĐIVANJE KORISNIKA</h2>
+                <button type="button" class="ea-form-x" onclick="closeUserEdit()" aria-label="Close">×</button>
+            </div>
             <button type="button" id="addUserParameterButton" onclick="addUserParameter()">+</button>
             <div id="userEditFields"></div>
             <div class="user-edit-buttons">
                 <button type="button" id="closeUserEditButton" onclick="closeUserEdit()">ZATVORI</button>
                 <button type="button" id="saveUserEditButton" onclick="saveUser()">SPREMI</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="eaFormModal" class="user-modal ea-form-modal">
+        <div class="user-modal-content ea-form-panel">
+            <div class="ea-form-heading">
+                <div>
+                    <h2 id="eaFormTitle"></h2>
+                    <div id="eaFormSubtitle" class="ea-form-subtitle"></div>
+                </div>
+                <button type="button" id="eaFormXButton" class="ea-form-x" aria-label="Close">×</button>
+            </div>
+            <form id="eaFormBody" class="ea-form-body" onsubmit="return false;"></form>
+            <div class="ea-form-actions">
+                <button type="button" id="eaFormCloseButton" class="ea-form-cancel">ZATVORI</button>
+                <button type="button" id="eaFormSaveButton" class="ea-form-save">SPREMI</button>
             </div>
         </div>
     </div>
@@ -230,6 +249,7 @@
 
     <script src="languages.js"></script>
     <script src="js/config.js"></script>
+    <script src="js/ea-forms.js"></script>
     <script src="js/worktime-store.js"></script>
     <script src="js/worktime.js"></script>
     <script src="js/setup.js"></script>

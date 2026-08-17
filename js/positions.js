@@ -197,19 +197,39 @@ async function loadCompanies() {
 
 async function addCompany() {
     if (window.currentUserRole !== "programer") return;
+    if (typeof window.openEaForm !== "function") return;
 
-    const name = prompt(positionText("newCompanyPrompt", "Company name:"));
-    if (!name || !name.trim()) return;
+    const values = await window.openEaForm({
+        title: positionText("newCompanyTitle", "NEW COMPANY"),
+        subtitle: positionText("newCompanySubtitle", "Create a company and its default positions."),
+        saveText: positionText("saveCompanyButton", "SAVE COMPANY"),
+        cancelText: positionText("closePositionManagementButton", "CLOSE"),
+        fields: [
+            {
+                name: "name",
+                label: positionText("companyNameLabel", "Company name"),
+                required: true,
+                autocomplete: "organization"
+            },
+            {
+                name: "companyId",
+                label: positionText("companyIdLabel", "Company ID"),
+                required: true,
+                placeholder: "EK",
+                maxLength: 12,
+                pattern: "[A-Za-z0-9]+",
+                hint: positionText("companyIdHint", "A-Z and 0-9 only; used in project references.")
+            }
+        ]
+    });
 
-    const companyName = name.trim();
+    if (!values) return;
+
+    const companyName = values.name.trim();
     const companyKey = companyKeyFromName(companyName);
-
+    const companyId = values.companyId.trim().toUpperCase();
     if (!companyKey) return;
 
-    const idInput = prompt(positionText("newCompanyIdPrompt", "Company ID (e.g. EK):"));
-    if (!idInput || !idInput.trim()) return;
-
-    const companyId = idInput.trim().toUpperCase();
     if (!/^[A-Z0-9]+$/.test(companyId)) {
         alert(positionText("companyIdInvalid", "Company ID may contain only A-Z and 0-9."));
         return;
@@ -364,20 +384,34 @@ function renderPositionRow(positionKey, positionName) {
     list.appendChild(row);
 }
 
-function addPosition() {
+async function addPosition() {
     if (!window.selectedCompanyKey) return;
+    if (typeof window.openEaForm !== "function") return;
 
-    const name = prompt(positionText("newPositionPrompt", "Position name:"));
-    if (!name || !name.trim()) return;
+    const values = await window.openEaForm({
+        title: positionText("newPositionTitle", "NEW POSITION"),
+        subtitle: window.selectedCompanyName || "",
+        saveText: positionText("savePositionButton", "SAVE POSITION"),
+        cancelText: positionText("closePositionManagementButton", "CLOSE"),
+        fields: [
+            {
+                name: "name",
+                label: positionText("positionNameLabel", "Position name"),
+                required: true
+            }
+        ]
+    });
 
-    const positionName = name.trim();
+    if (!values) return;
+
+    const positionName = values.name.trim();
     let key = companyKeyFromName(positionName);
 
     if (!key || key === "user" || key === "editor") {
         key = `position_${Date.now()}`;
     }
 
-    saveSinglePosition(key, positionName, true);
+    await saveSinglePosition(key, positionName, true);
 }
 
 async function saveSinglePosition(positionKey, positionName, reload = false) {
@@ -468,4 +502,8 @@ function closePositionManagement() {
     window.selectedCompanyKey = null;
     window.selectedCompanyName = null;
     removePositionBackButton();
+
+    if (typeof window.refreshMainAppState === "function") {
+        void window.refreshMainAppState();
+    }
 }
