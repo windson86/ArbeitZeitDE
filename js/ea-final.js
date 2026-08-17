@@ -84,9 +84,16 @@
   }
 
   function reorderMainActions() {
-    const wrap = document.querySelector(".work-buttons"), start = document.getElementById("startButton"), pause = document.getElementById("pauseButton"), stop = document.getElementById("stopButton");
-    if (wrap && start && pause && stop) wrap.append(start, pause, stop);
-  }
+    const wrap = document.querySelector(".work-buttons"),
+        start = document.getElementById("startButton"),
+        pause = document.getElementById("pauseButton"),
+        stop = document.getElementById("stopButton"),
+        reisezeit = document.getElementById("reisezeitButton");
+
+    if (wrap && start && pause && stop && reisezeit) {
+        wrap.append(start, pause, stop, reisezeit);
+    }
+}
 
   function getDayRecords(records, year, month, day) {
     const from = new Date(year, month, day, 0, 0, 0, 0).getTime(), to = new Date(year, month, day + 1, 0, 0, 0, 0).getTime();
