@@ -1,9 +1,0 @@
-Changes made on the user's uploaded EA project:
-- New company: mandatory unique companyId (A-Z/0-9).
-- PROJECTS admin button/modal/module.
-- Programer: all companies. Editor: assigned company only.
-- Project fields: name, projectNumber, location, startDate, optional endDate.
-- projectReference = companyId-projectNumber.
-- projectNumber unique per company.
-- TODAY/day detail sessions newest -> oldest; original session numbering retained.
-- PROJECTS permission key: projectManagement.

@@ -970,3 +970,23 @@ th { background: #eee; }
 .user-info .user-work-state {
     margin-top: 3px;
 }
+.user-info .user-project-select {
+    width: auto;
+    max-width: min(78vw, 360px);
+    margin: 0;
+    padding: 2px 24px 2px 6px;
+    border: 1px solid #cfc7b9;
+    border-radius: 7px;
+    background: #fffdf8;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.35;
+    vertical-align: middle;
+}
+.user-info .user-project-select:disabled {
+    opacity: .65;
+}
+.user-info .user-project-position {
+    white-space: nowrap;
+}

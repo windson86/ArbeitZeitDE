@@ -1,8 +1,10 @@
 let pauseActive = false;
 let workActive = false;
 let workActionPending = false;
-let reisezeitActive = false;
-let reisezeitActionPending = false;
+let currentWorkStateType = "";
+let assignedProjectOptions = null;
+let assignedProjectLoadPromise = null;
+let assignedProjectUserId = null;
 
 function isActiveWorkType(type) {
     return type === "START" || type === "PAUSE" || type === "ENDE_PAUSE";
@@ -35,24 +37,177 @@ function updateWorkButtons() {
     stopButton.disabled = workActionPending;
 }
 
-function updateReisezeitButton() {
-    const button = document.getElementById("reisezeitButton");
-    if (!button) return;
-    button.disabled = reisezeitActionPending;
-    button.classList.toggle("active", reisezeitActive);
-    button.textContent = reisezeitActive ? "🏁 REISEZEIT ENDE" : "🚗 REISEZEIT";
-}
-
 function updatePauseButtonText() {
     const pauseButton = document.getElementById("pauseButton");
     if (!pauseButton) return;
     pauseButton.textContent = pauseActive ? "⏹ ENDE PAUSE" : "🟠 PAUZA";
 }
 
+function normalizeProjectCompanyValue(value) {
+    return String(value || "").trim().toLowerCase();
+}
+
+async function resolveCurrentUserCompanyKey() {
+    const userData = window.currentUserData || {};
+    if (userData.activeProjectCompanyKey) return userData.activeProjectCompanyKey;
+    if (!userData.company) return null;
+
+    const response = await fetch(`${FIREBASE_URL}/companies.json`);
+    if (!response.ok) throw new Error("Companies could not be loaded.");
+
+    const companies = await response.json() || {};
+    const wanted = normalizeProjectCompanyValue(userData.company);
+    const match = Object.entries(companies).find(([key, company]) =>
+        [key, company?.name, company?.value, company?.companyId]
+            .filter(Boolean)
+            .some(value => normalizeProjectCompanyValue(value) === wanted)
+    );
+
+    return match?.[0] || null;
+}
+
+async function loadAssignedProjectOptions(force = false) {
+    if (window.currentUserRole !== "user" || !window.currentUser?.uid) return [];
+
+    const currentUid = window.currentUser.uid;
+    if (assignedProjectUserId !== currentUid) {
+        assignedProjectUserId = currentUid;
+        assignedProjectOptions = null;
+        assignedProjectLoadPromise = null;
+    }
+
+    if (!force && Array.isArray(assignedProjectOptions)) return assignedProjectOptions;
+    if (!force && assignedProjectLoadPromise) return assignedProjectLoadPromise;
+
+    assignedProjectLoadPromise = (async () => {
+        const companyKey = await resolveCurrentUserCompanyKey();
+        if (!companyKey) return [];
+
+        const response = await fetch(`${FIREBASE_URL}/companies/${encodeURIComponent(companyKey)}/projects.json`);
+        if (!response.ok) throw new Error("Projects could not be loaded.");
+
+        const projects = await response.json() || {};
+        const uid = window.currentUser.uid;
+
+        return Object.entries(projects)
+            .filter(([, project]) => project?.assignments?.[uid])
+            .map(([projectKey, project]) => {
+                const assignment = project.assignments[uid] || {};
+                return {
+                    companyKey,
+                    projectKey,
+                    projectReference: project.projectReference || projectKey,
+                    projectName: project.name || "",
+                    positionKey: assignment.positionKey || "",
+                    positionName: assignment.positionName || assignment.positionKey || ""
+                };
+            })
+            .sort((a, b) => String(a.projectReference).localeCompare(String(b.projectReference), undefined, { numeric: true }));
+    })();
+
+    try {
+        assignedProjectOptions = await assignedProjectLoadPromise;
+        return assignedProjectOptions;
+    } finally {
+        assignedProjectLoadPromise = null;
+    }
+}
+
+async function changeActiveProject(projectKey) {
+    const selected = (assignedProjectOptions || []).find(project => project.projectKey === projectKey);
+    if (!selected || !window.currentUser?.uid) return;
+
+    const updates = {
+        activeProject: selected.projectReference,
+        activeProjectName: selected.projectName,
+        projectPosition: selected.positionKey,
+        projectPositionName: selected.positionName,
+        activeProjectCompanyKey: selected.companyKey
+    };
+
+    const response = await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(window.currentUser.uid)}.json`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates)
+    });
+
+    if (!response.ok) throw new Error("Active project could not be saved.");
+
+    window.currentUserData = {
+        ...(window.currentUserData || {}),
+        ...updates
+    };
+
+    updateUserStateText(currentWorkStateType);
+}
+
+function appendProjectDisplay(userInfo, projectReference, projectName, projectPosition) {
+    const projectMain = [projectReference, projectName].filter(Boolean).join(" · ");
+    const projectLine = [projectMain, projectPosition].filter(Boolean).join(" · ");
+    if (!projectLine) return;
+
+    const project = document.createElement("div");
+    project.className = "user-project-info";
+
+    if (window.currentUserRole !== "user") {
+        project.textContent = projectLine;
+        userInfo.appendChild(project);
+        return;
+    }
+
+    const options = assignedProjectOptions;
+    if (!Array.isArray(options)) {
+        project.textContent = projectLine;
+        userInfo.appendChild(project);
+        void loadAssignedProjectOptions()
+            .then(() => updateUserStateText(currentWorkStateType))
+            .catch(error => console.error("Assigned projects load failed:", error));
+        return;
+    }
+
+    if (options.length <= 1) {
+        project.textContent = projectLine;
+        userInfo.appendChild(project);
+        return;
+    }
+
+    const select = document.createElement("select");
+    select.className = "user-project-select";
+    select.setAttribute("aria-label", "Active project");
+
+    options.forEach(optionData => {
+        const option = document.createElement("option");
+        option.value = optionData.projectKey;
+        option.textContent = [optionData.projectReference, optionData.projectName].filter(Boolean).join(" · ");
+        if (optionData.projectReference === projectReference) option.selected = true;
+        select.appendChild(option);
+    });
+
+    const position = document.createElement("span");
+    position.className = "user-project-position";
+    position.textContent = projectPosition ? ` · ${projectPosition}` : "";
+
+    select.onchange = async () => {
+        select.disabled = true;
+        try {
+            await changeActiveProject(select.value);
+        } catch (error) {
+            console.error("Active project change failed:", error);
+            alert("Projekt konnte nicht gewechselt werden.");
+            updateUserStateText(currentWorkStateType);
+        }
+    };
+
+    project.append(select, position);
+    userInfo.appendChild(project);
+}
+
 function updateUserStateText(type) {
     const userInfo = document.getElementById("userInfo");
     const user = window.currentUser;
     if (!userInfo || !user) return;
+
+    currentWorkStateType = type || currentWorkStateType || "";
 
     const name =
         window.currentUserData?.displayName ||
@@ -67,27 +222,22 @@ function updateUserStateText(type) {
     const companyName = window.currentUserData?.companyDisplayName || "";
     const projectReference = window.currentUserData?.activeProject || "";
     const projectName = window.currentUserData?.activeProjectName || "";
-   const projectPosition = window.currentUserData?.projectPositionName || window.currentUserData?.projectPosition || "";
+    const projectPosition = window.currentUserData?.projectPositionName || window.currentUserData?.projectPosition || "";
 
     const identityLine = [name, companyName].filter(Boolean).join(" · ");
-    const projectMain = [projectReference, projectName].filter(Boolean).join(" · ");
-    const projectLine = [projectMain, projectPosition].filter(Boolean).join(" · ");
 
     let stateText = "";
-    if (type === "START" || type === "ENDE_PAUSE") stateText = "🟢 ArbaitZeit";
-    else if (type === "PAUSE") stateText = "🟡 PAUZA";
-    else if (type === "STOP") stateText = "🔴 STOP";
+    if (currentWorkStateType === "START" || currentWorkStateType === "ENDE_PAUSE") stateText = "🟢 ArbaitZeit";
+    else if (currentWorkStateType === "PAUSE") stateText = "🟡 PAUZA";
+    else if (currentWorkStateType === "STOP") stateText = "🔴 STOP";
 
     userInfo.replaceChildren();
     const identity = document.createElement("div");
     identity.textContent = identityLine;
     userInfo.appendChild(identity);
-    if (projectLine) {
-        const project = document.createElement("div");
-        project.className = "user-project-info";
-        project.textContent = projectLine;
-        userInfo.appendChild(project);
-    }
+
+    appendProjectDisplay(userInfo, projectReference, projectName, projectPosition);
+
     if (stateText) {
         const state = document.createElement("div");
         state.className = "user-work-state";
@@ -227,19 +377,13 @@ function latestSession(records) {
 async function syncStateFromServer(userId) {
     const records = await getUserRecords(userId);
     const last = latestRecord(records);
-    const lastWork = [...records].reverse().find(record => ["START", "STOP", "PAUSE", "ENDE_PAUSE"].includes(record.type)) || null;
 
-    workActive = !!lastWork && isActiveWorkType(lastWork.type);
-    pauseActive = !!lastWork && lastWork.type === "PAUSE";
+    workActive = !!last && isActiveWorkType(last.type);
+    pauseActive = !!last && last.type === "PAUSE";
 
-    const lastReiseStart = [...records].reverse().find(record => record.type === "REISE_START");
-    const lastReiseStop = [...records].reverse().find(record => record.type === "REISE_STOP");
-    reisezeitActive = !!lastReiseStart && (!lastReiseStop || Number(lastReiseStart.timestamp) > Number(lastReiseStop.timestamp));
-
-    if (lastWork) updateUserStateText(lastWork.type);
+    if (last) updateUserStateText(last.type);
     updateWorkButtons();
     updatePauseButtonText();
-    updateReisezeitButton();
 
     return records;
 }
@@ -273,14 +417,12 @@ async function loadTodaySummary() {
     const arrivalElement = document.getElementById("todayArrival");
     const pauseElement = document.getElementById("todayPause");
     const departureElement = document.getElementById("todayDeparture");
-    const reisezeitElement = document.getElementById("todayReisezeit");
 
-    if (!arrivalElement || !pauseElement || !departureElement || !reisezeitElement) return;
+    if (!arrivalElement || !pauseElement || !departureElement) return;
 
     arrivalElement.textContent = "—";
     pauseElement.textContent = "—";
     departureElement.textContent = "—";
-    reisezeitElement.textContent = "—";
 
     const user = window.currentUser;
     if (!user) return;
@@ -302,25 +444,11 @@ async function loadTodaySummary() {
         const arrivals = [];
         const departures = [];
         const pauses = [];
-        const reisezeiten = [];
 
         let sessionActive = false;
-        let reiseStart = null;
         let pauseStart = null;
 
         for (const record of todayRecords) {
-            if (record.type === "REISE_START") {
-                reiseStart = record;
-                continue;
-            }
-
-            if (record.type === "REISE_STOP" && reiseStart) {
-                const durationMinutes = Math.round((Number(record.timestamp) - Number(reiseStart.timestamp)) / 60000);
-                reisezeiten.push(`${formatTodayTime(reiseStart.timestamp)} (${durationMinutes} min)`);
-                reiseStart = null;
-                continue;
-            }
-
             if (record.type === "START") {
                 arrivals.push(formatTodayTime(record.timestamp));
                 sessionActive = true;
@@ -367,9 +495,6 @@ async function loadTodaySummary() {
         if (pauseStart) {
             pauses.push(`${formatTodayTime(pauseStart.timestamp)} (…)`);
         }
-        if (reiseStart) {
-            reisezeiten.push(`${formatTodayTime(reiseStart.timestamp)} (…)`);
-        }
 
         if (arrivals.length) {
             arrivalElement.textContent = arrivals.join(", ");
@@ -377,10 +502,6 @@ async function loadTodaySummary() {
 
         if (pauses.length) {
             pauseElement.textContent = pauses.join(", ");
-        }
-
-        if (reisezeiten.length) {
-            reisezeitElement.textContent = reisezeiten.join(", ");
         }
 
         if (departures.length) {
@@ -622,43 +743,6 @@ async function addRecord(type, pauseMinutes = null) {
     }
 }
 
-async function toggleReisezeit() {
-    const user = window.currentUser;
-    if (!user || reisezeitActionPending) return;
-
-    reisezeitActionPending = true;
-    updateReisezeitButton();
-    const type = reisezeitActive ? "REISE_STOP" : "REISE_START";
-
-    try {
-        const now = new Date();
-        const record = {
-            userId: user.uid,
-            dateTime: `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
-            type,
-            pauseMinutes: null,
-            timestamp: now.getTime(),
-            location: null,
-            address: null
-        };
-
-        const saveAction = async () => saveWorktimeRecord(user.uid, record);
-        if (typeof processing === "function") await processing(type === "REISE_START" ? "Reisezeit starten..." : "Reisezeit beenden...", saveAction);
-        else await saveAction();
-
-        reisezeitActive = type === "REISE_START";
-        updateReisezeitButton();
-        await loadTodaySummary();
-        if (typeof loadMemory === "function") await loadMemory();
-    } catch (error) {
-        console.error("Reisezeit error:", error);
-        alert("Reisezeit konnte nicht gespeichert werden.");
-    } finally {
-        reisezeitActionPending = false;
-        updateReisezeitButton();
-    }
-}
-
 function togglePause() {
     if (workActionPending) return;
 
@@ -730,15 +814,6 @@ function appendRecord(record, allRecords) {
         record.type === "START" ? "🟢 START" :
         record.type === "STOP" ? "🔴 STOP" :
         record.type || "";
-
-    if (record.type === "REISE_START") typeCell.textContent = "🚗 Reisezeit Start";
-    if (record.type === "REISE_STOP") {
-        const startRecord = allRecords.filter(r => r.type === "REISE_START" && Number(r.timestamp) < Number(record.timestamp)).sort((a,b) => Number(b.timestamp)-Number(a.timestamp))[0];
-        if (startRecord) {
-            const totalMinutes = Math.floor((Number(record.timestamp) - Number(startRecord.timestamp)) / 60000);
-            typeCell.textContent = `🚗 Reisezeit ${Math.floor(totalMinutes / 60)}:${String(totalMinutes % 60).padStart(2, "0")}`;
-        }
-    }
 
     if (record.type === "ENDE_PAUSE") {
         const pauseRecord = allRecords
