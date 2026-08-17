@@ -1482,10 +1482,10 @@ th {
     width: auto;
     max-width: min(78vw, 360px);
     margin: 0;
-    padding: 2px 24px 2px 6px;
-    border: 1px solid #cfc7b9;
-    border-radius: 7px;
-    background: #fffdf8;
+    padding: 5px 28px 5px 9px;
+    border: 2px solid #222;
+    border-radius: 8px;
+    background: #f7f0df;
     color: inherit;
     font: inherit;
     font-weight: 600;
@@ -1498,6 +1498,32 @@ th {
 }
 
 .user-info .user-project-position {
+    white-space: nowrap;
+}
+
+.user-info .user-project-location-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: min(100%, 520px);
+    margin: 4px auto 0;
+    padding: 0 2px;
+    box-sizing: border-box;
+    font-size: 0.88em;
+    color: #666;
+}
+
+.user-info .user-project-location {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.user-info .user-project-gps-status {
+    flex: 0 0 auto;
     white-space: nowrap;
 }
 

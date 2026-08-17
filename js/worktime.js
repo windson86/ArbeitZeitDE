@@ -108,6 +108,7 @@ async function loadAssignedProjectOptions(force = false) {
                     projectKey,
                     projectReference: project.projectReference || projectKey,
                     projectName: project.name || "",
+                    location: project.location || "",
                     positionKey: assignment.positionKey || "",
                     positionName: assignment.positionName || assignment.positionKey || ""
                 };
@@ -156,6 +157,24 @@ function appendProjectDisplay(userInfo, projectReference, projectName, projectPo
     const projectLine = [projectMain, projectPosition].filter(Boolean).join(" · ");
     if (!projectLine) return;
 
+    const appendLocationLine = (container, location) => {
+        if (!location) return;
+        const locationRow = document.createElement("div");
+        locationRow.className = "user-project-location-row";
+
+        const address = document.createElement("span");
+        address.className = "user-project-location";
+        address.textContent = location;
+
+        const gpsStatus = document.createElement("span");
+        gpsStatus.className = "user-project-gps-status";
+        gpsStatus.textContent = "📍 🔴";
+        gpsStatus.setAttribute("aria-label", "GPS off");
+
+        locationRow.append(address, gpsStatus);
+        container.appendChild(locationRow);
+    };
+
     const project = document.createElement("div");
     project.className = "user-project-info";
 
@@ -171,6 +190,7 @@ function appendProjectDisplay(userInfo, projectReference, projectName, projectPo
 
     if (options.length <= 1) {
         project.textContent = projectLine;
+        appendLocationLine(project, options[0]?.location || "");
         userInfo.appendChild(project);
         return;
     }
@@ -202,7 +222,10 @@ function appendProjectDisplay(userInfo, projectReference, projectName, projectPo
         }
     };
 
+    const selectedProject = options.find(option => option.projectReference === projectReference);
+
     project.append(select, position);
+    appendLocationLine(project, selectedProject?.location || "");
     userInfo.appendChild(project);
 }
 
