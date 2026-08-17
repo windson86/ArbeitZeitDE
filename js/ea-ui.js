@@ -40,6 +40,26 @@
         return await response.json();
     }
 
+        async function saveUserGpsPreference(uid, useGps) {
+    if (!uid) return;
+
+    const response = await fetch(`${FIREBASE_URL}/users/${uid}.json`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            useGps: useGps
+        })
+    });
+
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
+}
+window.saveUserGpsPreference = saveUserGpsPreference;
+
+
     async function getCompanies() {
         return await fetchJson(`${FIREBASE_URL}/companies.json`) || {};
     }
@@ -765,11 +785,26 @@
 
 let useGps = false;
 
-function toggleGpsMode() {
+async function toggleGpsMode() {
+    const uid = window.currentUser?.uid;
+
+    if (!uid) {
+        console.error("GPS: nema prijavljenog korisnika.");
+        return;
+    }
+
     useGps = !useGps;
 
     const gpsStatus = document.getElementById("gpsStatus");
-    if (!gpsStatus) return;
 
-    gpsStatus.textContent = useGps ? "📍 🟢" : "📍 🔴";
+    if (gpsStatus) {
+        gpsStatus.textContent = useGps ? "📍 🟢" : "📍 🔴";
+    }
+
+    try {
+        await window.saveUserGpsPreference(uid, useGps);
+        console.log("GPS preference saved:", useGps);
+    } catch (error) {
+        console.error("GPS preference save error:", error);
+    }
 }
