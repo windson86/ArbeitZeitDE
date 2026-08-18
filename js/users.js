@@ -182,13 +182,16 @@ async function loadUserProjectEditor(uid, user, fields) {
         emptyOption.textContent = userProjectText("userProjectPositionChoose", "Project position");
         positionSelect.appendChild(emptyOption);
 
-            const availablePositions =
+            const projectPositions = project?.positions || {};
+
+const availablePositions =
     Object.keys(projectPositions).length > 0
         ? projectPositions
         : companyPositions;
 
+Object.entries(availablePositions).forEach(([positionKey, positionData]) => {
 
-        const projectPositions = project?.positions || {};
+
        Object.entries(availablePositions).forEach(([positionKey, positionData]) => {
             const option = document.createElement("option");
             option.value = positionKey;
