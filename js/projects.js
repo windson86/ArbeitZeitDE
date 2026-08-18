@@ -208,7 +208,7 @@ async function renderProjectAdministration() {
         addPosition.onclick = () => showProjectPositionSelector(companyPositions, projectPositions);
         const addWorker = document.createElement("button"); addWorker.type = "button"; addWorker.className = "project-primary-action";
         addWorker.textContent = projectText("addProjectWorkerButton", "+ WORKER");
-        addWorker.disabled = !positionEntries.length;
+        addWorker.disabled = !positionEntries.length && !Object.keys(companyPositions).length;
         addWorker.onclick = () => showNewAssignmentEditor(companyPositions, projectPositions, companyUsers, assignments);
         actions.append(addPosition, addWorker); list.appendChild(actions);
 
@@ -320,7 +320,16 @@ function showAssignmentForm(oldUid, assignment, companyPositions, projectPositio
     const title = document.createElement("strong"); title.textContent = assignment ? projectText("editAssignmentTitle", "EDIT ASSIGNMENT") : projectText("addAssignmentTitle", "ADD WORKER");
     const positionLabel = document.createElement("label"); positionLabel.textContent = projectText("projectPositionLabel", "Position");
     const positionSelect = document.createElement("select");
-    Object.entries(projectPositions).forEach(([key, data]) => { const o = document.createElement("option"); o.value = key; o.textContent = data?.value || companyPositions[key]?.value || key; if (key === assignment?.positionKey) o.selected = true; positionSelect.appendChild(o); });
+    const availablePositions = Object.keys(projectPositions || {}).length
+        ? projectPositions
+        : companyPositions;
+    Object.entries(availablePositions).forEach(([key, data]) => {
+        const o = document.createElement("option");
+        o.value = key;
+        o.textContent = data?.value || companyPositions[key]?.value || key;
+        if (key === assignment?.positionKey) o.selected = true;
+        positionSelect.appendChild(o);
+    });
     const workerLabel = document.createElement("label"); workerLabel.textContent = projectText("projectWorkerLabel", "Worker");
     const workerSelect = document.createElement("select");
 
@@ -362,63 +371,298 @@ function editorButtons() {
     wrap.append(cancel, save); return { wrap, cancel, save };
 }
 
-async function saveProjectAssignment(oldUid, oldAssignment, newUid, positionKey, companyPositions, projectPositions, companyUsers) {
-    if (!newUid || !positionKey) return alert(projectText("assignmentRequired", "Choose a worker and position."));
-    const user = Object.fromEntries(companyUsers)[newUid];
-    const positionName = projectPositions[positionKey]?.value || companyPositions[positionKey]?.value || positionKey;
-    if (!user) return alert(projectText("assignmentRequired", "Choose a worker and position."));
-    const now = Date.now();
-    const assignment = { userId: newUid, userName: projectUserName(user, newUid), positionKey, positionName, assignedAt: oldUid === newUid && oldAssignment?.assignedAt ? oldAssignment.assignedAt : now, updatedAt: now, updatedBy: window.currentUser?.uid || null };
-    try {
-        if (oldUid && oldUid !== newUid) {
-            const del = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(oldUid)}.json`, { method: "DELETE" });
-            if (!del.ok) throw new Error("Old assignment delete failed");
-        }
-        const save = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(newUid)}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(assignment) });
-        if (!save.ok) throw new Error("Assignment save failed");
-        // Spremi i trenutno dodijeljeni projekt na korisnika za glavni display.
-        const userProjectUpdate = {
-            activeProject: selectedProjectData?.projectReference || selectedProjectKey,
-            activeProjectName: selectedProjectData?.name || "",
-            projectPosition: positionKey,
-            projectPositionName: positionName,
-            activeProjectCompanyKey: selectedProjectCompanyKey
-        };
-        const userSave = await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(newUid)}.json`, {
-            method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(userProjectUpdate)
-        });
-        if (!userSave.ok) throw new Error("User project assignment save failed");
-        if (oldUid && oldUid !== newUid) {
-            await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(oldUid)}.json`, {
-                method: "PATCH", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    activeProject: null, activeProjectName: null, projectPosition: null,
-                    projectPositionName: null,
 
-                    activeProjectCompanyKey: null
-                })
-            });
+function projectIsActiveForUser(userData, projectKey = selectedProjectKey, projectData = selectedProjectData) {
+    const activeProject = String(userData?.activeProject || "");
+    const reference = String(projectData?.projectReference || projectKey || "");
+    return activeProject === reference || activeProject === String(projectKey || "");
+}
+
+function activeProjectPatch(projectKey, projectData, assignment) {
+    return {
+        activeProject: projectData?.projectReference || projectKey,
+        activeProjectName: projectData?.name || "",
+        projectPosition: assignment?.positionKey || null,
+        projectPositionName: assignment?.positionName || null,
+        activeProjectCompanyKey: selectedProjectCompanyKey
+    };
+}
+
+function emptyActiveProjectPatch() {
+    return {
+        activeProject: null,
+        activeProjectName: null,
+        projectPosition: null,
+        projectPositionName: null,
+        activeProjectCompanyKey: null
+    };
+}
+
+async function getProjectUserData(uid) {
+    const response = await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(uid)}.json`);
+    if (!response.ok) throw new Error("User project data load failed.");
+    return await response.json() || {};
+}
+
+async function patchProjectUserData(uid, updates) {
+    const response = await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(uid)}.json`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates)
+    });
+    if (!response.ok) throw new Error("User project assignment save failed.");
+}
+
+async function findAnotherUserProject(uid, excludedProjectKey = null) {
+    const response = await fetch(
+        `${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects.json`
+    );
+    if (!response.ok) throw new Error("Projects load failed while selecting active project.");
+
+    const projects = await response.json() || {};
+
+    for (const [projectKey, project] of Object.entries(projects)) {
+        if (projectKey === excludedProjectKey) continue;
+
+        const assignment = project?.assignments?.[uid];
+        if (!assignment) continue;
+
+        return {
+            projectKey,
+            project,
+            assignment
+        };
+    }
+
+    return null;
+}
+
+async function syncUserActiveProjectAfterAssignment(uid, assignment) {
+    const userData = await getProjectUserData(uid);
+
+    // First assignment: current project becomes active.
+    if (!userData?.activeProject) {
+        await patchProjectUserData(
+            uid,
+            activeProjectPatch(selectedProjectKey, selectedProjectData, assignment)
+        );
+        return;
+    }
+
+    // Editing the assignment on the already active project:
+    // keep the project active but refresh its project position.
+    if (projectIsActiveForUser(userData)) {
+        await patchProjectUserData(
+            uid,
+            activeProjectPatch(selectedProjectKey, selectedProjectData, assignment)
+        );
+    }
+
+    // If another project is already active, preserve it.
+}
+
+async function syncUserActiveProjectAfterRemoval(uid, removedProjectKey = selectedProjectKey) {
+    const userData = await getProjectUserData(uid);
+
+    // Removing a non-active assignment must not change activeProject.
+    if (!projectIsActiveForUser(userData, removedProjectKey, selectedProjectData)) {
+        return;
+    }
+
+    const fallback = await findAnotherUserProject(uid, removedProjectKey);
+
+    if (fallback) {
+        await patchProjectUserData(
+            uid,
+            activeProjectPatch(
+                fallback.projectKey,
+                fallback.project,
+                fallback.assignment
+            )
+        );
+        return;
+    }
+
+    await patchProjectUserData(uid, emptyActiveProjectPatch());
+}
+
+async function saveProjectAssignment(oldUid, oldAssignment, newUid, positionKey, companyPositions, projectPositions, companyUsers) {
+    if (!newUid || !positionKey) {
+        return alert(projectText("assignmentRequired", "Choose a worker and position."));
+    }
+
+    const user = Object.fromEntries(companyUsers)[newUid];
+    const positionName =
+        projectPositions[positionKey]?.value ||
+        companyPositions[positionKey]?.value ||
+        positionKey;
+
+    if (!user) {
+        return alert(projectText("assignmentRequired", "Choose a worker and position."));
+    }
+
+    const now = Date.now();
+    const assignment = {
+        userId: newUid,
+        userName: projectUserName(user, newUid),
+        positionKey,
+        positionName,
+        assignedAt:
+            oldUid === newUid && oldAssignment?.assignedAt
+                ? oldAssignment.assignedAt
+                : now,
+        updatedAt: now,
+        updatedBy: window.currentUser?.uid || null
+    };
+
+    try {
+        /*
+         * Editing can also replace one worker with another.
+         * Remove the old assignment first, but only change that old user's
+         * activeProject if this project was actually active for that user.
+         */
+        if (oldUid && oldUid !== newUid) {
+            const del = await fetch(
+                `${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(oldUid)}.json`,
+                { method: "DELETE" }
+            );
+
+            if (!del.ok) throw new Error("Old assignment delete failed.");
+
+            await syncUserActiveProjectAfterRemoval(
+                oldUid,
+                selectedProjectKey
+            );
         }
-        const event = { action: oldAssignment ? "edited" : "assigned", timestamp: now, changedBy: window.currentUser?.uid || null, from: oldAssignment ? { userId: oldUid, userName: oldAssignment.userName || null, positionKey: oldAssignment.positionKey || null, positionName: oldAssignment.positionName || null } : null, to: { userId: newUid, userName: assignment.userName, positionKey, positionName } };
-        await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignmentHistory/${historyKey()}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(event) });
+
+        /*
+         * Save assignment on the current project.
+         * A user may be assigned to multiple projects in the same company.
+         */
+        const save = await fetch(
+            `${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(newUid)}.json`,
+            {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(assignment)
+            }
+        );
+
+        if (!save.ok) throw new Error("Assignment save failed.");
+
+        /*
+         * Do NOT overwrite an existing activeProject just because another
+         * project was assigned.
+         *
+         * - no active project -> this project becomes active
+         * - this project already active -> refresh project position
+         * - another project active -> leave it untouched
+         */
+        await syncUserActiveProjectAfterAssignment(
+            newUid,
+            assignment
+        );
+
+        const event = {
+            action: oldAssignment ? "edited" : "assigned",
+            timestamp: now,
+            changedBy: window.currentUser?.uid || null,
+            from: oldAssignment
+                ? {
+                    userId: oldUid,
+                    userName: oldAssignment.userName || null,
+                    positionKey: oldAssignment.positionKey || null,
+                    positionName: oldAssignment.positionName || null
+                }
+                : null,
+            to: {
+                userId: newUid,
+                userName: assignment.userName,
+                positionKey,
+                positionName
+            }
+        };
+
+        await fetch(
+            `${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignmentHistory/${historyKey()}.json`,
+            {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(event)
+            }
+        );
+
         await renderProjectAdministration();
-    } catch (error) { console.error(error); alert(projectText("assignmentSaveError", "Assignment could not be saved.")); }
+
+    } catch (error) {
+        console.error(error);
+        alert(
+            projectText(
+                "assignmentSaveError",
+                "Assignment could not be saved."
+            )
+        );
+    }
 }
 
 async function removeProjectAssignment(uid, assignment) {
-    if (!confirm(projectText("confirmRemoveAssignment", "Remove this worker from the project?"))) return;
+    if (!confirm(projectText("confirmRemoveAssignment", "Remove this worker from the project?"))) {
+        return;
+    }
+
     try {
         const now = Date.now();
-        const del = await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(uid)}.json`, { method: "DELETE" });
-        if (!del.ok) throw new Error("Assignment delete failed");
-        await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(uid)}.json`, {
-            method: "PATCH", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ activeProject: null, activeProjectName: null, projectPosition: null,projectPositionName: null, activeProjectCompanyKey: null })
-        });
-        const event = { action: "removed", timestamp: now, changedBy: window.currentUser?.uid || null, from: { userId: uid, userName: assignment?.userName || null, positionKey: assignment?.positionKey || null, positionName: assignment?.positionName || null }, to: null };
-        await fetch(`${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignmentHistory/${historyKey()}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(event) });
+
+        const del = await fetch(
+            `${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignments/${encodeURIComponent(uid)}.json`,
+            { method: "DELETE" }
+        );
+
+        if (!del.ok) throw new Error("Assignment delete failed.");
+
+        /*
+         * Only touch activeProject when the removed project was actually active.
+         * If the user has another assignment in the same company, use it as
+         * fallback; otherwise clear activeProject.
+         */
+        await syncUserActiveProjectAfterRemoval(
+            uid,
+            selectedProjectKey
+        );
+
+        const event = {
+            action: "removed",
+            timestamp: now,
+            changedBy: window.currentUser?.uid || null,
+            from: {
+                userId: uid,
+                userName: assignment?.userName || null,
+                positionKey: assignment?.positionKey || null,
+                positionName: assignment?.positionName || null
+            },
+            to: null
+        };
+
+        await fetch(
+            `${FIREBASE_URL}/companies/${selectedProjectCompanyKey}/projects/${encodeURIComponent(selectedProjectKey)}/assignmentHistory/${historyKey()}.json`,
+            {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(event)
+            }
+        );
+
         await renderProjectAdministration();
-    } catch (error) { console.error(error); alert(projectText("assignmentDeleteError", "Worker could not be removed.")); }
+
+    } catch (error) {
+        console.error(error);
+        alert(
+            projectText(
+                "assignmentDeleteError",
+                "Worker could not be removed."
+            )
+        );
+    }
 }
 
 async function removeProjectPosition(positionKey, positionName, assignments) {
