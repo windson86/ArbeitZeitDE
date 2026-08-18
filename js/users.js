@@ -182,7 +182,7 @@ async function loadUserProjectEditor(uid, user, fields) {
         emptyOption.textContent = userProjectText("userProjectPositionChoose", "Project position");
         positionSelect.appendChild(emptyOption);
 
-            const projectPositions = project?.positions || {};
+           const projectPositions = project?.positions || {};
 
 const availablePositions =
     Object.keys(projectPositions).length > 0
@@ -190,15 +190,19 @@ const availablePositions =
         : companyPositions;
 
 Object.entries(availablePositions).forEach(([positionKey, positionData]) => {
+    const option = document.createElement("option");
+    option.value = positionKey;
+    option.textContent =
+        positionData?.value ||
+        companyPositions?.[positionKey]?.value ||
+        positionKey;
 
+    if (assignment?.positionKey === positionKey) {
+        option.selected = true;
+    }
 
-       Object.entries(availablePositions).forEach(([positionKey, positionData]) => {
-            const option = document.createElement("option");
-            option.value = positionKey;
-            option.textContent = positionData?.value || companyPositions?.[positionKey]?.value || positionKey;
-            if (assignment?.positionKey === positionKey) option.selected = true;
-            positionSelect.appendChild(option);
-        });
+    positionSelect.appendChild(option);
+});
 
         checkbox.addEventListener("change", () => {
             positionSelect.disabled = !checkbox.checked;
@@ -227,7 +231,7 @@ Object.entries(availablePositions).forEach(([positionKey, positionData]) => {
 
     fields.appendChild(section);
     refreshUserActiveProjectOptions(section, user);
-} );  
+
 }
 function refreshUserActiveProjectOptions(section, user) {
     const select = section?.querySelector(".user-active-project-select");
