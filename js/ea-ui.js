@@ -409,71 +409,139 @@ window.saveUserGpsPreference = saveUserGpsPreference;
         return select;
     }
 
-    window.openUserEdit = async function (uid, user) {
-        window.userEditMode = "edit";
-        const modalTitle = document.querySelector("#userEditModal h2");
-        if (modalTitle) modalTitle.textContent = uiText("editUserTitle", "EDIT USER");
-        window.editingUserId = uid;
-        window.editingUser = user;
+   
+            window.openUserEdit = async function (uid, user) {
+    window.userEditMode = "edit";
 
-        if (!activeUserCompany) {
-            try {
-                const companies = await getCompanies();
-                activeUserCompany = resolveCompany(companies, user?.company);
-            } catch (error) {
-                console.error(error);
-            }
-        }
+    const modalTitle = document.querySelector("#userEditModal h2");
+    if (modalTitle) {
+        modalTitle.textContent = uiText("editUserTitle", "EDIT USER");
+    }
 
-        if (!activeUserCompany) {
-            alert(uiText("userCompanyNotFound", "Assigned company was not found."));
-            return;
-        }
+    window.editingUserId = uid;
+    window.editingUser = user;
 
-        const fields = document.getElementById("userEditFields");
-        fields.innerHTML = "";
-        const addParameterButton = document.getElementById("addUserParameterButton");
-        if (addParameterButton) addParameterButton.style.display = "block";
-
+    if (!activeUserCompany) {
         try {
-            for (const [key, rawValue] of Object.entries(user || {})) {
-                if (key === "uid" || rawValue === null || rawValue === undefined) continue;
+            const companies = await getCompanies();
+            activeUserCompany = resolveCompany(companies, user?.company);
+        } catch (error) {
+            console.error(error);
+        }
+    }
 
-                let input;
+    if (!activeUserCompany) {
+        alert(uiText("userCompanyNotFound", "Assigned company was not found."));
+        return;
+    }
 
-                if (key === "position") {
-                    input = await buildPositionSelect(rawValue, false);
-                } else if (key === "role") {
-                    input = await buildRoleSelect(rawValue);
-                } else {
-                    input = document.createElement("input");
-                    input.type = "text";
-                    input.value = typeof rawValue === "object"
+    const fields = document.getElementById("userEditFields");
+    fields.innerHTML = "";
+
+    const addParameterButton = document.getElementById("addUserParameterButton");
+    if (addParameterButton) {
+        addParameterButton.style.display = "block";
+    }
+
+    const hiddenProjectFields = [
+        "activeProject",
+        "activeProjectName",
+        "activeProjectCompanyKey",
+        "projectPosition",
+        "projectPositionName"
+    ];
+
+    try {
+
+        for (const [key, rawValue] of Object.entries(user || {})) {
+
+            if (
+                key === "uid" ||
+                hiddenProjectFields.includes(key) ||
+                rawValue === null ||
+                rawValue === undefined
+            ) {
+                continue;
+            }
+
+            let input;
+
+            if (key === "position") {
+
+                input = await buildPositionSelect(rawValue, false);
+
+            } else if (key === "role") {
+
+                input = await buildRoleSelect(rawValue);
+
+            } else {
+
+                input = document.createElement("input");
+                input.type = "text";
+
+                input.value =
+                    typeof rawValue === "object"
                         ? JSON.stringify(rawValue)
                         : String(rawValue);
-                    input.dataset.key = key;
-                    input.dataset.originalType = typeof rawValue;
 
-                    if (key === "company" || key === "createdManually") {
-                        input.readOnly = true;
-                    }
+                input.dataset.key = key;
+                input.dataset.originalType = typeof rawValue;
+
+                if (
+                    key === "company" ||
+                    key === "createdManually"
+                ) {
+                    input.readOnly = true;
                 }
-
-                appendFieldRow(fields, `${key}:`, input);
             }
 
-            const companyInput = fields.querySelector('[data-key="company"]');
-            if (companyInput) {
-                companyInput.value = activeUserCompany.key;
-            }
-
-            document.getElementById("userEditModal").style.display = "flex";
-            scheduleFitApp();
-        } catch (error) {
-            console.error("Open user edit error:", error);
-            alert(uiText("userLoadError", "User data could not be loaded."));
+            appendFieldRow(fields, `${key}:`, input);
         }
-    };
+
+        const companyInput =
+            fields.querySelector('[data-key="company"]');
+
+        if (companyInput) {
+            companyInput.value = activeUserCompany.key;
+        }
+
+        /*
+         * PROJECTS editor dolazi iz users.js.
+         *
+         * Čita:
+         * companies/{company}/projects
+         *
+         * i za svaki projekt provjerava:
+         * assignments/{uid}
+         */
+        if (typeof loadUserProjectEditor === "function") {
+            await loadUserProjectEditor(
+                uid,
+                user,
+                fields
+            );
+        }
+
+        document.getElementById("userEditModal").style.display = "flex";
+
+        scheduleFitApp();
+
+    } catch (error) {
+
+        console.error(
+            "Open user edit error:",
+            error
+        );
+
+        alert(
+            uiText(
+                "userLoadError",
+                "User data could not be loaded."
+            )
+        );
+    }
+};
+
 
     window.openNewUser = async function () {
         if (!activeUserCompany) {
@@ -612,57 +680,140 @@ window.saveUserGpsPreference = saveUserGpsPreference;
     };
 
     window.saveUserEdit = async function () {
-        if (!window.editingUserId || !activeUserCompany) return;
 
-        const fields = document.getElementById("userEditFields");
-        const inputs = fields.querySelectorAll("input, select");
-        const updates = {};
+    if (
+        !window.editingUserId ||
+        !activeUserCompany
+    ) {
+        return;
+    }
 
-        inputs.forEach(input => {
-            const key = input.dataset.key;
-            if (!key) return;
+    const fields =
+        document.getElementById("userEditFields");
 
-            let value = input.value;
-            const originalType = input.dataset.originalType;
+    /*
+     * Samo obična user polja.
+     * PROJECTS checkboxi nemaju data-key
+     * pa neće završiti direktno u /users.
+     */
+    const inputs =
+        fields.querySelectorAll(
+            "input[data-key], select[data-key]"
+        );
 
-            if (originalType === "boolean") {
-                value = value === "true";
-            }
+    const updates = {};
 
-            updates[key] = value;
-        });
+    inputs.forEach(input => {
 
-        // Company comes from the current company context and cannot be moved here.
-        updates.company = activeUserCompany.key;
+        const key = input.dataset.key;
 
-        // Editors may not elevate access roles while editing users.
-        if (window.currentUserRole === "editor") {
-            updates.role = window.editingUser?.role || "user";
+        if (!key) return;
+
+        let value = input.value;
+
+        const originalType =
+            input.dataset.originalType;
+
+        if (originalType === "boolean") {
+            value = value === "true";
         }
 
-        try {
-            const response = await fetch(`${FIREBASE_URL}/users/${window.editingUserId}.json`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(updates)
-            });
+        updates[key] = value;
+    });
 
-            if (!response.ok) {
-                throw new Error(uiText("userSaveError", "User could not be saved."));
-            }
+    /*
+     * Firma se ne mijenja kroz Edit User.
+     */
+    updates.company =
+        activeUserCompany.key;
 
-            alert(uiText("userSaveSuccess", "User saved."));
-            window.closeUserEdit();
+    /*
+     * Editor ne smije podizati role.
+     */
+    if (window.currentUserRole === "editor") {
+        updates.role =
+            window.editingUser?.role ||
+            "user";
+    }
 
-            await openCompanyUsers(
-                activeUserCompany,
-                window.currentUserRole === "programer"
+    try {
+
+        /*
+         * Prvo spremi assignments na projektima
+         * i vrati podatke za ACTIVE PROJECT.
+         */
+        if (
+            typeof saveUserProjectAssignments ===
+            "function"
+        ) {
+
+            const projectUpdates =
+                await saveUserProjectAssignments(
+                    window.editingUserId,
+                    window.editingUser || {}
+                );
+
+            Object.assign(
+                updates,
+                projectUpdates
             );
-        } catch (error) {
-            console.error("Save user error:", error);
-            alert(uiText("userSaveError", "User could not be saved."));
         }
-    };
+
+        /*
+         * Zatim spremi user record.
+         */
+        const response = await fetch(
+            `${FIREBASE_URL}/users/${window.editingUserId}.json`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+                body: JSON.stringify(updates)
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                uiText(
+                    "userSaveError",
+                    "User could not be saved."
+                )
+            );
+        }
+
+        alert(
+            uiText(
+                "userSaveSuccess",
+                "User saved."
+            )
+        );
+
+        window.closeUserEdit();
+
+        await openCompanyUsers(
+            activeUserCompany,
+            window.currentUserRole ===
+                "programer"
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Save user error:",
+            error
+        );
+
+        alert(
+            error.message ||
+            uiText(
+                "userSaveError",
+                "User could not be saved."
+            )
+        );
+    }
+};
 
     window.saveUser = async function () {
         if (window.userEditMode === "new") {
