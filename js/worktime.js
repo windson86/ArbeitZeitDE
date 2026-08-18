@@ -412,6 +412,37 @@ async function getUserRecords(userId) {
         .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
 }
 
+async function getRecentStateRecords(userId) {
+    if (!userId) return [];
+
+    if (window.WorktimeStore && typeof window.WorktimeStore.getDay === "function") {
+        const today = new Date();
+        const yesterday = new Date(today);
+        yesterday.setDate(today.getDate() - 1);
+
+        const [yesterdayRecords, todayRecords] = await Promise.all([
+            window.WorktimeStore.getDay(
+                userId,
+                yesterday.getFullYear(),
+                yesterday.getMonth(),
+                yesterday.getDate()
+            ),
+            window.WorktimeStore.getDay(
+                userId,
+                today.getFullYear(),
+                today.getMonth(),
+                today.getDate()
+            )
+        ]);
+
+        return [...yesterdayRecords, ...todayRecords]
+            .filter(record => record && record.timestamp != null)
+            .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
+    }
+
+    return getUserRecords(userId);
+}
+
 function latestRecord(records) {
     return records.length ? records[records.length - 1] : null;
 }

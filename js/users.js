@@ -85,6 +85,230 @@ userList.appendChild(row);
     }
 }
 
+
+function userProjectText(key, fallback) {
+    if (typeof t === "function") {
+        const value = t(key);
+        if (value && value !== key) return value;
+    }
+    return fallback;
+}
+
+function userSameCompany(userCompany, companyKey, companyData) {
+    const value = String(userCompany || "").trim().toLowerCase();
+    if (!value) return false;
+    return [companyKey, companyData?.name, companyData?.companyId, companyData?.value]
+        .filter(Boolean)
+        .some(item => String(item).trim().toLowerCase() === value);
+}
+
+async function loadUserProjectEditor(uid, user, fields) {
+    if (!uid || !user?.company || !fields) return;
+
+    const companiesResponse = await fetch(`${FIREBASE_URL}/companies.json`);
+    if (!companiesResponse.ok) throw new Error("Nije moguće dohvatiti projekte firme.");
+    const companies = await companiesResponse.json() || {};
+
+    let companyEntry = companies[user.company] ? [user.company, companies[user.company]] : null;
+    if (!companyEntry) {
+        companyEntry = Object.entries(companies)
+            .find(([key, company]) => userSameCompany(user.company, key, company));
+    }
+    if (!companyEntry) return;
+
+    const [companyKey, companyData] = companyEntry;
+    const projects = companyData?.projects || {};
+    const companyPositions = companyData?.positions || {};
+
+    const section = document.createElement("div");
+    section.className = "user-project-section";
+    section.dataset.userProjectEditor = "true";
+    section.dataset.companyKey = companyKey;
+
+    const title = document.createElement("div");
+    title.className = "user-project-title";
+    title.textContent = userProjectText("userProjectsTitle", "PROJECTS");
+    section.appendChild(title);
+
+    const dropdown = document.createElement("details");
+    dropdown.className = "user-project-dropdown";
+
+    const summary = document.createElement("summary");
+    summary.textContent = userProjectText("userProjectsChoose", "Select projects");
+    dropdown.appendChild(summary);
+
+    const list = document.createElement("div");
+    list.className = "user-project-list";
+
+    const projectEntries = Object.entries(projects);
+    if (!projectEntries.length) {
+        const empty = document.createElement("div");
+        empty.className = "user-project-empty";
+        empty.textContent = userProjectText("userProjectsEmpty", "No projects in this company.");
+        list.appendChild(empty);
+    }
+
+    projectEntries.forEach(([projectKey, project]) => {
+        const assignment = project?.assignments?.[uid] || null;
+        const row = document.createElement("div");
+        row.className = "user-project-item";
+        row.dataset.projectKey = projectKey;
+        row.dataset.projectReference = project?.projectReference || projectKey;
+        row.dataset.projectName = project?.name || "";
+        row.dataset.companyKey = companyKey;
+
+        const checkLabel = document.createElement("label");
+        checkLabel.className = "user-project-check";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "user-project-checkbox";
+        checkbox.checked = !!assignment;
+
+        const name = document.createElement("span");
+        name.textContent = [project?.projectReference || projectKey, project?.name]
+            .filter(Boolean).join(" · ");
+
+        checkLabel.appendChild(checkbox);
+        checkLabel.appendChild(name);
+        row.appendChild(checkLabel);
+
+        const positionSelect = document.createElement("select");
+        positionSelect.className = "user-project-position";
+        positionSelect.disabled = !checkbox.checked;
+
+        const emptyOption = document.createElement("option");
+        emptyOption.value = "";
+        emptyOption.textContent = userProjectText("userProjectPositionChoose", "Project position");
+        positionSelect.appendChild(emptyOption);
+
+        const projectPositions = project?.positions || {};
+        Object.entries(projectPositions).forEach(([positionKey, positionData]) => {
+            const option = document.createElement("option");
+            option.value = positionKey;
+            option.textContent = positionData?.value || companyPositions?.[positionKey]?.value || positionKey;
+            if (assignment?.positionKey === positionKey) option.selected = true;
+            positionSelect.appendChild(option);
+        });
+
+        checkbox.addEventListener("change", () => {
+            positionSelect.disabled = !checkbox.checked;
+            if (!checkbox.checked) positionSelect.value = "";
+            refreshUserActiveProjectOptions(section, user);
+        });
+
+        row.appendChild(positionSelect);
+        list.appendChild(row);
+    });
+
+    dropdown.appendChild(list);
+    section.appendChild(dropdown);
+
+    const activeRow = document.createElement("div");
+    activeRow.className = "user-edit-row user-active-project-row";
+
+    const activeLabel = document.createElement("label");
+    activeLabel.textContent = userProjectText("userActiveProjectLabel", "ACTIVE PROJECT:");
+
+    const activeSelect = document.createElement("select");
+    activeSelect.className = "user-active-project-select";
+    activeRow.appendChild(activeLabel);
+    activeRow.appendChild(activeSelect);
+    section.appendChild(activeRow);
+
+    fields.appendChild(section);
+    refreshUserActiveProjectOptions(section, user);
+}
+
+function refreshUserActiveProjectOptions(section, user) {
+    const select = section?.querySelector(".user-active-project-select");
+    if (!select) return;
+
+    const previous = select.value || user?.activeProject || "";
+    select.innerHTML = "";
+
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = "—";
+    select.appendChild(none);
+
+    section.querySelectorAll(".user-project-item").forEach(row => {
+        const checkbox = row.querySelector(".user-project-checkbox");
+        if (!checkbox?.checked) return;
+        const option = document.createElement("option");
+        option.value = row.dataset.projectKey;
+        option.textContent = [row.dataset.projectReference, row.dataset.projectName]
+            .filter(Boolean).join(" · ");
+        select.appendChild(option);
+    });
+
+    const matching = [...select.options].find(option =>
+        option.value === previous ||
+        option.textContent.startsWith(`${previous} ·`) ||
+        option.textContent === previous
+    );
+    select.value = matching ? matching.value : (select.options.length > 1 ? select.options[1].value : "");
+}
+
+async function saveUserProjectAssignments(uid, user) {
+    const section = document.querySelector('#userEditFields [data-user-project-editor="true"]');
+    if (!section) return {};
+
+    const companyKey = section.dataset.companyKey;
+    const activeSelect = section.querySelector(".user-active-project-select");
+    const rows = [...section.querySelectorAll(".user-project-item")];
+
+    for (const row of rows) {
+        const projectKey = row.dataset.projectKey;
+        const checkbox = row.querySelector(".user-project-checkbox");
+        const positionSelect = row.querySelector(".user-project-position");
+        const assignmentUrl = `${FIREBASE_URL}/companies/${encodeURIComponent(companyKey)}/projects/${encodeURIComponent(projectKey)}/assignments/${encodeURIComponent(uid)}.json`;
+
+        if (checkbox?.checked) {
+            if (!positionSelect?.value) {
+                throw new Error(`Odaberi projektnu poziciju za ${row.dataset.projectReference || projectKey}.`);
+            }
+            const positionName = positionSelect.options[positionSelect.selectedIndex]?.textContent || positionSelect.value;
+            const assignment = {
+                positionKey: positionSelect.value,
+                positionName,
+                assignedAt: Date.now(),
+                assignedBy: window.currentUser?.uid || null
+            };
+            const response = await fetch(assignmentUrl, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(assignment)
+            });
+            if (!response.ok) throw new Error("Projektni assignment nije moguće spremiti.");
+        } else {
+            const response = await fetch(assignmentUrl, { method: "DELETE" });
+            if (!response.ok) throw new Error("Projektni assignment nije moguće ukloniti.");
+        }
+    }
+
+    const activeKey = activeSelect?.value || "";
+    if (!activeKey) {
+        return {
+            activeProject: null,
+            activeProjectName: null,
+            projectPosition: null,
+            projectPositionName: null,
+            activeProjectCompanyKey: null
+        };
+    }
+
+    const activeRow = rows.find(row => row.dataset.projectKey === activeKey);
+    const positionSelect = activeRow?.querySelector(".user-project-position");
+    return {
+        activeProject: activeRow?.dataset.projectReference || activeKey,
+        activeProjectName: activeRow?.dataset.projectName || "",
+        projectPosition: positionSelect?.value || null,
+        projectPositionName: positionSelect?.options[positionSelect.selectedIndex]?.textContent || null,
+        activeProjectCompanyKey: companyKey
+    };
+}
+
 async function openUserEdit(uid, user) {
 
     window.userEditMode = "edit";
@@ -101,7 +325,7 @@ async function openUserEdit(uid, user) {
             continue;
         }
 
-        if (key === "uid") {
+        if (["uid", "activeProject", "activeProjectName", "projectPosition", "projectPositionName", "activeProjectCompanyKey"].includes(key)) {
             continue;
         }
 
@@ -162,6 +386,8 @@ async function openUserEdit(uid, user) {
 
         fields.appendChild(row);
     }
+
+    await loadUserProjectEditor(uid, user, fields);
 
     document.getElementById("userEditModal").style.display = "flex";
 }
@@ -508,7 +734,7 @@ async function saveUserEdit() {
     if (!window.editingUserId) return;
 
     const fields = document.getElementById("userEditFields");
-    const inputs = fields.querySelectorAll("input, select");
+    const inputs = fields.querySelectorAll("input[data-key], select[data-key]");
 
     const updates = {};
 
@@ -522,6 +748,12 @@ async function saveUserEdit() {
     });
 
     try {
+
+        const projectUpdates = await saveUserProjectAssignments(
+            window.editingUserId,
+            window.editingUser || {}
+        );
+        Object.assign(updates, projectUpdates);
 
         const response = await fetch(
             `${FIREBASE_URL}/users/${window.editingUserId}.json`,

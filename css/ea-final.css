@@ -817,3 +817,66 @@ body {
     margin: 0 !important;
     text-align: left !important;
 }
+
+
+/* Edit User - project assignments */
+#userEditModal .user-project-section {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+#userEditModal .user-project-title {
+    margin-bottom: 8px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+#userEditModal .user-project-dropdown {
+    width: 100%;
+}
+#userEditModal .user-project-dropdown > summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+}
+#userEditModal .user-project-dropdown > summary::-webkit-details-marker {
+    display: none;
+}
+#userEditModal .user-project-list {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+}
+#userEditModal .user-project-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 0.75fr);
+    gap: 8px;
+    align-items: center;
+}
+#userEditModal .user-project-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+#userEditModal .user-project-check input {
+    width: auto;
+    flex: 0 0 auto;
+}
+#userEditModal .user-project-check span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#userEditModal .user-project-position {
+    width: 100%;
+}
+#userEditModal .user-active-project-row {
+    margin-top: 10px;
+}
+@media (max-width: 620px) {
+    #userEditModal .user-project-item {
+        grid-template-columns: 1fr;
+    }
+}

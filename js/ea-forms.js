@@ -1,9 +1,9 @@
-/* Shared EA form modal + address lookup (Photon/OpenStreetMap). */
+/* Shared EA form modal + address lookup (Nominatim/OpenStreetMap). */
 (function () {
     "use strict";
 
     const addressCache = new Map();
-    const addressSearchUrl = window.EA_ADDRESS_SEARCH_URL || "https://photon.komoot.io/api/";
+    const addressSearchUrl = window.EA_ADDRESS_SEARCH_URL || "https://nominatim.openstreetmap.org/search";
     let activeResolve = null;
     let addressTimer = null;
     let addressAbort = null;
@@ -83,7 +83,7 @@
 
             const attribution = document.createElement("small");
             attribution.className = "ea-form-attribution";
-            attribution.textContent = "OpenStreetMap · Photon";
+            attribution.textContent = "OpenStreetMap · Nominatim";
             wrap.appendChild(attribution);
 
             installAddressSearch(input, results);
@@ -123,22 +123,37 @@
 
         const url = new URL(addressSearchUrl);
         url.searchParams.set("q", query.trim());
+        url.searchParams.set("format", "jsonv2");
+        url.searchParams.set("addressdetails", "1");
         url.searchParams.set("limit", "5");
-        url.searchParams.set("lang", languageCode());
+        url.searchParams.set("accept-language", languageCode());
 
         const response = await fetch(url.toString(), {
             signal: addressAbort.signal,
             headers: { "Accept": "application/json" }
         });
-        if (!response.ok) throw new Error(`Photon ${response.status}`);
+        if (!response.ok) throw new Error(`Nominatim ${response.status}`);
 
         const data = await response.json();
-        const matches = (data?.features || []).map(feature => {
-            const properties = feature?.properties || {};
-            const display = addressDisplay(properties);
+        const matches = (Array.isArray(data) ? data : []).map(item => {
+            const a = item?.address || {};
+            const properties = {
+                street: a.road || a.pedestrian || a.footway || a.cycleway || "",
+                housenumber: a.house_number || "",
+                postcode: a.postcode || "",
+                city: a.city || a.town || a.village || a.municipality || "",
+                locality: a.locality || "",
+                district: a.city_district || a.suburb || "",
+                county: a.county || "",
+                state: a.state || "",
+                country: a.country || "",
+                countrycode: a.country_code || "",
+                name: item?.name || ""
+            };
+            const display = item?.display_name || addressDisplay(properties);
             return {
                 display,
-                name: properties.name || "",
+                name: item?.name || "",
                 address: structuredAddress(properties, display)
             };
         }).filter(item => item.display);
