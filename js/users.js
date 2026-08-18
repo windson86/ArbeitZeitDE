@@ -227,8 +227,8 @@ Object.entries(availablePositions).forEach(([positionKey, positionData]) => {
 
     fields.appendChild(section);
     refreshUserActiveProjectOptions(section, user);
+} );  
 }
-
 function refreshUserActiveProjectOptions(section, user) {
     const select = section?.querySelector(".user-active-project-select");
     if (!select) return;
