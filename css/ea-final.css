@@ -880,3 +880,17 @@ body {
         grid-template-columns: 1fr;
     }
 }
+
+/* Desktop mouse wheel: use app as the main scroll container */
+@media (pointer: fine) {
+    .today-card,
+    .day-summary-card {
+        overflow-y: visible !important;
+        height: auto !important;
+        min-height: 210px;
+    }
+
+    .app {
+        overflow-y: auto !important;
+    }
+}
