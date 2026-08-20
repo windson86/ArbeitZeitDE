@@ -881,16 +881,15 @@ body {
     }
 }
 
-/* Desktop mouse wheel: use app as the main scroll container */
 @media (pointer: fine) {
     .today-card,
     .day-summary-card {
         overflow-y: visible !important;
-        height: auto !important;
-        min-height: 210px;
+        overscroll-behavior: auto !important;
     }
 
     .app {
         overflow-y: auto !important;
+        overscroll-behavior-y: auto !important;
     }
 }
