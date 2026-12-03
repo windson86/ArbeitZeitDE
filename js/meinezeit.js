@@ -12,6 +12,7 @@ let timeCalendarUserName = "";
 let timeCalendarYear = new Date().getFullYear();
 let timeCalendarMonth = new Date().getMonth();
 let timeCalendarRecords = [];
+let timeCalendarLoadVersion = 0;
 let timeCalendarCanEdit = false;
 let timeCalendarEditContext = "personal";
 let timeCalendarUserData = null;
@@ -19,6 +20,7 @@ let timeEditState = null;
 
 const TIME_LONG_PRESS_MS = 600;
 const TIME_LONG_PRESS_MOVE_PX = 12;
+const CALENDAR_QUARTER_HOUR_MS = 15 * 60 * 1000;
 
 function getCalendarLocale() {
     if (window.currentLanguage === "hr") return "hr-HR";
@@ -26,13 +28,37 @@ function getCalendarLocale() {
     return "de-DE";
 }
 
-function formatCalendarHours(milliseconds) {
+function formatCalendarHours(milliseconds, maximumFractionDigits = 1) {
     const hours = milliseconds / 3600000;
 
     return new Intl.NumberFormat(getCalendarLocale(), {
         minimumFractionDigits: 0,
-        maximumFractionDigits: 1
+        maximumFractionDigits
     }).format(hours);
+}
+
+function formatCalendarDayHours(milliseconds) {
+    const quarters = Math.round(milliseconds / CALENDAR_QUARTER_HOUR_MS);
+    return (quarters / 4).toFixed(2);
+}
+
+function getCalendarWeeks(year, month) {
+    const first = new Date(year, month, 1);
+    const last = new Date(year, month + 1, 0);
+    const offset = (first.getDay() + 6) % 7;
+    const weekCount = Math.ceil((offset + last.getDate()) / 7);
+
+    return Array.from({ length: weekCount }, (_, week) =>
+        Array.from({ length: 7 }, (_, weekday) =>
+            new Date(year, month, 1 - offset + week * 7 + weekday)
+        )
+    );
+}
+
+function getIsoWeekNumber(monday) {
+    const thursday = new Date(Date.UTC(monday.getFullYear(), monday.getMonth(), monday.getDate() + 3));
+    const yearStart = Date.UTC(thursday.getUTCFullYear(), 0, 1);
+    return Math.floor((thursday.getTime() - yearStart) / (7 * 86400000)) + 1;
 }
 
 function getDayBounds(year, month, day) {
@@ -245,64 +271,64 @@ function renderTimeCalendar() {
 
     buildCalendarWeekdays(grid);
 
-    const firstDay = new Date(timeCalendarYear, timeCalendarMonth, 1);
-    const mondayOffset = (firstDay.getDay() + 6) % 7;
-
-    for (let i = 0; i < mondayOffset; i++) {
-        const empty = document.createElement("div");
-        empty.className = "time-calendar-day empty";
-        grid.appendChild(empty);
-    }
-
-    const daysInMonth = new Date(
-        timeCalendarYear,
-        timeCalendarMonth + 1,
-        0
-    ).getDate();
+    const weekHeading = document.createElement("div");
+    weekHeading.className = "time-calendar-weekday time-calendar-week-heading";
+    weekHeading.textContent = "KW";
+    grid.appendChild(weekHeading);
 
     let monthTotal = 0;
     let daysWithTime = 0;
     const now = new Date();
 
-    for (let day = 1; day <= daysInMonth; day++) {
-        const cell = document.createElement("div");
-        cell.className = "time-calendar-day";
+    for (const week of getCalendarWeeks(timeCalendarYear, timeCalendarMonth)) {
+        let weekTotal = 0;
+        for (const date of week) {
+            const day = date.getDate();
+            const month = date.getMonth();
+            const year = date.getFullYear();
+            const isCurrentMonth = month === timeCalendarMonth;
+            const cell = document.createElement("div");
+            cell.className = "time-calendar-day";
+            if (!isCurrentMonth) cell.classList.add("outside-month");
+            if (isCurrentMonth && date.toDateString() === now.toDateString()) cell.classList.add("today");
 
-        if (
-            day === now.getDate() &&
-            timeCalendarMonth === now.getMonth() &&
-            timeCalendarYear === now.getFullYear()
-        ) {
-            cell.classList.add("today");
+            const number = document.createElement("span");
+            number.className = "time-calendar-day-number";
+            number.textContent = day;
+            cell.appendChild(number);
+
+            const worked = calculateWorkedMilliseconds(timeCalendarRecords, year, month, day);
+            if (worked > 0) {
+                const hours = document.createElement("span");
+                hours.className = "time-calendar-day-hours";
+                hours.textContent = formatCalendarDayHours(worked);
+                hours.setAttribute("aria-label", `${hours.textContent} h`);
+                cell.appendChild(hours);
+
+                weekTotal += worked;
+                if (isCurrentMonth) {
+                    monthTotal += worked;
+                    daysWithTime++;
+                }
+            }
+
+            if (isCurrentMonth) attachDayInteraction(cell, day);
+            grid.appendChild(cell);
         }
 
+        const summary = document.createElement("div");
+        summary.className = "time-calendar-week";
         const number = document.createElement("span");
-        number.className = "time-calendar-day-number";
-        number.textContent = day;
-        cell.appendChild(number);
-
-        const workedMilliseconds = calculateWorkedMilliseconds(
-            timeCalendarRecords,
-            timeCalendarYear,
-            timeCalendarMonth,
-            day
-        );
-
-        if (workedMilliseconds !== null && workedMilliseconds > 0) {
-            const hours = document.createElement("span");
-            hours.className = "time-calendar-day-hours";
-            hours.textContent = `${formatCalendarHours(workedMilliseconds)} h`;
-            cell.appendChild(hours);
-
-            monthTotal += workedMilliseconds;
-            daysWithTime++;
-        }
-
-        attachDayInteraction(cell, day);
-        grid.appendChild(cell);
+        number.className = "time-calendar-week-number";
+        number.textContent = String(getIsoWeekNumber(week[0]));
+        const hours = document.createElement("span");
+        hours.className = "time-calendar-week-hours";
+        hours.textContent = `${formatCalendarHours(weekTotal, 2)} h`;
+        summary.append(number, hours);
+        grid.appendChild(summary);
     }
 
-    totalLabel.textContent = `${t("calendarTotalLabel")}: ${formatCalendarHours(monthTotal)} h`;
+    totalLabel.textContent = `${t("calendarTotalLabel")}: ${formatCalendarHours(monthTotal, 2)} h`;
 
     if (daysWithTime === 0) {
         message.textContent = t("calendarNoData");
@@ -313,16 +339,26 @@ async function loadTimeCalendarRecords() {
     const message = document.getElementById("timeCalendarMessage");
     if (message) message.textContent = t("calendarLoading");
 
+    const version = ++timeCalendarLoadVersion;
+    const uid = timeCalendarUserId;
+    const weeks = getCalendarWeeks(timeCalendarYear, timeCalendarMonth);
+    const months = new Map(weeks.flat().map(date => [
+        `${date.getFullYear()}-${date.getMonth()}`,
+        date
+    ]));
+
     try {
-        timeCalendarRecords = await window.WorktimeStore.getMonth(
-            timeCalendarUserId,
-            timeCalendarYear,
-            timeCalendarMonth
-        );
+        const records = await Promise.all([...months.values()].map(date =>
+            window.WorktimeStore.getMonth(uid, date.getFullYear(), date.getMonth())
+        ));
+        if (version !== timeCalendarLoadVersion) return;
+        timeCalendarRecords = records.flat();
         renderTimeCalendar();
     } catch (error) {
+        if (version !== timeCalendarLoadVersion) return;
         console.error("Greška pri učitavanju MEINE ZEIT kalendara:", error);
         timeCalendarRecords = [];
+        renderTimeCalendar();
         if (message) message.textContent = t("calendarLoadError");
     }
 }
@@ -336,7 +372,7 @@ async function canEditCurrentCalendarTarget() {
         return await window.canEditReportedWorktime(timeCalendarUserId);
     }
 
-    if (currentUser.uid !== timeCalendarUserId) return false;
+    if (currentUser.uid !== timeCalendarUserId || window.mobileCompanySession) return false;
 
     const profile = timeCalendarUserData ||
         await window.WorktimeStore.getUserProfile(timeCalendarUserId);

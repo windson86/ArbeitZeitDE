@@ -3,6 +3,10 @@ import {
     getAuth,
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,
+    sendEmailVerification,
+    EmailAuthProvider,
+    reauthenticateWithCredential,
+    updatePassword,
     signInWithPopup,
     getRedirectResult,
     GoogleAuthProvider,
@@ -28,6 +32,156 @@ const auth = getAuth(app);
 const secondaryApp = initializeApp(firebaseConfig, "Secondary");
 const secondaryAuth = getAuth(secondaryApp);
 const googleProvider = new GoogleAuthProvider();
+
+const credentialRoles = ['radnik', 'grupovodja', 'voditelj', 'supervizor', 'moderator', 'direktor', 'admin', 'programer'];
+const employeeLoginDomain = '@employee.werkregie.invalid';
+let firstLoginSecret;
+let firstChangeCleanup;
+let freshPasswordChanged = false;
+let manualPasswordChanged = false;
+
+
+const assignableEmployeeRoles = ['radnik', 'grupovodja', 'voditelj', 'supervizor', 'moderator', 'direktor'];
+window.canCreateCompanyEmployee = function (companyId) {
+    return window.currentUserRole === 'programer' ||
+        (['moderator', 'direktor'].includes(window.currentUserRole) && window.demoCompanySession?.companyId === companyId);
+};
+
+window.employeeRoleOptions = function () {
+    return assignableEmployeeRoles.filter(role => window.canResetEmployeePassword(role));
+};
+
+window.canResetEmployeePassword = function (role) {
+    return credentialRoles.includes(role) &&
+        credentialRoles.indexOf(window.currentUserRole) > credentialRoles.indexOf(role);
+};
+
+async function employeeLoginAlias(email) {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email.toLowerCase()));
+    return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('') + employeeLoginDomain;
+}
+
+async function employeeCredentialAction(data) {
+    const { getFunctions, httpsCallable } = await import('https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js');
+    return (await httpsCallable(getFunctions(app, 'europe-west1'), 'employeeCredentials')(data)).data;
+}
+
+function passwordActionError(error) {
+    if (error?.code === 'functions/permission-denied') return 'credentialDenied';
+    if (['functions/unauthenticated', 'auth/requires-recent-login'].includes(error?.code)) return 'credentialSignInAgain';
+    if (['auth/wrong-password', 'auth/invalid-credential'].includes(error?.code)) return 'credentialCheck';
+    if (error?.code === 'functions/resource-exhausted') return 'credentialTryLater';
+    return 'credentialUnavailable';
+}
+
+window.openEmployeePasswordReset = function (companyId, employeeId, email) {
+    const sessionCompany = window.demoCompanySession?.companyId || window.mobileCompanySession?.companyId;
+    if (!window.canResetEmployeePassword('radnik') || !(companyId || sessionCompany)) return;
+    const dialog = document.getElementById('employeeResetDialog');
+    if (!dialog || dialog.open) return;
+    const form = dialog.querySelector('form');
+    const status = form.querySelector('[role=status]');
+    const name = form.elements.username;
+    const pass = form.elements.password;
+    const confirm = form.elements.confirmation;
+    const submit = form.querySelector('[type=submit]');
+    const cancel = form.querySelector('[data-reset-cancel]');
+    form.reset();
+    name.value = email || '';
+    name.readOnly = Boolean(employeeId);
+    localizeText(status, 'credentialResetHint');
+    let busy = false;
+    cancel.onclick = () => dialog.close();
+    dialog.oncancel = event => { if (busy) event.preventDefault(); };
+    dialog.onclose = () => { form.reset(); form.onsubmit = null; };
+    form.onsubmit = async event => {
+        event.preventDefault();
+        if (busy) return;
+        if (pass.value !== confirm.value) return localizeText(status, 'credentialMismatch');
+        busy = submit.disabled = cancel.disabled = true;
+        try {
+            await employeeCredentialAction({
+                action: 'reset', companyId: companyId || sessionCompany, employeeId: employeeId || null,
+                email: name.value.trim(), password: pass.value, confirmation: confirm.value
+            });
+            form.reset();
+            localizeText(status, 'credentialResetDone');
+        } catch (error) {
+            localizeText(status, passwordActionError(error));
+        } finally {
+            busy = submit.disabled = cancel.disabled = false;
+        }
+    };
+    dialog.showModal();
+};
+
+function updateEmployeeResetButton() {
+    const button = document.getElementById('employeeAccountResetButton');
+    if (!button) return;
+    const eligible = window.canResetEmployeePassword('radnik') &&
+        Boolean(window.demoCompanySession?.companyId || (window.mobileCompanySession?.companyId && !window.mobileCompanySession.preview));
+    button.hidden = !eligible;
+    if (!eligible) document.getElementById('employeeResetDialog')?.close();
+}
+
+function showEmployeeFirstPasswordChange(user, state) {
+    const panel = document.getElementById('firstPasswordScreen');
+    const form = panel.querySelector('form');
+    const status = form.querySelector('[role=status]');
+    const temporary = form.elements.temporary;
+    const password = form.elements.password;
+    const confirmation = form.elements.confirmation;
+    const submit = form.querySelector('[type=submit]');
+    let captured = firstLoginSecret?.email === state.email ? firstLoginSecret.password : '';
+    firstLoginSecret = null;
+    showLoginScreen();
+    document.getElementById('loginScreen').style.display = 'none';
+    panel.hidden = false;
+    form.reset();
+    temporary.closest('label').hidden = Boolean(captured);
+    temporary.disabled = Boolean(captured);
+    temporary.required = !captured;
+    localizeText(status, 'credentialFirstHint');
+    firstChangeCleanup = () => {
+        captured = '';
+        form.reset();
+        form.onsubmit = null;
+        submit.disabled = false;
+        panel.hidden = true;
+    };
+    form.querySelector('[data-first-cancel]').onclick = () => signOut(auth);
+    form.onsubmit = async event => {
+        event.preventDefault();
+        if (submit.disabled || auth.currentUser?.uid !== user.uid) return;
+        if (password.value !== confirmation.value) return localizeText(status, 'credentialMismatch');
+        const prior = captured || temporary.value;
+        if (password.value === prior) return localizeText(status, 'credentialDifferent');
+        submit.disabled = true;
+        try {
+            if (state.mode === 'manual') {
+                await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, prior));
+                await updatePassword(user, password.value);
+                try {
+                    sessionStorage.setItem('werkregie-password-review:' + user.uid, String(state.baselinePasswordUpdatedAt));
+                } catch {}
+                manualPasswordChanged = true;
+            } else {
+                await employeeCredentialAction({
+                    action: 'change', temporary: prior, password: password.value, confirmation: confirmation.value
+                });
+            }
+            if (auth.currentUser?.uid !== user.uid) return;
+            freshPasswordChanged = true;
+            await signOut(auth);
+        } catch (error) {
+            if (auth.currentUser?.uid === user.uid) localizeText(status, passwordActionError(error));
+        } finally {
+            submit.disabled = false;
+        }
+    };
+    (temporary.disabled ? password : temporary).focus();
+}
+
 
 function applyStaticVersion() {
     document.querySelectorAll(".version").forEach(element => {
@@ -126,8 +280,9 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
                 button.type = "button";
                 button.id = "usageButton";
                 button.className = "admin";
+                button.setAttribute("aria-controls", "usageModal");
                 button.style.display = "none";
-                button.textContent = "📈 APP STATISTIK";
+                button.textContent = "APP STATISTIK";
                 button.onclick = () => window.UsageTracker.openStats();
                 grid.appendChild(button);
             }
@@ -157,7 +312,8 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
 
     async function writeEvent(type) {
         const user = window.currentUser;
-        if (!user?.uid || typeof window.firebaseFetch !== "function") return;
+        if (!user?.uid || window.currentUserRole !== "programer" ||
+            window.mobileCompanySession?.preview || typeof window.firebaseFetch !== "function") return;
 
         const parts = usageParts();
         const payload = {
@@ -377,6 +533,7 @@ window.logoutManualFirebaseUser = async function() {
 };
 
 function showAuthenticatedApp() {
+    updateEmployeeResetButton();
     const loader = document.getElementById("authLoader");
     const loginScreen = document.getElementById("loginScreen");
     const appScreen = document.querySelector(".app");
@@ -387,6 +544,9 @@ function showAuthenticatedApp() {
 }
 
 function showLoginScreen() {
+    firstChangeCleanup?.();
+    firstChangeCleanup = null;
+    document.getElementById("employeeResetDialog")?.close();
     const loader = document.getElementById("authLoader");
     const loginScreen = document.getElementById("loginScreen");
     const appScreen = document.querySelector(".app");
@@ -394,6 +554,427 @@ function showLoginScreen() {
     if (loader) loader.style.display = "none";
     if (appScreen) appScreen.style.display = "none";
     if (loginScreen) loginScreen.style.display = "flex";
+}
+
+const webWorkspace = document.getElementById("webWorkspace");
+const webModuleIds = [
+    "userManagementModal", "positionManagementModal", "projectManagementModal",
+    "setupModal", "reportsModal", "usageModal", "demoModule", "accessModule", "companyWeekModule", "companyInboxModule"
+];
+
+document.addEventListener("click", event => {
+    if (!document.documentElement.classList.contains("ea-web-view")) return;
+    const targetId = event.target.closest("button[aria-controls]")?.getAttribute("aria-controls");
+    if (!webModuleIds.includes(targetId)) return;
+
+    for (const panel of webWorkspace.children) {
+        if (panel.id !== targetId) panel.style.display = "none";
+    }
+}, { capture: true });
+
+const companyWebRoles = ["direktor", "moderator", "supervizor", "voditelj", "admin"];
+
+function updateWebView(role) {
+    const isCompanyDirector = companyWebRoles.includes(role) && Boolean(window.demoCompanySession);
+    const isPlatformAdmin = role === "programer";
+    const isWebView = isCompanyDirector || (isPlatformAdmin && new URLSearchParams(location.search).get("view") !== "mobile");
+    document.documentElement.classList.toggle("ea-web-view", isWebView);
+    document.documentElement.classList.toggle("ea-company-director", isCompanyDirector);
+    const canSwitchView = isPlatformAdmin || Boolean(window.linkedEmployeeWeb);
+    document.getElementById("openWebView").hidden = !canSwitchView || isWebView;
+    document.getElementById("openMobileView").hidden = !canSwitchView || !isWebView;
+
+    for (const id of webModuleIds) {
+        const panel = document.getElementById(id);
+        if (isWebView && panel) {
+            webWorkspace.appendChild(panel);
+        } else if (panel?.parentElement === webWorkspace) {
+            panel.style.display = "none";
+            document.body.appendChild(panel);
+        }
+    }
+}
+
+async function readCompanyPath(path, options) {
+    const response = await window.firebaseFetch(`${FIREBASE_URL}/${path}.json`, options);
+    if (!response.ok) throw new Error(`Firebase company data: HTTP ${response.status}`);
+    return response.json();
+}
+
+window.createManagedCompanyProject = async function (companyId, projectId, project) {
+    const session = window.demoCompanySession;
+    const canCreate = window.currentUserRole === "programer" ||
+        (session?.companyId === companyId && ["direktor", "moderator"].includes(window.currentUserRole));
+    if (!canCreate) throw new Error("Project creation denied.");
+
+    const path = `managedCompanies/${encodeURIComponent(companyId)}/projects/${encodeURIComponent(projectId)}`;
+    try {
+        return await readCompanyPath(path, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(project)
+        });
+    } catch (error) {
+        // A retry can reach Firebase after the original request succeeded.
+        const saved = await readCompanyPath(path);
+        if (saved?.name === project.name &&
+            (!project.backgroundColor || saved.backgroundColor === project.backgroundColor) &&
+            ["city", "region", "country"].every(key => saved.location?.[key] === project.location[key])) return saved;
+        throw error;
+    }
+};
+
+window.updateManagedCompanyProject = async function (companyId, projectId, changes) {
+    const role = window.currentUserRole;
+    const sameCompany = window.demoCompanySession?.companyId === companyId;
+    const allowed = role === "programer" || (sameCompany && companyWebRoles.includes(role) &&
+        (["direktor", "moderator"].includes(role) || Object.keys(changes).every(key => key === "schedule")));
+    if (!allowed) throw new Error("Project update denied.");
+
+    return readCompanyPath(`managedCompanies/${encodeURIComponent(companyId)}/edits/projects/${encodeURIComponent(projectId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes)
+    });
+};
+
+window.applyManagedProjectDetails = function (project, details) {
+    if (!details) return;
+    if (window.isManagedProjectColor?.(details.backgroundColor)) project.backgroundColor = details.backgroundColor;
+    for (const key of ["name", "internalNumber", "description", "location", "plannedStart", "plannedEnd",
+        "requiredWorkers", "weeklyHours", "cooperation"]) {
+        if (Object.hasOwn(details, key)) project[key] = details[key];
+        else delete project[key];
+    }
+};
+
+function formatManagedCompanyData(settings, companies) {
+    const records = {};
+    const updates = {};
+    for (const [id, company] of Object.entries(companies)) {
+        const { edits, ...fields } = company;
+        records[id] = fields;
+        if (edits) updates[id] = edits;
+    }
+    return { ...settings, companies: records, edits: { companies: updates } };
+}
+
+window.loadManagedCompanyDirectory = async function () {
+    if (window.currentUserRole !== "programer") return null;
+    const response = await window.firebaseFetch(`${FIREBASE_URL}/managedCompanies.json`);
+    if (!response.ok) return null;
+    const companies = await response.json();
+    if (!companies || !Object.keys(companies).length) return null;
+    return formatManagedCompanyData(await readCompanyPath("managedCompanySettings"), companies);
+};
+
+window.loadCompanyWeekData = function () {
+    return window.demoCompanySession?.load() || window.loadManagedCompanyDirectory();
+};
+
+window.companyInboxRequest = function (companyId, path, value) {
+    const url = `companyInbox/${encodeURIComponent(companyId)}/${path}`;
+    return readCompanyPath(url, value === undefined ? undefined : {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value)
+    });
+};
+
+window.loadCompanyInboxRecipients = async function (companyId) {
+    const root = `managedCompanies/${encodeURIComponent(companyId)}`;
+    const [employees, archive, edits] = await Promise.all([
+        readCompanyPath(`${root}/employees`), readCompanyPath(`${root}/employeeArchive`), readCompanyPath(`${root}/edits/employees`)
+    ]);
+    return Object.fromEntries(Object.entries(employees || {}).filter(([id]) => archive?.[id] !== true)
+        .map(([id, employee]) => [id, { displayName: edits?.[id]?.profile?.displayName || employee.displayName }]));
+};
+
+window.loadAccessOverviewCompanies = async function () {
+    if (window.currentUserRole === "programer") {
+        const directory = await window.loadManagedCompanyDirectory();
+        return Object.fromEntries(Object.entries(directory?.companies || {}).map(([id, company]) => [id, company.name]));
+    }
+    const company = window.demoCompanySession || window.mobileCompanySession;
+    return company ? { [company.companyId]: company.companyName || window.currentUserData?.companyDisplayName } : {};
+};
+
+window.loadCompanyAccessPolicy = async function (companyId) {
+    return await readCompanyPath(`managedCompanies/${encodeURIComponent(companyId)}/accessPolicy`) || {};
+};
+
+window.saveCompanyAccessSetting = function (companyId, role, capability, allowed) {
+    return readCompanyPath(`managedCompanies/${encodeURIComponent(companyId)}/accessPolicy/${encodeURIComponent(role)}/${encodeURIComponent(capability)}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(allowed)
+    }).then(saved => {
+        window.updateCachedCompanyAccessPolicy?.(companyId, role, capability, saved);
+        return saved;
+    });
+};
+
+window.saveCompanyWeekEntry = async function (companyId, day, id, fields) {
+    const user = auth.currentUser;
+    if (!user || (window.currentUserRole !== "programer" && window.demoCompanySession?.companyId !== companyId)) {
+        throw new Error("Company week write denied.");
+    }
+    return readCompanyPath(`managedCompanies/${encodeURIComponent(companyId)}/weekNotes/${day}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            ...fields, authorId: user.uid, authorName: user.displayName || user.email,
+            createdAt: { ".sv": "timestamp" }
+        })
+    });
+};
+
+function saveManagedCompanyChanges(options, restrictedCompany, initialChanges = {}, writeMobileInvite = true) {
+    const changes = Object.entries(JSON.parse(options.body));
+    const rootChanges = { ...initialChanges };
+    for (let [path, value] of changes) {
+        const match = /^companies\/([\w-]+)\/(.+)$/.exec(path);
+        if (!match) throw new Error("Invalid company update.");
+        const [, companyId, editPath] = match;
+        if (restrictedCompany && companyId !== restrictedCompany) throw new Error("Company mismatch.");
+        const employee = /^employees\/([\w-]+)\/profile$/.exec(editPath);
+        if (employee && value.email) {
+            const email = value.email.trim().toLowerCase();
+            const key = mobileEmailKey(email);
+            if (writeMobileInvite && rootChanges[`mobileInvites/${key}`]) throw new Error("Duplicate employee email.");
+            if (writeMobileInvite) rootChanges[`mobileInvites/${key}`] = { companyId, employeeId: employee[1], email };
+            value = { ...value, email };
+        }
+        rootChanges[`managedCompanies/${companyId}/edits/${editPath}`] = value;
+    }
+    return window.firebaseFetch(`${FIREBASE_URL}/.json?print=silent`, {
+        ...options,
+        body: JSON.stringify(rootChanges)
+    });
+}
+
+
+window.createCompanyEmployee = async function (companyId, employeeId, profile, accessRole = 'radnik', writeMobileInvite = false) {
+    if (!window.canCreateCompanyEmployee(companyId) || !window.employeeRoleOptions().includes(accessRole)) throw Error("Employee creation denied.");
+    const root = `companies/${companyId}/employees/${employeeId}`;
+    const response = await saveManagedCompanyChanges({
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [`${root}/profile`]: profile, [`${root}/accessRoleId`]: accessRole })
+    }, companyId, {
+        [`managedCompanies/${companyId}/employees/${employeeId}`]: {
+            displayName: profile.displayName, accessRoleId: "radnik"
+        }
+    }, writeMobileInvite);
+    if (!response.ok) throw Error(`Employee creation HTTP ${response.status}`);
+};
+
+
+window.saveCompanyEmployeeLogin = async function (companyId, employeeId, profile, password, creating,
+        profileAlreadyCreated = false, accessRole = null, previousUsername = '', shouldLink = Boolean(password)) {
+    const canEdit = window.canCreateCompanyEmployee(companyId);
+    if (creating ? !window.canCreateCompanyEmployee(companyId) : !canEdit) throw Error("Employee save denied.");
+    if (accessRole && !window.employeeRoleOptions().includes(accessRole)) throw Error("Employee role selection denied.");
+    if (password && !shouldLink) throw Error("Employee credential change denied.");
+    const username = profile.email?.trim().toLowerCase() || '';
+    const prior = previousUsername?.trim().toLowerCase() || '';
+    if (password && (profile.googleLogin || !username || password.length < 6)) throw Error("Invalid employee credentials.");
+
+    async function sync(target, includePassword = true) {
+        try {
+            return await employeeCredentialAction({
+                action: 'sync', companyId, employeeId, username: target,
+                ...(includePassword && password ? { password, confirmation:password } : {})
+            });
+        } catch (error) {
+            const credentialError = new Error('Employee credential was not set');
+            credentialError.key = passwordActionError(error);
+            throw credentialError;
+        }
+    }
+
+    let result;
+    // Do not write a changed username over an existing login before the trusted binding is updated.
+    if (!creating && shouldLink && !profile.googleLogin && username && prior && prior !== username) {
+        result = await sync(username);
+        if (!result?.linked && !result?.needsProfileUpdate) {
+            throw Object.assign(new Error('Username was not changed'), { key:'credentialCheck' });
+        }
+    }
+
+    if (creating && !profileAlreadyCreated) {
+        await window.createCompanyEmployee(companyId, employeeId, profile, accessRole || 'radnik', shouldLink || profile.googleLogin === true);
+    } else if (canEdit) {
+        const path = `companies/${companyId}/employees/${employeeId}`;
+        const changes = { [`${path}/profile`]: profile };
+        if (accessRole) changes[`${path}/accessRoleId`] = accessRole;
+        const response = await saveManagedCompanyChanges({
+            method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes)
+        }, companyId, {}, shouldLink || profile.googleLogin === true);
+        if (!response.ok) throw Error(`Employee update HTTP ${response.status}`);
+    }
+
+    if (shouldLink && !profile.googleLogin && username && (!result?.linked || Boolean(accessRole))) {
+        try {
+            result = await sync(username, !result?.linked);
+        } catch (error) {
+            error.profileSaved = true;
+            error.profileAlreadyCreated = creating;
+            throw error;
+        }
+    }
+    return result;
+};
+
+window.readCompanyEmployeeLogin = async function (companyId, employeeId) {
+    if (window.currentUserRole !== 'programer') return null;
+    return readCompanyPath(`employeeCredentialOwners/${encodeURIComponent(companyId)}/${encodeURIComponent(employeeId)}`);
+};
+
+window.setCompanyEmployeeArchive = function (companyId, employeeId, archived) {
+    return readCompanyPath(`managedCompanies/${encodeURIComponent(companyId)}/employeeArchive/${encodeURIComponent(employeeId)}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(archived)
+    });
+};
+
+window.saveManagedCompanyDirectory = function (options) {
+    if (window.currentUserRole !== "programer") throw new Error("Company administration denied.");
+    return saveManagedCompanyChanges(options);
+};
+
+function mobileEmailKey(email) {
+    return Array.from(new TextEncoder().encode(email), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+
+async function openMobileAccount(user) {
+    if (!user.email) return false;
+    const uid = encodeURIComponent(user.uid);
+    let account;
+    const stateResponse = await window.firebaseFetch(`${FIREBASE_URL}/employeeCredentials/${uid}.json`);
+    if (!stateResponse.ok && ![401, 403].includes(stateResponse.status)) throw new Error('Employee credential lookup failed.');
+    const state = stateResponse.ok ? await stateResponse.json() : null;
+    if (state || user.email.endsWith(employeeLoginDomain)) {
+        if (!state || state.alias !== user.email || auth.currentUser?.uid !== user.uid) return false;
+        const token = await user.getIdTokenResult();
+        if (token.signInProvider !== 'password') return false;
+        if (state.pending) {
+            let awaitingReview = false;
+            if (state.mode === 'manual' && Number.isSafeInteger(state.baselinePasswordUpdatedAt)) {
+                try {
+                    awaitingReview = sessionStorage.getItem('werkregie-password-review:' + user.uid) === String(state.baselinePasswordUpdatedAt);
+                } catch {}
+            }
+            if (awaitingReview) {
+                manualPasswordChanged = freshPasswordChanged = true;
+                await signOut(auth);
+                return true;
+            }
+            try {
+                const preference = localStorage.getItem('language');
+                if (['hr', 'en', 'de'].includes(preference)) applyLanguage(preference);
+            } catch {}
+            showEmployeeFirstPasswordChange(user, state);
+            return true;
+        }
+        if (state.lock || Number(token.claims.auth_time) < state.minAuthTime) {
+            await signOut(auth);
+            showLoginScreen();
+            localizeText(document.getElementById('loginStatus'), 'credentialSignInAgain');
+            return true;
+        }
+        account = state;
+    } else {
+        if (!user.emailVerified) return false;
+        const emailKey = mobileEmailKey(user.email.toLowerCase());
+        const response = await window.firebaseFetch(`${FIREBASE_URL}/mobileInvites/${emailKey}.json`);
+        if ([401, 403].includes(response.status)) return false;
+        if (!response.ok) throw new Error("Mobile invitation could not be loaded.");
+        account = await response.json();
+        if (!account) return false;
+        await readCompanyPath(`mobileAccess/${uid}`, {
+            method: "PUT", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ emailKey, companyId: account.companyId, employeeId: account.employeeId })
+        });
+    }
+    firstLoginSecret = null;
+    const { companyId, employeeId } = account;
+    const companyPath = `managedCompanies/${encodeURIComponent(companyId)}`;
+    const employee = encodeURIComponent(employeeId);
+    const [profile, edit, name, preference] = await Promise.all([
+        readCompanyPath(`${companyPath}/employees/${employee}`),
+        readCompanyPath(`${companyPath}/edits/employees/${employee}`),
+        readCompanyPath(`${companyPath}/name`),
+        readCompanyPath(`${companyPath}/mobilePreferences/${employee}`)
+    ]);
+    if (auth.currentUser?.uid !== user.uid) return true;
+    window.currentUser = user;
+    window.currentUserRole = edit?.accessRoleId || profile.accessRoleId;
+    window.mobileCompanySession = { companyId, employeeId, companyPath };
+    document.documentElement.classList.add("ea-company-mobile");
+    window.currentUserData = {
+        ...profile, ...edit?.profile, ...preference, company: companyId, companyDisplayName: name
+    };
+    if (preference?.preferredLanguage) applyLanguage(preference.preferredLanguage);
+    updateWebView(null);
+    hideAdminButtons();
+    document.getElementById("companyName").textContent = name;
+    localizeText(document.getElementById("accountRole"), `demoRole_${window.currentUserRole}`);
+    const status = document.getElementById("status");
+    delete status.dataset.i18n;
+    status.textContent = "";
+    showAuthenticatedApp();
+    applyStaticVersion();
+    await window.refreshGpsModeFromUserData?.();
+    await window.refreshMainAppState?.();
+    return true;
+}
+
+async function loadCompanyAccess(user) {
+    const response = await window.firebaseFetch(`${FIREBASE_URL}/companyAccess/${encodeURIComponent(user.uid)}.json`);
+    // Installations without company access rules keep the existing sign-in flow.
+    if ([401, 403].includes(response.status)) return null;
+    if (!response.ok) throw new Error(`Company access: HTTP ${response.status}`);
+    return response.json();
+}
+
+async function showCompanyAccount(user, access) {
+    if (!companyWebRoles.includes(access.role) || typeof access.companyId !== "string") {
+        throw new Error("Company access is not configured for this role.");
+    }
+
+    const companyId = access.companyId;
+    const companyPath = `managedCompanies/${encodeURIComponent(companyId)}`;
+    const [companyName, settings, policy] = await Promise.all([
+        readCompanyPath(`${companyPath}/name`),
+        readCompanyPath("managedCompanySettings"),
+        window.loadCompanyAccessPolicy(companyId)
+    ]);
+    if (!companyName || !settings) throw new Error("Assigned company data is missing.");
+    if (auth.currentUser?.uid !== user.uid) return;
+
+    window.currentUser = user;
+    window.currentUserRole = access.role;
+    window.demoCompanySession = {
+        companyId, companyName, employeeId: access.employeeId || null,
+        async load() {
+            const profile = await readCompanyPath(companyPath);
+            if (!profile) throw new Error("Assigned company data is missing.");
+            return formatManagedCompanyData(settings, { [companyId]: profile });
+        },
+        save(options) {
+            if (auth.currentUser?.uid !== user.uid) throw new Error("Company session expired.");
+            if (access.role !== "direktor") throw new Error("Company edit access denied.");
+            return saveManagedCompanyChanges(options, companyId);
+        }
+    };
+    applyLanguage(access.language || "hr");
+    document.getElementById("companyName").textContent = companyName;
+    document.getElementById("accountRole").textContent = t(`demoRole_${access.role}`);
+    updateWebView(access.role);
+    applyStaticVersion();
+    showAuthenticatedApp();
+    if (!window.companyAccessAllows(policy, access.role, "web")) {
+        document.documentElement.classList.add("ea-access-only");
+        await window.webWorkspaceState.restore();
+        return;
+    }
+    await window.webWorkspaceState.restore();
 }
 
 function hideAdminButtons() {
@@ -486,115 +1067,98 @@ window.reloadCurrentUserData = async function() {
 };
 
 
-async function enrichCurrentUserDisplayData() {
-    const data = window.currentUserData;
-    if (!data) return;
-
-    data.companyDisplayName = "";
-    const companyValue = data.company;
-    if (!companyValue) return;
-
-    try {
-        const response = await window.firebaseFetch(`${FIREBASE_URL}/companies.json`);
-        if (!response.ok) return;
-        const companies = await response.json() || {};
-        const normalized = String(companyValue).trim().toLowerCase();
-        const match = Object.entries(companies).find(([key, company]) =>
-            [key, company?.name, company?.value, company?.companyId]
-                .filter(Boolean)
-                .some(value => String(value).trim().toLowerCase() === normalized)
-        );
-        data.companyDisplayName = match?.[1]?.name || match?.[1]?.value || String(companyValue);
-    } catch (error) {
-        console.error("Company display name load failed:", error);
-        data.companyDisplayName = String(companyValue);
-    }
-}
-
-async function refreshAuthenticatedState(user) {
-    window.currentUser = user;
-
-    // Login je već uspio u Firebase Authentication.
-    // Ne čekamo RTDB/role/worktime da bismo korisniku otvorili aplikaciju.
-    showAuthenticatedApp();
-    applyStaticVersion();
-
-    const userInfo = document.getElementById("userInfo");
-    if (userInfo) {
-        userInfo.textContent = `${user.displayName || user.email || ""} - provjera stanja...`;
-    }
-
-    try {
-        await loadUserRole(user.uid);
-        await enrichCurrentUserDisplayData();
-
-        if (typeof window.refreshGpsModeFromUserData === "function") {
-            await window.refreshGpsModeFromUserData();
-        }
-
-        if (window.UsageTracker) {
-            void window.UsageTracker.logSession();
-        }
-
-        const profileName =
-            window.currentUserData?.displayName ||
-            [
-                window.currentUserData?.firstName,
-                window.currentUserData?.lastName
-            ].filter(Boolean).join(" ") ||
-            user.displayName ||
-            user.email ||
-            "";
-
-        if (userInfo) {
-            userInfo.textContent = `${profileName} - provjera stanja...`;
-        }
-
-        const jobs = [];
-        if (typeof window.refreshMainAppState === "function") {
-            // One state read can also render TODAY from the same records.
-            jobs.push(window.refreshMainAppState());
-        } else {
-            if (typeof window.checkWorkState === "function") jobs.push(window.checkWorkState(user.uid));
-            if (typeof window.loadTodaySummary === "function") jobs.push(window.loadTodaySummary());
-        }
-
-        if (jobs.length) {
-            const results = await Promise.allSettled(jobs);
-            results.forEach(result => {
-                if (result.status === "rejected") {
-                    console.error("Greška pri inicijalnom osvježavanju:", result.reason);
-                }
-            });
-        }
-    } catch (error) {
-        // Auth je uspio; greška u podacima ne vraća korisnika na login.
-        console.error("Greška nakon uspješnog logina:", error);
-        if (userInfo) {
-            userInfo.textContent =
-                `${user.displayName || user.email || ""} - podaci nisu potpuno učitani`;
-        }
-    }
-}
-
 getRedirectResult(auth).catch(error => {
     console.error("Google Redirect Fehler:", error);
 });
 
-onAuthStateChanged(auth, user => {
+onAuthStateChanged(auth, async user => {
     if (user) {
-        window.currentUser = user;
-        showAuthenticatedApp();
-        void refreshAuthenticatedState(user);
+        try {
+            const access = await loadCompanyAccess(user);
+            if (auth.currentUser?.uid !== user.uid) return;
+            window.linkedEmployeeWeb = Boolean(access?.employeeId);
+            const explicitMobile = new URLSearchParams(location.search).get("view") === "mobile";
+            if (access?.employeeId && explicitMobile && await openMobileAccount(user)) return;
+            if (access) await showCompanyAccount(user, access);
+            else {
+                const isProgrammer = await readCompanyPath(`companyPlatformAdmins/${encodeURIComponent(user.uid)}`);
+                if (auth.currentUser?.uid !== user.uid) return;
+                if (isProgrammer === true) await showProgrammerAccount(user);
+                else if (!(await openMobileAccount(user)) && auth.currentUser?.uid === user.uid) {
+                    await signOut(auth);
+                    showLoginScreen();
+                    document.getElementById("loginStatus").textContent = t(user.emailVerified ? "mobileAccessMissing" : "mobileEmailUnverified");
+                }
+            }
+        } catch (error) {
+            if (auth.currentUser?.uid !== user.uid) return;
+            console.error("Firebase access initialization:", error);
+            showLoginScreen();
+            document.getElementById("loginStatus").textContent = t("companyAccessLoadError");
+        }
     } else {
+        firstLoginSecret = null;
         window.currentUser = null;
         window.currentUserData = null;
         window.currentUserRole = null;
+        window.demoCompanySession = null;
+        window.mobileCompanySession = null;
+        window.linkedEmployeeWeb = false;
+        document.documentElement.classList.remove("ea-company-mobile");
+        document.documentElement.classList.remove("ea-access-only");
+        window.closeAccessOverview?.();
+        window.closeCompanyInbox?.();
+        window.clearDemoWorktime?.();
+        updateWebView(null);
         hideAdminButtons();
         showLoginScreen();
+        if (freshPasswordChanged) {
+            freshPasswordChanged = false;
+            localizeText(document.getElementById("loginStatus"), manualPasswordChanged ? "credentialManualReview" : "credentialChanged");
+            manualPasswordChanged = false;
+        }
         applyStaticVersion();
     }
 });
+
+async function showProgrammerAccount(user) {
+    const profile = await readCompanyPath(`users/${encodeURIComponent(user.uid)}`);
+    if (auth.currentUser?.uid !== user.uid) return;
+    window.currentUser = user;
+    window.currentUserRole = "programer";
+    window.currentUserData = profile || {};
+    applyLanguage(profile?.preferredLanguage || "de");
+    const preview = new URLSearchParams(location.search).get("view") === "mobile";
+    hideAdminButtons();
+    updateWebView("programer");
+    document.getElementById("accountRole").textContent = "programer";
+    delete document.getElementById("accountRole").dataset.i18n;
+    if (preview) {
+        const directory = await window.loadManagedCompanyDirectory();
+        if (auth.currentUser?.uid !== user.uid) return;
+        const entry = Object.entries(directory.companies).find(([, company]) =>
+            Object.values(company.employees || {}).some(employee => employee.accessRoleId === "radnik"));
+        if (!entry) throw new Error("Missing demonstration employee.");
+        const [companyId, company] = entry;
+        const [employeeId, employee] = Object.entries(company.employees).find(([, value]) => value.accessRoleId === "radnik");
+        window.mobileCompanySession = { companyId, employeeId, companyPath: `managedCompanies/${encodeURIComponent(companyId)}`, preview: true };
+        window.currentUserData = {
+            ...employee, ...directory.edits?.companies?.[companyId]?.employees?.[employeeId]?.profile,
+            company: companyId, companyDisplayName: company.name
+        };
+        document.getElementById("companyName").textContent = company.name;
+        localizeText(document.getElementById("status"), "mobilePreviewOnly");
+    }
+    showAuthenticatedApp();
+    applyStaticVersion();
+    if (preview) {
+        await window.refreshMainAppState?.();
+        localizeText(document.getElementById("status"), "mobilePreviewOnly");
+    } else {
+        document.getElementById("companyName").textContent = "";
+        await window.webWorkspaceState.restore();
+    }
+}
 
 window.loginWithGoogle = async function() {
     const status = document.getElementById("loginStatus");
@@ -604,44 +1168,39 @@ window.loginWithGoogle = async function() {
     if (button) button.disabled = true;
 
     try {
-        const result = await signInWithPopup(auth, googleProvider);
-        const user = result.user;
-        const userRef = `${FIREBASE_URL}/users/${encodeURIComponent(user.uid)}.json`;
-
-        const checkResponse = await window.firebaseFetch(userRef);
-        if (!checkResponse.ok) {
-            throw new Error(`Korisnika nije moguće provjeriti (${checkResponse.status}).`);
-        }
-
-        const existingUser = await checkResponse.json();
-        if (!existingUser) {
-            const newUser = {
-                uid: user.uid,
-                email: user.email,
-                displayName: user.displayName,
-                role: "user",
-                position: "newUser",
-                useGps: false
-            };
-
-            const saveResponse = await window.firebaseFetch(userRef, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(newUser)
-            });
-
-            if (!saveResponse.ok) {
-                throw new Error(`Korisnika nije moguće spremiti (${saveResponse.status}).`);
-            }
-        }
-
-        if (status) status.textContent = typeof t === "function" ? t("loginSuccess") : "Anmeldung erfolgreich!";
-        await refreshAuthenticatedState(user);
+        await signInWithPopup(auth, googleProvider);
     } catch (error) {
         console.error("Google Anmeldung Fehler:", error);
         if (status) status.textContent = typeof t === "function" ? t("googleLoginFailed") : "Google-Anmeldung fehlgeschlagen.";
     } finally {
         if (button) button.disabled = false;
+    }
+};
+
+window.activateMobileAccount = async function (button) {
+    const email = document.getElementById("loginEmail").value.trim();
+    const password = document.getElementById("loginPassword").value;
+    const status = document.getElementById("loginStatus");
+    if (!email || password.length < 6) {
+        status.textContent = t("mobileActivationInput");
+        return;
+    }
+    button.disabled = true;
+    try {
+        let user;
+        try {
+            ({ user } = await createUserWithEmailAndPassword(secondaryAuth, email, password));
+        } catch (error) {
+            if (error.code !== "auth/email-already-in-use") throw error;
+            ({ user } = await signInWithEmailAndPassword(secondaryAuth, email, password));
+        }
+        if (!user.emailVerified) await sendEmailVerification(user);
+        status.textContent = t(user.emailVerified ? "mobileReadyToSignIn" : "mobileEmailUnverified");
+    } catch (error) {
+        status.textContent = loginErrorText(error);
+    } finally {
+        await signOut(secondaryAuth).catch(console.error);
+        button.disabled = false;
     }
 };
 
@@ -674,29 +1233,35 @@ window.login = async function() {
         return;
     }
 
-    if (status) status.textContent = typeof t === "function" ? t("loginChecking") : "Anmeldung wird geprüft...";
+    if (status) {
+        delete status.dataset.i18n;
+        status.textContent = typeof t === "function" ? t("loginChecking") : "Anmeldung wird geprüft...";
+    }
     if (button) button.disabled = true;
 
     try {
-        const credential = await signInWithEmailAndPassword(auth, email, password);
-
-        // Firebase Authentication je uspješan -> odmah ulazimo u app.
-        window.currentUser = credential.user;
-        showAuthenticatedApp();
-
-        if (status) {
-            status.textContent =
-                typeof t === "function"
-                    ? t("loginSuccess")
-                    : "Anmeldung erfolgreich!";
+        if (email.toLowerCase().endsWith(employeeLoginDomain)) throw { code: "auth/invalid-credential" };
+        if (crypto.subtle) {
+            const canonical = email.toLowerCase();
+            firstLoginSecret = { email: canonical, password };
+            try {
+                await signInWithEmailAndPassword(auth, await employeeLoginAlias(canonical), password);
+                return;
+            } catch (error) {
+                firstLoginSecret = null;
+                if (!["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found"].includes(error.code)) throw error;
+            }
         }
+        firstLoginSecret = { email: email.toLowerCase(), password };
+        await signInWithEmailAndPassword(auth, email, password);
 
-        // onAuthStateChanged učitava profil/role/worktime u pozadini.
     } catch (error) {
+        firstLoginSecret = null;
         console.error("Email/Passwort Anmeldung Fehler:", error);
         if (status) status.textContent = loginErrorText(error);
         showLoginScreen();
     } finally {
+        if (auth.currentUser && passwordInput) passwordInput.value = "";
         if (button) button.disabled = false;
     }
 };

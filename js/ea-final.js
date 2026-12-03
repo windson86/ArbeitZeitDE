@@ -84,20 +84,6 @@
     }
   }
 
-  function reorderMainActions() {
-    const wrap = document.querySelector(".work-buttons"),
-        start = document.getElementById("startButton"),
-        stop = document.getElementById("stopButton"),
-        pause = document.getElementById("pauseButton"),
-        cigarette = document.getElementById("cigaretteButton"),
-        reisezeit = document.getElementById("reisezeitButton");
-
-    if (wrap && start && stop && pause && cigarette && reisezeit) {
-        // START and STOP share the first 35% slot because only one is visible.
-        wrap.append(start, stop, pause, cigarette, reisezeit);
-    }
-}
-
   function getDayRecords(records, year, month, day) {
     const from = new Date(year, month, day, 0, 0, 0, 0).getTime(), to = new Date(year, month, day + 1, 0, 0, 0, 0).getTime();
     return records.filter(r => Number(r.timestamp) >= from && Number(r.timestamp) < to).sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
@@ -198,17 +184,17 @@ function renderDaySummary(target,records,title){
   head.textContent=title;
   target.appendChild(head);
 
-  const add=(icon,label,value,cls="")=>{
+  const add=(label,value,cls="")=>{
     const row=document.createElement("div");
     row.className=`day-summary-row ${cls}`;
-    row.innerHTML=`<span class="day-summary-label">${icon} ${label}</span><span class="day-summary-value">${value}</span>`;
+    row.innerHTML=`<span class="day-summary-label">${label}</span><span class="day-summary-value">${value}</span>`;
     target.appendChild(row);
   };
 
   if(!sessions.length){
-    add("🟢",txt("Arbeitsbeginn","Dolazak","Arrival"),"—","arrival");
-    add("☕",txt("Pause","Pauza","Break"),"—","break");
-    add("🔴",txt("Arbeitsende","Odlazak","Departure"),"—","departure");
+    add(txt("Arbeitsbeginn","Dolazak","Arrival"),"—","arrival");
+    add(txt("Pause","Pauza","Break"),"—","break");
+    add(txt("Arbeitsende","Odlazak","Departure"),"—","departure");
     return;
   }
 
@@ -223,7 +209,6 @@ function renderDaySummary(target,records,title){
     // The summary shows only events that actually exist in memory.
     if (session.stop) {
       add(
-        "🔴",
         `${txt("Arbeitsende","Odlazak","Departure")}${number}${workedSuffix}`,
         hhmm(session.stop.timestamp),
         "departure"
@@ -238,7 +223,6 @@ function renderDaySummary(target,records,title){
       middle.push({
         timestamp:Number(p.end?.timestamp ?? p.start?.timestamp ?? 0),
         startTimestamp:Number(p.start?.timestamp ?? 0),
-        icon:isCigarette ? "🚬" : "☕",
         label:`${isCigarette ? txt("Zigarette","Cigareta","Cigarette") : txt("Pause","Pauza","Break")}${pauseNumber}`,
         value:p.end
           ? `${hhmm(p.start.timestamp)} · ${duration(Number(p.end.timestamp)-Number(p.start.timestamp))}`
@@ -253,7 +237,6 @@ function renderDaySummary(target,records,title){
       middle.push({
         timestamp:Number(r.end?.timestamp ?? r.start?.timestamp ?? 0),
         startTimestamp:Number(r.start?.timestamp ?? 0),
-        icon:"🚗",
         label:`${txt("Reisezeit","Putovanje","Travel time")}${reiseNumber}`,
         value:r.end
           ? `${hhmm(r.start.timestamp)} · ${duration(Number(r.end.timestamp)-Number(r.start.timestamp))}`
@@ -265,10 +248,9 @@ function renderDaySummary(target,records,title){
 
     middle
       .sort((a,b)=>b.timestamp-a.timestamp || b.startTimestamp-a.startTimestamp || (b.priority || 0)-(a.priority || 0))
-      .forEach(row=>add(row.icon,row.label,row.value,row.cls));
+      .forEach(row=>add(row.label,row.value,row.cls));
 
     add(
-      "🟢",
       `${txt("Arbeitsbeginn","Dolazak","Arrival")}${number}`,
       session.start ? hhmm(session.start.timestamp) : "—",
       "arrival"
@@ -319,12 +301,7 @@ function renderDaySummary(target,records,title){
     } catch (e) { console.error("Day details:", e); box.textContent = txt("Tag konnte nicht geladen werden.", "Dan nije moguće učitati.", "Day could not be loaded.") }
   };
 
-  function loadFinalCss() {
-    if (document.querySelector('link[data-ea-final]')) return;
-    const link = document.createElement("link"); link.rel = "stylesheet"; link.href = "css/ea-final.css"; link.dataset.eaFinal = "1"; document.head.appendChild(link);
-  }
-
   window.addEventListener("load", () => {
-    loadFinalCss(); installLogoutHook(); installUserHooks(); installCalendarPullRefresh(); enhanceUsageStats(); reorderMainActions(); installTodaySummary(); ensureCalendarDetails();
+    installLogoutHook(); installUserHooks(); installCalendarPullRefresh(); enhanceUsageStats(); installTodaySummary(); ensureCalendarDetails();
   });
 })();

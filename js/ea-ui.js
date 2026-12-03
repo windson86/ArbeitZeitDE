@@ -43,7 +43,10 @@
         async function saveUserGpsPreference(uid, useGps) {
     if (!uid) return;
 
-    const response = await fetch(`${FIREBASE_URL}/users/${uid}.json`, {
+    const mobile = window.mobileCompanySession;
+    const path = mobile ? `${mobile.companyPath}/mobilePreferences/${encodeURIComponent(mobile.employeeId)}`
+        : `users/${encodeURIComponent(uid)}`;
+    const response = await fetch(`${FIREBASE_URL}/${path}.json`, {
         method: "PATCH",
         headers: {
             "Content-Type": "application/json"

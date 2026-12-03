@@ -1,18 +1,22 @@
-const fs = require("fs");
-const { execSync } = require("child_process");
 
-const commitCount = execSync("git rev-list --count HEAD")
-    .toString()
-    .trim();
+const fs = require("node:fs");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 
-const version = `1.ea.${commitCount}`;
-
-const file = "js/auth.js";
-const source = fs.readFileSync(file, "utf8");
-
-fs.writeFileSync(
-    file,
-    source.replace("1.ea.x", version)
-);
-
-console.log(`ArbeitsZeit EA version: ${version}`);
+const publish = path.join(__dirname, "dist");
+const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+const sources = new Set(["index.html", ...Array.from(
+    html.matchAll(/(?:src|href)="((?:css|js)\/[a-z0-9._-]+|languages\.js)"/gi), match => match[1]
+)]);
+if (!sources.has("js/auth.js") || !sources.has("js/demo-worktime.js")) {
+    throw new Error("Missing Werkregie entry points");
+}
+const version = "1.ea." + execFileSync("git", ["rev-list", "--count", "HEAD"], { encoding: "utf8" }).trim();
+fs.mkdirSync(publish, { recursive: true });
+for (const name of sources) {
+    const target = path.join(publish, name);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const asset = fs.readFileSync(path.join(__dirname, name));
+    fs.writeFileSync(target, name === "js/auth.js" ? asset.toString("utf8").replace("1.ea.x", version) : asset);
+}
+console.log("Werkregie " + version + ": " + sources.size + " public assets");

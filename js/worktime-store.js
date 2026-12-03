@@ -129,7 +129,18 @@
 
     async function getUserProfile(uid) {
         if (!uid) return null;
+        if (window.mobileCompanySession && uid === window.currentUser?.uid) return window.currentUserData;
         return await readJson(`${root}/users/${encodeKey(uid)}.json`);
+    }
+
+    function worktimePath(uid, year, month, day) {
+        const mobile = window.mobileCompanySession;
+        if (!mobile || uid !== window.currentUser?.uid) {
+            return ["/worktime", encodeKey(uid), year, month, day].filter(Boolean).join("/");
+        }
+        const monthKey = year && month ? `${year}-${month}` : null;
+        const dayKey = monthKey && day ? `${monthKey}-${day}` : null;
+        return [`/${mobile.companyPath}/worktime`, encodeKey(mobile.employeeId), monthKey, dayKey].filter(Boolean).join("/");
     }
 
     function mayRunLegacyMigration() {
@@ -144,7 +155,7 @@
     }
 
     async function ensureMigrated(uid) {
-        if (!uid || migrationFinished.has(uid) || migrationSkipped.has(uid)) return;
+        if (!uid || window.mobileCompanySession || migrationFinished.has(uid) || migrationSkipped.has(uid)) return;
 
         // Do not give ordinary users/editors a reason to read global /memory.
         if (!mayRunLegacyMigration()) {
@@ -210,7 +221,7 @@
     async function getAll(uid) {
         if (!uid) return [];
         await ensureMigrated(uid);
-        const path = `/worktime/${encodeKey(uid)}`;
+        const path = worktimePath(uid);
         const data = await readJson(`${root}${path}.json`);
         return flattenRecords(data, path)
             .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
@@ -230,7 +241,7 @@
         if (!uid) return [];
         await ensureMigrated(uid);
         const month = pad2(Number(monthIndex) + 1);
-        const path = `/worktime/${encodeKey(uid)}/${year}/${month}`;
+        const path = worktimePath(uid, year, month);
         const data = await readJson(`${root}${path}.json`);
         return flattenRecords(data, path)
             .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
@@ -241,7 +252,7 @@
         await ensureMigrated(uid);
         const month = pad2(Number(monthIndex) + 1);
         const dayKey = pad2(day);
-        const path = `/worktime/${encodeKey(uid)}/${year}/${month}/${dayKey}`;
+        const path = worktimePath(uid, year, month, dayKey);
         const data = await readJson(`${root}${path}.json`);
         return flattenRecords(data, path)
             .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
@@ -266,8 +277,15 @@
 
         await ensureMigrated(uid);
         const parts = datePartsFromTimestamp(record.timestamp);
-        const dayPath = `/worktime/${encodeKey(uid)}/${parts.year}/${parts.month}/${parts.day}`;
+        const path = worktimePath(uid, parts.year, parts.month, parts.day);
+        const mobile = window.mobileCompanySession && uid === window.currentUser?.uid;
+        if (mobile && window.mobileCompanySession.preview) throw new Error("Mobile preview is read-only.");
+        const dayPath = mobile ? `${path}/mobileEvents` : path;
         const payload = await enrichWithCompany(uid, { ...record, userId: uid });
+        if (mobile) {
+            payload.projectId = record.projectKey || record.projectReference || window.currentUserData?.activeProject || null;
+            payload.time = formatDateTime(record.timestamp).split(" ")[1];
+        }
         const response = await writeJson(`${root}${dayPath}.json`, "POST", payload);
         const json = await response.json();
         const id = json?.name;

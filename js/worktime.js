@@ -37,8 +37,10 @@ function updateWorkButtons() {
     pauseButton.disabled = !workActive || workActionPending;
     pauseButton.classList.toggle("inactive", !workActive || workActionPending);
 
-    startButton.disabled = workActionPending;
-    stopButton.disabled = workActionPending;
+    const preview = window.mobileCompanySession?.preview;
+    startButton.disabled = workActionPending || preview === true;
+    stopButton.disabled = workActionPending || preview === true;
+    if (preview) pauseButton.disabled = true;
 
     updateCigaretteButton();
     updateReisezeitButton();
@@ -47,7 +49,7 @@ function updateWorkButtons() {
 function updateReisezeitButton() {
     const button = document.getElementById("reisezeitButton");
     if (!button) return;
-    button.disabled = reisezeitActionPending || !workActive || (pauseActive && !reisezeitActive);
+    button.disabled = window.mobileCompanySession?.preview === true || reisezeitActionPending || !workActive || (pauseActive && !reisezeitActive);
     button.classList.toggle("active", reisezeitActive);
     button.textContent = reisezeitActive ? "🏁" : "🚗";
 }
@@ -58,7 +60,7 @@ function updateCigaretteButton() {
 
     const cigarettePauseActive = pauseActive && activePauseKind === "cigarette";
     const anotherPauseActive = pauseActive && !cigarettePauseActive;
-    button.disabled = workActionPending || !workActive || reisezeitActive || anotherPauseActive;
+    button.disabled = window.mobileCompanySession?.preview === true || workActionPending || !workActive || reisezeitActive || anotherPauseActive;
     button.classList.toggle("active", cigarettePauseActive);
     button.setAttribute("aria-pressed", cigarettePauseActive ? "true" : "false");
 }
@@ -66,7 +68,8 @@ function updateCigaretteButton() {
 function updatePauseButtonText() {
     const pauseButton = document.getElementById("pauseButton");
     if (!pauseButton) return;
-    pauseButton.textContent = pauseActive ? "⏹ ENDE PAUSE" : "🟠 PAUZA";
+    const endPause = { de: "PAUSE BEENDEN", hr: "ZAVRŠI PAUZU", en: "END BREAK" };
+    pauseButton.textContent = pauseActive ? (endPause[window.currentLanguage] || endPause.de) : t("pauseButton");
 }
 
 function normalizeProjectCompanyValue(value) {
@@ -106,6 +109,33 @@ async function loadAssignedProjectOptions(force = false) {
     if (!force && assignedProjectLoadPromise) return assignedProjectLoadPromise;
 
     assignedProjectLoadPromise = (async () => {
+        const mobile = window.mobileCompanySession;
+        if (mobile) {
+            const read = async path => {
+                const response = await window.firebaseFetch(`${FIREBASE_URL}/${mobile.companyPath}/${path}.json`);
+                if (!response.ok) throw new Error("Projects could not be loaded.");
+                return await response.json() || {};
+            };
+            const [projects, edits] = await Promise.all([read("projects"), read("edits/projects")]);
+            const employeeId = mobile.employeeId;
+            return Object.entries(projects).flatMap(([projectKey, project]) => {
+                const edit = edits[projectKey];
+                const team = edit?.board || project.team;
+                const assignment = project.assignments?.[employeeId];
+                const inactive = edit?.inactiveEmployees?.[employeeId];
+                const assigned = team ? [team.supervisor, team.manager, team.warehouseKeeper].includes(employeeId) ||
+                    [team.leads, team.workers, team.ungroupedWorkers].some(group => Object.hasOwn(group || {}, employeeId))
+                    : assignment || inactive === false;
+                if (!assigned || (inactive === undefined ? assignment?.active === false : inactive !== false) ||
+                    project.active === false || ["closed", "completed", "archived"].includes(project.status)) return [];
+                window.applyManagedProjectDetails(project, edit?.details);
+                return [{
+                    companyKey: mobile.companyId, projectKey, projectReference: projectKey,
+                    projectName: project.name, location: project.location,
+                    positionKey: "", positionName: window.currentUserData?.position || ""
+                }];
+            }).sort((a, b) => a.projectName.localeCompare(b.projectName, window.currentLanguage));
+        }
         const companyKey = await resolveCurrentUserCompanyKey();
         if (!companyKey) return [];
 
@@ -134,6 +164,16 @@ async function loadAssignedProjectOptions(force = false) {
 
     try {
         assignedProjectOptions = await assignedProjectLoadPromise;
+        if (window.mobileCompanySession && window.currentUser?.uid === currentUid) {
+            const selected = assignedProjectOptions.find(option => option.projectKey === window.currentUserData?.activeProject) ||
+                assignedProjectOptions[0];
+            window.currentUserData = {
+                ...window.currentUserData,
+                activeProject: selected?.projectKey || "",
+                activeProjectName: selected?.projectName || "",
+                activeProjectCompanyKey: selected?.companyKey || ""
+            };
+        }
         return assignedProjectOptions;
     } finally {
         assignedProjectLoadPromise = null;
@@ -175,13 +215,16 @@ async function changeActiveProject(projectKey) {
         activeProjectCompanyKey: selected.companyKey
     };
 
-    const response = await fetch(`${FIREBASE_URL}/users/${encodeURIComponent(window.currentUser.uid)}.json`, {
+    const mobile = window.mobileCompanySession;
+    const path = mobile ? `${mobile.companyPath}/mobilePreferences/${encodeURIComponent(mobile.employeeId)}`
+        : `users/${encodeURIComponent(window.currentUser.uid)}`;
+    const response = mobile?.preview ? null : await fetch(`${FIREBASE_URL}/${path}.json`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updates)
     });
 
-    if (!response.ok) throw new Error("Active project could not be saved.");
+    if (response && !response.ok) throw new Error("Active project could not be saved.");
 
     window.currentUserData = {
         ...(window.currentUserData || {}),
@@ -191,19 +234,24 @@ async function changeActiveProject(projectKey) {
     updateUserStateText(currentWorkStateType);
 }
 
-function appendProjectDisplay(userInfo, projectReference, projectName, projectPosition) {
-    const projectMain = [projectReference, projectName].filter(Boolean).join(" · ");
-    const projectLine = [projectMain, projectPosition].filter(Boolean).join(" · ");
-    if (!projectLine) return;
+function appendProjectDisplay(userInfo, projectReference, projectName) {
+    const mobile = window.mobileCompanySession;
+    const projectMain = mobile ? projectName : [projectReference, projectName].filter(Boolean).join(" · ");
+    if (!projectMain && !mobile) return;
 
     const appendLocationLine = (container, location) => {
         if (!location) return;
+        const label = typeof location === "string" ? location : [
+            [location.street, location.houseNumber].filter(Boolean).join(" "),
+            [location.postalCode, location.city].filter(Boolean).join(" ")
+        ].filter(Boolean).join(", ");
+        if (!label) return;
         const locationRow = document.createElement("div");
         locationRow.className = "user-project-location-row";
 
         const address = document.createElement("span");
         address.className = "user-project-location";
-        address.textContent = location;
+        address.textContent = label;
 
         const gpsStatus = document.createElement("span");
         gpsStatus.id = "gpsStatus";
@@ -221,7 +269,7 @@ function appendProjectDisplay(userInfo, projectReference, projectName, projectPo
 
     const options = assignedProjectOptions;
     if (!Array.isArray(options)) {
-        project.textContent = projectLine;
+        project.textContent = projectMain;
         userInfo.appendChild(project);
         void loadAssignedProjectOptions()
             .then(() => updateUserStateText(currentWorkStateType))
@@ -230,7 +278,7 @@ function appendProjectDisplay(userInfo, projectReference, projectName, projectPo
     }
 
     if (options.length <= 1) {
-        project.textContent = projectLine;
+        project.textContent = projectMain || (mobile ? t("mobileNoProjects") : "");
         appendLocationLine(project, options[0]?.location || "");
         userInfo.appendChild(project);
         return;
@@ -238,19 +286,16 @@ function appendProjectDisplay(userInfo, projectReference, projectName, projectPo
 
     const select = document.createElement("select");
     select.className = "user-project-select";
-    select.setAttribute("aria-label", "Active project");
+    select.setAttribute("aria-label", t("demoLabelProject"));
 
     options.forEach(optionData => {
         const option = document.createElement("option");
         option.value = optionData.projectKey;
-        option.textContent = [optionData.projectReference, optionData.projectName].filter(Boolean).join(" · ");
+        option.textContent = mobile ? optionData.projectName :
+            [optionData.projectReference, optionData.projectName].filter(Boolean).join(" · ");
         if (optionData.projectReference === projectReference) option.selected = true;
         select.appendChild(option);
     });
-
-    const position = document.createElement("span");
-    position.className = "user-project-position";
-    position.textContent = projectPosition ? ` · ${projectPosition}` : "";
 
     select.onchange = async () => {
         select.disabled = true;
@@ -265,7 +310,7 @@ function appendProjectDisplay(userInfo, projectReference, projectName, projectPo
 
     const selectedProject = options.find(option => option.projectReference === projectReference);
 
-    project.append(select, position);
+    project.appendChild(select);
     appendLocationLine(project, selectedProject?.location || "");
     userInfo.appendChild(project);
 }
@@ -287,24 +332,21 @@ function updateUserStateText(type) {
         user.email ||
         "";
 
-    const companyName = window.currentUserData?.companyDisplayName || "";
     const projectReference = window.currentUserData?.activeProject || "";
     const projectName = window.currentUserData?.activeProjectName || "";
-    const projectPosition = window.currentUserData?.projectPositionName || window.currentUserData?.projectPosition || "";
-
-    const identityLine = [name, companyName].filter(Boolean).join(" · ");
 
     let stateText = "";
-    if (currentWorkStateType === "START" || currentWorkStateType === "ENDE_PAUSE") stateText = "🟢 ArbaitZeit";
-    else if (currentWorkStateType === "PAUSE") stateText = "🟡 PAUZA";
+    if (currentWorkStateType === "START" || currentWorkStateType === "ENDE_PAUSE") stateText = "● Arbeitszeit";
+    else if (currentWorkStateType === "PAUSE") stateText = "● Pause";
     // STOP is already represented by the main START/STOP controls; keep the header clean.
 
     userInfo.replaceChildren();
     const identity = document.createElement("div");
-    identity.textContent = identityLine;
+    identity.className = "worker-name";
+    identity.textContent = name;
     userInfo.appendChild(identity);
 
-    appendProjectDisplay(userInfo, projectReference, projectName, projectPosition);
+    appendProjectDisplay(userInfo, projectReference, projectName);
 
     if (stateText) {
         const state = document.createElement("div");
@@ -781,6 +823,10 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
 
     try {
         await processing(processingText, async () => {
+            if (type === "START" && window.mobileCompanySession && !(await getActiveProjectSnapshot())) {
+                setStatus(t("mobileNoProjects"), true);
+                return;
+            }
             const now = new Date();
 
             const day = String(now.getDate()).padStart(2, "0");

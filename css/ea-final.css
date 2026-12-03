@@ -1,174 +1,1256 @@
-/* EA final visual overlay - compact cream dashboard */
+/* Application theme and responsive dashboard */
 :root {
-    --cream: #f6f0e3;
-    --paper: #fffdf8;
-    --paper2: #fbf7ed;
-    --line: #ded4c0;
-    --text: #292722;
-    --muted: #777064;
-    --green: #259c55;
-    --orange: #e7a321;
-    --red: #d94b43;
-    --nav: #ece5d8;
-    --navtext: #393630
+    --canvas: #f1f4f8;
+    --paper: #ffffff;
+    --paper2: #f5f7fb;
+    --line: #dce4ef;
+    --text: #18253b;
+    --muted: #56657a;
+    --green: #146649;
+    --amber-soft: #fff0d4;
+    --red: #a33447;
+    --nav: #e9efff;
+    --navtext: #24437c;
+    --header: #152740;
+    --accent: #244d91;
 }
 
 html,
 body {
-    background: var(--cream) !important;
+    background: var(--canvas) !important;
     color: var(--text)
 }
 
 body {
-    min-height: 100dvh
+    min-height: 100dvh;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    line-height: 1.45;
 }
 
-.app{
-    max-width:620px!important;
-    padding:14px 16px 20px!important;
-    margin-left:auto!important;
-    margin-right:auto!important;
-    overflow-x:hidden!important;
-    overflow-y:auto!important;
+button,
+input,
+select {
+    font-family: inherit;
+}
+
+/* Dashboard */
+.app {
+    max-width: 720px;
+    height: auto;
+    min-height: 100dvh;
+    padding: 16px max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) !important;
+    overflow: visible;
+}
+
+.app-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    box-sizing: border-box;
+    min-height: 60px;
+    padding: 8px 10px 8px 14px;
+    border-radius: 12px;
+    background: var(--header);
+    color: #fff;
 }
 
 .app h1 {
+    margin: 0 !important;
+    text-align: left;
+    font-size: clamp(20px, 4vw, 32px) !important;
+    letter-spacing: -.04em;
+}
+
+.header-tools {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 6px;
+}
+
+.app-header .language-flags {
+    gap: 0 !important;
+}
+
+.app-header .language-flags img {
+    width: 22px;
+    height: 15px;
+    margin: 0;
+    border-radius: 2px;
+    object-fit: cover;
+}
+
+.app .header-tools button {
+    display: grid;
+    place-items: center;
+    width: clamp(29px, 8vw, 40px) !important;
+    height: 44px !important;
+    padding: 0 !important;
+    box-sizing: border-box;
+}
+
+.app .header-tools .gps-mode-button {
+    width: auto !important;
+    min-width: 40px;
+    aspect-ratio: auto;
+    font-size: 11px !important;
+    letter-spacing: .04em;
+}
+
+.gps-mode-button[aria-pressed="false"] {
+    color: #abb9cb;
+}
+
+.account-context {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-top: 16px;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.account-role {
+    margin-inline-start: auto;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: var(--nav);
+    color: var(--navtext);
+    font-size: 12px;
+}
+
+.account-role:empty {
+    display: none;
+}
+
+.view-switch {
+    flex-shrink: 0;
+    color: var(--accent);
+    font-size: 13px;
+    text-underline-offset: 3px;
+}
+
+.view-switch:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.web-overview {
+    display: none;
+}
+
+.app .web-access-button {
+    display: none;
+}
+
+.ea-web-view .app .web-access-button {
+    display: block;
+}
+
+.app .company-director-only,
+.ea-web-view .app .admin-grid button:not(.company-director-only),
+.ea-web-view .web-overview > button,
+.ea-web-view #openMobileView {
+    display: none !important;
+}
+
+.ea-web-view .app .company-director-only {
+    display: block !important;
+}
+
+.ea-web-view .app #openAccessButton,
+.ea-company-mobile .app #openAccessButton {
+    display: block !important;
+}
+
+.ea-access-only .app .admin-grid button:not(#openAccessButton, .inbox-button) {
+    display: none !important;
+}
+
+.app .inbox-button {
+    display: none;
+}
+
+.ea-company-director .app .admin-grid .inbox-button,
+.ea-company-mobile .app .admin-grid .inbox-button,
+.ea-web-view .app .admin-grid .inbox-button {
+    display: block !important;
+}
+
+.company-inbox-list {
+    display: grid;
+    gap: 8px;
+    padding: 0;
+    list-style: none;
+}
+
+.company-inbox-list li {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+
+.company-inbox-list p {
+    margin: 4px 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.access-matrix-table {
+    overflow-x: auto;
+}
+
+.access-matrix-table input[type="checkbox"] {
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: 3px auto;
+    accent-color: var(--accent);
+}
+
+.access-cell-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.app .company-week-button {
+    display: none;
+}
+
+.ea-web-view .app .company-week-button {
+    display: block !important;
+}
+
+.company-week-grid {
+    display: grid;
+    gap: 10px;
+}
+
+.company-week-day {
+    display: grid;
+    grid-template-columns: minmax(125px, 1fr) minmax(0, 3fr);
+    gap: 12px;
+    align-items: start;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+}
+
+.company-week-day h3,
+.company-week-day ul,
+.company-week-day p {
+    margin: 0;
+}
+
+.company-week-day ul {
+    padding-inline-start: 18px;
+}
+
+.company-week-day-date {
+    text-transform: capitalize;
+}
+
+.company-week-add {
+    margin-top: 6px;
+    font-size: 13px;
+}
+
+.company-week-notes {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.company-week-note {
+    position: relative;
+    width: 100%;
+    padding: 8px !important;
+    background: var(--nav);
+    color: var(--navtext);
+    font-size: 14px !important;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.company-week-author {
+    display: none;
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: 8px;
+    top: calc(100% + 4px);
+    max-width: calc(100% - 16px);
+    padding: 6px 9px;
+    border-radius: 6px;
+    background: var(--header);
+    color: #fff;
+}
+
+.company-week-note:is(:hover, :focus) .company-week-author {
+    display: block;
+}
+
+.company-week-form {
+    display: grid;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.company-week-form :is(select, textarea) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 4px 0 0;
+    padding: 8px;
+    font: inherit;
+}
+
+@media (max-width: 650px) {
+    .company-week-day {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.worker-name {
+    margin-bottom: 12px;
+    text-align: center;
+    font-size: clamp(19px, 5vw, 24px);
     font-weight: 700;
-    letter-spacing: -.4px;
-    margin-top: 4px !important
+    letter-spacing: -.025em;
 }
 
-.language-flags {
-    margin-top: -30px;
-    margin-bottom: 8px
+.user-info .user-project-select {
+    width: 100%;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    background: var(--paper2);
+    color: var(--text);
+    font-size: 16px;
 }
 
-.version {
-    color: #958d7f !important
+.user-info .user-project-location-row {
+    width: 100%;
+    margin-top: 6px;
+    color: var(--muted);
+}
+
+.dashboard {
+    display: grid;
+    align-items: start;
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.work-panel,
+.today-card {
+    min-width: 0;
+    padding: clamp(14px, 3vw, 26px) !important;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper);
+    box-shadow: 0 3px 12px #1223400d;
 }
 
 .user-info {
-    text-align: center;
-    margin: 10px 0 4px;
+    margin: 0 0 16px;
+    text-align: left;
     font-weight: 600;
-    color: var(--text)
+    overflow-wrap: anywhere;
 }
 
 .work-buttons {
-    display: grid !important;
-    grid-template-columns: 7fr 7fr 3fr 3fr !important;
-    gap: 10px !important;
-    margin-top: 14px !important
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px !important;
+    margin: 0 !important;
 }
 
-.work-buttons button {
-    width: 100%;
-    min-width: 0;
+.app .work-buttons button {
     min-height: 54px;
-    border-radius: 12px !important;
-    box-shadow: 0 2px 5px rgba(70, 55, 30, .08);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: clip
+    border-radius: 10px;
+    font-size: 14px !important;
+    letter-spacing: .015em;
+    overflow-wrap: anywhere;
 }
 
-.start {
-    background: var(--green) !important
+.work-buttons .start {
+    background: var(--green) !important;
 }
 
-.pause {
-    background: var(--orange) !important
+.work-buttons .pause {
+    background: var(--amber-soft);
+    color: #704412;
 }
 
-.stop {
-    background: var(--red) !important
+.work-buttons .stop {
+    background: var(--red);
 }
 
-.pause.inactive {
-    opacity: .42
-}
-
-.today-card,
-.day-summary-card {
-    background: var(--paper) !important;
+.app .work-buttons button:disabled {
+    background: var(--paper2) !important;
     border: 1px solid var(--line) !important;
-    border-radius: 14px !important;
-    box-shadow: 0 3px 10px rgba(70, 55, 30, .05);
-    padding: 10px 14px !important;
-    flex: 0 0 auto !important;
-    height: clamp(210px, 36dvh, 340px);
-    min-height: 210px;
-    overflow-y: auto;
-    overflow-x: hidden
+    color: var(--muted) !important;
+    opacity: .7;
+    cursor: default;
 }
 
+.work-panel .status {
+    margin: 12px 0 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.work-panel .status:empty {
+    margin: 0;
+}
+
+.today-card {
+    height: auto;
+    min-height: 0;
+    margin: 0 !important;
+    overflow: visible;
+}
+
+.today-title,
 .day-summary-title {
-    text-align: center;
-    font-weight: 800;
-    font-size: 13px;
-    color: #504a40;
-    margin: 0 0 5px
+    margin: 0 0 8px !important;
+    text-align: left;
+    font-size: 14px !important;
+    font-weight: 750;
+    letter-spacing: .06em;
+    color: var(--muted);
 }
 
+.today-card .today-row,
 .day-summary-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 7px 0;
-    border-bottom: 1px solid #eee6d8
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    align-items: baseline;
+    gap: 8px;
+    padding: 10px 0 !important;
+    border-bottom: 1px solid var(--line);
 }
 
 .day-summary-row:last-child {
-    border-bottom: 0
+    border-bottom: 0;
 }
 
-.day-summary-label {
-    font-weight: 700;
-    color: #504a40
-}
-
+.today-value,
 .day-summary-value {
     text-align: right;
     color: var(--text);
-    font-variant-numeric: tabular-nums
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
-.day-summary-row.break .day-summary-value {
-    color: #8a6517
+.day-summary-label {
+    font-weight: 650;
+    overflow-wrap: anywhere;
 }
 
-.memory-wrap {
-    margin: 10px 0 !important
+.day-summary-label::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+    vertical-align: .12em;
 }
 
-.memory-wrap .memory {
-    width: 100% !important;
-    background: var(--paper2) !important;
-    color: var(--text) !important;
-    border: 1px solid var(--line) !important;
-    border-radius: 12px !important
+.arrival .day-summary-label::before {
+    background: var(--green);
 }
 
-.admin-grid {
-    gap: 9px !important
+.break .day-summary-label::before {
+    background: #aa6719;
 }
 
-.admin-grid .admin {
-    background: var(--nav) !important;
-    color: var(--navtext) !important;
-    border: 1px solid #d8ceba !important;
-    border-radius: 11px !important
+.departure .day-summary-label::before {
+    background: var(--red);
 }
 
-.logout {
-    background: var(--red) !important;
-    border-radius: 12px !important
+.dashboard-nav {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.dashboard-nav .memory-wrap,
+.dashboard-nav .admin-grid {
+    margin: 0 !important;
+}
+
+.dashboard-nav .admin-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px !important;
+}
+
+.app .dashboard-nav button {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 8px !important;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper);
+    color: var(--text);
+    font-size: 14px !important;
+    overflow-wrap: anywhere;
+}
+
+.app .dashboard-nav .memory {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+}
+
+@media (hover: hover) {
+    .app button:not(:disabled):hover {
+        filter: brightness(.94);
+    }
+}
+
+.app-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 20px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}
+
+.app-footer .version {
+    margin: 0 !important;
+    color: var(--muted) !important;
+}
+
+.account-context .logout {
+    flex: none;
+    width: auto;
+    min-height: 44px;
+    margin: 0 !important;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--red);
+    font-size: 13px !important;
+}
+
+#companySaveActions:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+#companySaveActions button {
+    width: auto;
+    margin: 0;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+    outline: 3px solid #2a69b0;
+    outline-offset: 2px;
+}
+
+@media (min-width: 860px) {
+    .app {
+        max-width: 1160px;
+        padding: 24px 32px !important;
+    }
+
+    .dashboard {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+        gap: 18px;
+        margin-top: 24px;
+    }
+
+    .today-card {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+}
+
+/* Shared web workspace, enabled after loading the signed-in role. */
+.ea-web-view .app {
+    max-width: 1440px !important; /* Override the legacy mobile viewport fitter. */
+}
+
+.ea-web-view .dashboard {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.ea-web-view .work-panel,
+.ea-web-view .today-card,
+.ea-web-view .gps-mode-button,
+.ea-web-view .memory-wrap,
+.ea-web-view #reportsButton {
+    display: none !important;
+}
+
+.web-reports {
+    min-height: 48px;
+    background: var(--accent);
+    text-align: left;
+}
+
+.demo-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 12px;
+}
+
+.demo-filters :is(select, input[type="month"]) {
+    margin: 4px 0 0;
+    font-size: 15px;
+}
+
+.demo-filters label[hidden] {
+    display: none;
+}
+
+.demo-source {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.demo-results {
+    overflow-x: auto;
+}
+
+.demo-results table {
+    width: 100%;
+    min-width: 430px;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.demo-results :is(th, td) {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+
+.demo-results :is(thead, tfoot) {
+    background: var(--nav);
+}
+
+.demo-results summary {
+    cursor: pointer;
+}
+
+.demo-results details ul {
+    padding-inline-start: 20px;
+    margin-bottom: 0;
+}
+
+.demo-project-button {
+    padding: 8px 10px;
+    background: var(--nav);
+    color: var(--navtext);
+    text-align: left;
+}
+
+.managed-project-new {
+    margin-bottom: 12px;
+}
+
+.demo-employee-form.managed-project-form {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.managed-project-fields,
+.managed-project-title,
+.employee-profile-title,
+.demo-employee-form.employee-profile-form {
+    width: min(100%, 430px);
+    margin-inline: auto;
+    box-sizing: border-box;
+}
+
+.managed-project-fields,
+.demo-employee-form.employee-profile-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+    font-size: 14px;
+}
+
+:is(.managed-project-fields, .employee-profile-form) > label :is(input, select) {
+    min-height: 42px;
+    padding: 8px 10px;
+    font-size: 15px;
+}
+
+.managed-project-fields > button {
+    min-height: 42px;
+    font-size: 14px;
+}
+
+:is(.managed-project-fields, .employee-profile-form) > [role="status"]:empty {
+    display: none;
+}
+
+.managed-project-form textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 4px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font: inherit;
+}
+
+.managed-project-cooperation {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    box-sizing: border-box;
+    margin: 0;
+    border: 1px solid var(--line);
+}
+
+.managed-project-cooperation label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.managed-project-cooperation input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+
+.managed-schedule-times[hidden] {
+    display: none;
+}
+
+.managed-schedule-times label {
+    display: grid;
+}
+
+.managed-schedule-times .managed-schedule-break-toggle {
+    display: flex;
+}
+
+.managed-schedule-times > .demo-project-button {
+    justify-self: start;
+}
+
+.demo-employee-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    gap: 10px;
+}
+
+.demo-employee-details > div {
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--paper2);
+}
+
+.demo-employee-details dt {
+    color: var(--muted);
+}
+
+.demo-employee-details dd {
+    margin: 3px 0 0;
+    font-weight: 650;
+}
+
+.demo-employee-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    gap: 12px;
+}
+
+.demo-employee-form :is(input, select) {
+    display: block;
+    margin: 4px 0 0;
+}
+
+.employee-profile-form .employee-login-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.employee-profile-form .employee-login-option input {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+}
+
+.employee-profile-form label[hidden] {
+    display: none;
+}
+
+.demo-employee-actions {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.demo-project-actions {
+    align-items: end;
+    margin-bottom: 12px;
+}
+
+.demo-project-actions select {
+    margin: 4px 0 0;
+}
+
+.demo-project-actions button:disabled {
+    opacity: .6;
+}
+.demo-project-tree {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.demo-project-tree .demo-project-tree {
+    margin-inline-start: clamp(8px, 2vw, 24px);
+    padding-inline-start: 10px;
+    border-inline-start: 2px solid var(--line);
+}
+
+.demo-project-person {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+    padding: 8px 10px;
+    margin: 4px 0;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+}
+
+.demo-project-role {
+    color: var(--navtext);
+    font-weight: 600;
+}
+
+.demo-project-person small {
+    color: var(--muted);
+}
+
+.demo-board {
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) minmax(0, 3fr);
+    gap: 14px;
+    align-items: start;
+}
+
+.demo-board :is(.demo-board-leadership, .demo-board-groups) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    gap: 10px;
+}
+
+.demo-board-groups {
+    margin-top: 10px;
+}
+
+.demo-board-manager {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-width: 0;
+}
+
+.demo-board-leadership {
+    align-items: start;
+}
+
+.demo-board.demo-board-stacked {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+}
+
+.demo-board.demo-board-stacked .demo-board-groups {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.demo-board.demo-board-stacked .demo-board-leadership {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, minmax(125px, 1fr));
+    overflow-x: auto;
+}
+
+.demo-board-stacked .demo-board-groups {
+    margin-top: 0;
+}
+
+.demo-board-lane {
+    min-width: 0;
+    min-height: 100px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--paper2);
+}
+
+.demo-board-lane input {
+    margin: 4px 0 8px;
+    padding: 7px;
+    font-size: 15px;
+}
+
+.demo-board-people {
+    max-height: 450px;
+    overflow-y: auto;
+}
+
+:is(.demo-board, .demo-company-roles) :is(.demo-board-target, .demo-board-card) {
+    display: block;
+    width: 100%;
+    padding: 8px !important;
+    color: var(--text);
+    font-size: 14px !important;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.demo-board-target {
+    background: var(--nav);
+}
+
+.demo-board-card {
+    margin-top: 5px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    cursor: grab;
+}
+
+.demo-board-card[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--nav);
+}
+
+.demo-board-card small {
+    display: block;
+    color: var(--muted);
+}
+
+.demo-board-status:empty {
+    display: none;
+}
+
+.demo-company-roles {
+    display: grid;
+    gap: 12px;
+}
+
+.demo-company-leadership {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(110px, 1fr));
+    gap: 10px;
+    overflow-x: auto;
+}
+
+.demo-company-workers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.demo-company-workers .demo-board-card {
+    margin-top: 0;
+}
+
+.demo-role-heading {
+    margin: 0 0 5px;
+    padding: 8px;
+    color: var(--muted);
+}
+
+.demo-role-editable {
+    border-color: var(--accent);
+}
+
+.demo-company-roles .demo-board-card:disabled {
+    cursor: default;
+}
+
+@media (max-width: 650px) {
+    .demo-board,
+    .demo-board.demo-board-stacked {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .demo-board-people {
+        max-height: 180px;
+    }
+}
+
+.web-workspace:empty {
+    display: none;
+}
+
+.ea-web-view .web-workspace > :is(.user-modal, .reports-modal) {
+    position: static;
+    margin-top: 0;
+    background: transparent !important;
+}
+
+.ea-web-view #webWorkspace > * > :is(.user-modal-content, .reports-content) {
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+    padding: clamp(12px, 2vw, 24px);
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+.ea-web-view .web-workspace > * > :is(.user-modal-content, .reports-content) > h2 {
+    margin-top: 0;
+    text-align: left;
+}
+
+.ea-web-view #webWorkspace :is(.demo-filters, .demo-employee-form, .managed-project-fields, .company-week-form) {
+    gap: 8px;
+    font-size: 14px;
+}
+
+.ea-web-view #webWorkspace :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    min-height: 36px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 14px;
+}
+
+.ea-web-view #webWorkspace textarea {
+    line-height: 1.4;
+}
+
+.ea-web-view #webWorkspace button {
+    min-height: 34px;
+    padding: 5px 10px !important;
+    border-radius: 5px;
+    font-size: 14px !important;
+    line-height: 1.35;
+}
+
+.ea-web-view #webWorkspace .demo-employee-details > div {
+    padding: 7px 9px;
+}
+
+.ea-web-view #webWorkspace .demo-results :is(th, td) {
+    padding: 6px 9px;
+}
+
+@media (pointer: coarse) {
+    .ea-web-view #webWorkspace :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+        min-height: 40px;
+        font-size: 16px;
+    }
+
+    .ea-web-view #webWorkspace button {
+        min-height: 40px;
+    }
+}
+
+.ea-web-view .app .dashboard-nav {
+    gap: 0;
+    padding: 8px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.ea-web-view .dashboard-nav .admin-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px !important;
+}
+
+.ea-web-view .app .dashboard-nav .admin {
+    min-height: 42px;
+    padding: 8px 11px !important;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: #34435b;
+    font-weight: 620;
+    text-align: left;
+}
+
+.ea-web-view .app .dashboard-nav .admin:hover {
+    background: var(--paper2);
+    filter: none;
+}
+
+.ea-web-view .dashboard:has(#companyWeekModule[style*="display: flex"]) #companyWeekButton,
+.ea-web-view .dashboard:has(#demoModule[data-view="employees"][style*="display: flex"]) #companyEmployeesButton,
+.ea-web-view .dashboard:has(#demoModule[data-view="projects"][style*="display: flex"]) #companyProjectsButton,
+.ea-web-view .dashboard:has(#demoModule[data-view="hours"][style*="display: flex"]) #companyReportsButton,
+.ea-web-view .dashboard:has(#demoModule[data-view="roles"][style*="display: flex"]) #companyRolesButton,
+.ea-web-view .dashboard:has(#accessModule[style*="display: flex"]) #openAccessButton,
+.ea-web-view .dashboard:has(#companyInboxModule[style*="display: flex"]) .inbox-button {
+    background: var(--nav);
+    border-color: var(--line);
+    color: var(--navtext);
+    font-weight: 700;
+}
+
+.ea-web-view .web-workspace {
+    min-width: 0;
+}
+
+.ea-web-view .account-context {
+    align-items: center;
+    margin-top: 10px;
+}
+
+.ea-web-view #webWorkspace > * > :is(.user-modal-content, .reports-content) > h2 {
+    margin-bottom: 18px;
+    font-size: clamp(22px, 2.4vw, 29px);
+    line-height: 1.15;
+    letter-spacing: -.025em;
+}
+
+.ea-web-view #webWorkspace .demo-filters {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+    margin-bottom: 18px;
+    padding: 12px;
+    gap: 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--paper2);
+    color: var(--muted);
+}
+
+.ea-web-view #webWorkspace .demo-filters label {
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.ea-web-view #webWorkspace .demo-filters select,
+.ea-web-view #webWorkspace .demo-filters input[type="month"] {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--paper);
+    color: var(--text);
+}
+
+.ea-web-view #webWorkspace .demo-results > .managed-project-new {
+    min-height: 38px;
+    margin: 0 0 12px;
+    padding-inline: 14px !important;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 650;
+}
+
+.ea-web-view #webWorkspace .workspace-directory {
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: hidden;
+    font-size: 14px;
+}
+
+.ea-web-view #webWorkspace .workspace-directory th,
+.ea-web-view #webWorkspace .workspace-directory td {
+    padding: 9px 13px;
+    border: 0;
+    border-bottom: 1px solid #e8edf4;
+    vertical-align: middle;
+}
+
+.ea-web-view #webWorkspace .workspace-directory th {
+    background: #f0f4fa;
+    color: #42526a;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.ea-web-view #webWorkspace .workspace-directory tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.ea-web-view #webWorkspace .workspace-directory tbody tr:hover td,
+.ea-web-view #webWorkspace .workspace-directory tbody tr:focus-within td {
+    background: #f6f9ff;
+}
+
+.ea-web-view #webWorkspace .workspace-directory :is(th, td):last-child {
+    text-align: right;
+}
+
+.ea-web-view #webWorkspace .workspace-directory .demo-project-button {
+    min-height: 28px;
+    margin-inline-start: -4px;
+    padding: 2px 4px !important;
+    background: transparent;
+    color: #1d4280;
+    font-weight: 650;
+}
+
+.ea-web-view #webWorkspace .workspace-directory .demo-project-button:is(:hover, :focus-visible) {
+    text-decoration: underline;
+}
+
+.ea-web-view #webWorkspace .employee-access-badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 99px;
+    background: #eaf0fa;
+    color: #344e79;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.ea-web-view :is(.dashboard-nav, #webWorkspace) :is(button, input, select, textarea):focus-visible {
+    outline: 2px solid #2e69bd;
+    outline-offset: 2px;
+}
+
+@media (min-width: 800px) {
+    .ea-web-view .dashboard {
+        grid-template-columns: 196px minmax(0, 1fr);
+        align-items: start;
+        gap: 16px;
+    }
+
+    .ea-web-view .dashboard-nav {
+        position: sticky;
+        top: 12px;
+    }
+
+    .ea-web-view .dashboard-nav .admin-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.login-screen {
+    box-sizing: border-box;
+    padding: 16px;
+    overflow-y: auto;
+    align-items: safe center;
 }
 
 .login-screen,
 .auth-loader {
-    background: var(--cream) !important
+    background: var(--canvas) !important
 }
 
 .login-box,
@@ -179,16 +1261,30 @@ body {
 .worktime-edit-content {
     background: var(--paper) !important;
     border: 1px solid var(--line);
-    box-shadow: 0 10px 35px rgba(60, 45, 20, .13)
+    box-shadow: 0 10px 35px #12234021
 }
 
 .login-button {
-    background: #4d4941 !important
+    background: var(--accent);
 }
 
 .google-button {
     background: #fff !important;
     color: #333 !important
+}
+
+.login-box {
+    width: 100%;
+    padding: clamp(18px, 5vw, 32px);
+}
+
+.login-box input {
+    margin-bottom: 12px;
+    font-size: 16px;
+}
+
+.password-wrap #loginPassword {
+    margin-bottom: 0;
 }
 
 #loginStatus {
@@ -200,7 +1296,7 @@ body {
 .reports-modal,
 .time-calendar-modal,
 .worktime-edit-modal {
-    background: rgba(45, 38, 28, .42) !important
+    background: #1223406b !important
 }
 
 .company-position-main,
@@ -220,21 +1316,61 @@ body {
 }
 
 .time-calendar-grid {
-    gap: 4px !important
+    grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(0, 1.35fr);
+    gap: 4px !important;
 }
 
-.time-calendar-day {
+.time-calendar-day,
+.time-calendar-week {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 3px;
+    box-sizing: border-box;
+    padding: 5px 3px 4px;
     aspect-ratio: auto !important;
-    min-height: clamp(42px, 7.2vh, 62px) !important;
-    border-radius: 9px !important
+    min-height: clamp(46px, 7.2vh, 62px) !important;
+    border-radius: 7px !important;
 }
 
-.time-calendar-day-number {
-    font-size: clamp(16px, 4vw, 23px) !important
+.time-calendar-day.outside-month {
+    border-color: transparent !important;
+    background: transparent !important;
+    cursor: default;
 }
 
-.time-calendar-day-hours {
-    font-size: clamp(8px, 2vw, 10px) !important
+.time-calendar-week {
+    min-width: 0;
+    border: 1px solid var(--line);
+    background: var(--nav);
+}
+
+.time-calendar-week-heading {
+    color: var(--navtext);
+}
+
+.time-calendar-day-number,
+.time-calendar-week-number {
+    padding-inline-start: 2px;
+    font-size: clamp(10px, 2.8vw, 13px) !important;
+    color: var(--muted);
+    line-height: 1;
+}
+
+.time-calendar-day-hours,
+.time-calendar-week-hours {
+    align-self: center;
+    justify-self: center;
+    font-size: clamp(11px, 3.4vw, 17px) !important;
+    color: var(--text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.time-calendar-week-hours {
+    color: var(--navtext);
+    font-size: clamp(9px, 2.8vw, 14px) !important;
+    text-align: center;
 }
 
 .time-calendar-header {
@@ -263,7 +1399,7 @@ body {
     text-align: center;
     font-size: 13px;
     line-height: 12px;
-    color: #a49b8c;
+    color: var(--muted);
     transition: .15s
 }
 
@@ -314,110 +1450,18 @@ body {
     color: var(--muted)
 }
 
-@media(max-width:480px) {
-    .app {
-        padding: 10px 11px 14px !important
-    }
-
-    .work-buttons {
-        grid-template-columns: 7fr 7fr 3fr 3fr !important;
-        gap: 6px !important
-    }
-
-    .work-buttons #startButton,
-    .work-buttons #stopButton,
-    .work-buttons #pauseButton {
-        padding-left: 6px !important;
-        padding-right: 6px !important;
-        font-size: clamp(12px, 3.65vw, 14px) !important
-    }
-
-    .work-buttons #cigaretteButton,
-    .work-buttons #reisezeitButton {
-        padding-left: 2px !important;
-        padding-right: 2px !important;
-        font-size: 21px !important
-    }
-
-    .admin-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 6px !important
-    }
-
-    .admin-grid .admin {
-        min-width: 0;
-        min-height: 42px;
-        padding: 6px 4px !important;
-        font-size: 11px !important;
-        line-height: 1.08;
-        white-space: normal
-    }
-
-    .app button {
-        font-size: 14px !important
-    }
-
+@media (max-width: 480px) {
     .time-calendar-content {
-        width: 98vw !important;
-        padding: 8px !important
+        width: calc(100vw - 16px) !important;
+        padding: 8px !important;
     }
 
     .time-calendar-grid {
-        gap: 2px !important
-    }
-
-    .time-calendar-day {
-        min-height: 39px !important
+        gap: 2px !important;
     }
 
     .time-calendar-weekday {
-        font-size: 9px !important
-    }
-
-    .day-summary-row {
-        font-size: 14px
-    }
-}
-
-@media(max-width:480px) {
-    .work-buttons #startButton,
-    .work-buttons #stopButton,
-    .work-buttons #pauseButton {
-        font-size: clamp(12px, 3.65vw, 14px) !important
-    }
-
-    .work-buttons #cigaretteButton,
-    .work-buttons #reisezeitButton {
-        font-size: 21px !important
-    }
-
-    .admin-grid .admin {
-        font-size: 11px !important
-    }
-}
-
-@media(max-width:340px) {
-    .app {
-        padding-left: 7px !important;
-        padding-right: 7px !important
-    }
-
-    .work-buttons {
-        gap: 4px !important
-    }
-}
-
-@media (orientation: landscape) and (max-height: 500px) {
-    .app {
-        height: 100dvh !important;
-        overflow-y: auto !important;
-        overflow-x: hidden !important
-    }
-
-    .today-card,
-    .day-summary-card {
-        height: 190px;
-        min-height: 190px
+        font-size: 9px !important;
     }
 }
 
@@ -447,17 +1491,6 @@ body {
     font-size: 20px !important;
     cursor: pointer;
 }
-.today-label {
-    flex: 0 0 auto;
-}
-
-.today-value {
-    flex: 1 1 auto;
-    min-width: 0;
-    max-width: 70%;
-    overflow-wrap: anywhere;
-}
-
 .cigarette-button,
 .reisezeit-button {
     width: 100% !important;
@@ -470,18 +1503,18 @@ body {
     font-weight: 800 !important;
     background: var(--nav) !important;
     color: var(--navtext) !important;
-    border: 1px solid #d8ceba !important;
-    box-shadow: 0 2px 5px rgba(70, 55, 30, .08) !important;
+    border: 1px solid var(--line) !important;
+    box-shadow: 0 2px 5px #1223400d !important;
 }
 
 .cigarette-button.active {
-    background: #ead8c7 !important;
-    border-color: #cbb39c !important;
+    background: var(--amber-soft) !important;
+    border-color: #d5a35b !important;
 }
 
 .reisezeit-button.active {
-    background: #d9e6ef !important;
-    border-color: #b9cbd8 !important;
+    background: var(--nav) !important;
+    border-color: #b8c9ec !important;
 }
 
 .cigarette-button:disabled,
@@ -491,7 +1524,7 @@ body {
 }
 
 .day-summary-row.cigarette .day-summary-value {
-    color: #80624a
+    color: #805015
 }
 
 .change-project-button {
@@ -553,7 +1586,7 @@ body {
     border-radius: 9px !important;
     background: var(--paper2) !important;
     border: 1px solid var(--line) !important;
-    color: #5b554b !important;
+    color: var(--text) !important;
     font-size: 23px !important;
     line-height: 1 !important;
 }
@@ -575,7 +1608,7 @@ body {
     font-size: 12px;
     font-weight: 800;
     letter-spacing: .25px;
-    color: #575146;
+    color: var(--text);
 }
 
 .ea-form-input,
@@ -586,9 +1619,9 @@ body {
     margin: 0 !important;
     padding: 10px 12px !important;
     box-sizing: border-box;
-    border: 2px solid #39342d !important;
+    border: 2px solid var(--line) !important;
     border-radius: 10px !important;
-    background: #f7f0df !important;
+    background: var(--paper2) !important;
     color: var(--text) !important;
     font-size: 15px !important;
     font-weight: 650;
@@ -633,7 +1666,7 @@ body {
     padding: 10px 11px !important;
     margin: 0 !important;
     border: 0 !important;
-    border-bottom: 1px solid #eee6d8 !important;
+    border-bottom: 1px solid var(--line) !important;
     border-radius: 0 !important;
     background: #fff !important;
     color: var(--text) !important;
@@ -678,7 +1711,7 @@ body {
 }
 
 .ea-form-cancel {
-    background: #8a8377 !important;
+    background: var(--muted) !important;
     color: #fff !important;
 }
 
@@ -715,7 +1748,7 @@ body {
     margin: 0 0 6px !important;
     font-size: 12px !important;
     font-weight: 800 !important;
-    color: #575146 !important;
+    color: var(--text) !important;
 }
 
 #userEditModal .user-edit-row input,
@@ -724,9 +1757,9 @@ body {
     min-height: 45px;
     margin: 0 !important;
     padding: 10px 12px !important;
-    border: 2px solid #39342d !important;
+    border: 2px solid var(--line) !important;
     border-radius: 10px !important;
-    background: #f7f0df !important;
+    background: var(--paper2) !important;
     color: var(--text) !important;
     font-size: 15px !important;
     font-weight: 650;
@@ -754,7 +1787,7 @@ body {
 }
 
 #closeUserEditButton {
-    background: #8a8377 !important;
+    background: var(--muted) !important;
 }
 
 #saveUserEditButton {
@@ -778,17 +1811,10 @@ body {
 #projectManagementModal .project-edit-field input,
 #projectManagementModal .project-edit-field select,
 .company-position-input {
-    border: 2px solid #39342d !important;
+    border: 2px solid var(--line) !important;
     border-radius: 10px !important;
-    background: #f7f0df !important;
+    background: var(--paper2) !important;
     color: var(--text) !important;
-}
-
-.app > .version {
-    margin: 5px 0 0 !important;
-    text-align: center !important;
-    font-size: 10px !important;
-    line-height: 1.1;
 }
 
 @media(max-width:480px) {
@@ -878,18 +1904,5 @@ body {
 @media (max-width: 620px) {
     #userEditModal .user-project-item {
         grid-template-columns: 1fr;
-    }
-}
-
-@media (pointer: fine) {
-    .today-card,
-    .day-summary-card {
-        overflow-y: visible !important;
-        overscroll-behavior: auto !important;
-    }
-
-    .app {
-        overflow-y: auto !important;
-        overscroll-behavior-y: auto !important;
     }
 }
