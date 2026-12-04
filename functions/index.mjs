@@ -1,0 +1,53 @@
+
+import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getDatabase } from 'firebase-admin/database';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { runCredentialAction, CredentialError } from './employee-credentials.mjs';
+
+const projectId = process.env.GCLOUD_PROJECT || 'arbeitzeitde';
+const app = initializeApp({
+    projectId,
+    databaseURL: process.env.FIREBASE_DATABASE_EMULATOR_HOST
+        ? `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}/?ns=${projectId}-default-rtdb`
+        : 'https://arbeitzeitde-default-rtdb.europe-west1.firebasedatabase.app'
+});
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+export const employeeCredentialsManaged = onCall({
+    region: 'europe-west1', timeoutSeconds: 30, minInstances: 0, maxInstances: 3,
+    cors: ['https://werkregie.de', 'https://www.werkregie.de', /^http:\/\/localhost(?::\d+)?$/]
+}, async request => {
+    try {
+        const bearer = /^Bearer (\S+)$/i.exec(request.rawRequest.get('authorization') || '');
+        if (!request.auth || !bearer) throw new CredentialError('unauthenticated');
+        let token;
+        try {
+            token = await auth.verifyIdToken(bearer[1], true);
+        } catch {
+            throw new CredentialError('unauthenticated');
+        }
+        return await runCredentialAction({ auth, db, token, data: request.data, checkTemporaryPassword });
+    } catch (error) {
+        if (error instanceof CredentialError) throw new HttpsError(error.code, error.code);
+        // Never send or log provider errors, request data, or password material.
+        throw new HttpsError('internal', 'credential-operation-failed');
+    }
+});
+
+async function checkTemporaryPassword(alias, password, uid) {
+    // Firebase web API key identifies the project; it is not an Admin credential.
+    const key = 'AIzaSyBO_FIpSGEWdOJQB6uRm2cAszxO6weZ0P4';
+    const host = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+    const url = host
+        ? `http://${host}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${key}`
+        : `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${key}`;
+    const response = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: alias, password, returnSecureToken: true }),
+        signal: AbortSignal.timeout(8000)
+    });
+    if (response.status === 429) throw new CredentialError('resource-exhausted');
+    return response.ok && (await response.json()).localId === uid;
+}

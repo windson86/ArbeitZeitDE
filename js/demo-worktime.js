@@ -319,7 +319,7 @@
                 passwordGroup.hidden = google.checked || !allowed;
                 password.disabled = google.checked || !allowed;
                 password.required = false;
-                email.required = google.checked || Boolean(password.value);
+                email.required = google.checked || (managesLogin && allowed);
                 if (google.checked) {
                     password.value = "";
                     showPassword(false);
@@ -409,11 +409,17 @@
                 }
                 updateLoginFields();
                 if (!form.reportValidity()) return;
+                const canLink = creating || (Boolean(window.canResetEmployeePassword?.(employee.accessRoleId)) && company.employeeArchive?.[employeeId] !== true);
+                const setupLogin = managesLogin && canLink && !google.checked && Boolean(email.value.trim());
+                // A generated password is shown once only if this save actually enables login.
+                const generatedPassword = setupLogin && !password.value
+                    ? Array.from(crypto.getRandomValues(new Uint8Array(20)), n => n.toString(16).padStart(2, "0")).join("") + "!a1"
+                    : "";
                 const profile = {
                     firstName: firstName.value.trim(), lastName: lastName.value.trim(),
                     displayName: `${firstName.value.trim()} ${lastName.value.trim()}`,
                     birthDate: birthDate.value, email: email.value.trim(), gender: gender.value, position: position.value.trim(),
-                    ...(managesLogin && (creating || google.checked || password.value || typeof employee.googleLogin === "boolean")
+                    ...(managesLogin && (creating || google.checked || setupLogin || typeof employee.googleLogin === "boolean")
                         ? { googleLogin: google.checked } : {})
                 };
                 const companyId = companyPick.value;
@@ -423,15 +429,13 @@
                 const selectedRole = !employeeRole.disabled && (creating || employeeRole.value !== employee.accessRoleId)
                     ? employeeRole.value : null;
                 const rolePath = `employees/${id}/accessRoleId`;
-                const canLink = creating || Boolean(window.canResetEmployeePassword?.(employee.accessRoleId));
                 const saveLogin = managesLogin;
-                const setupLogin = canLink && Boolean(password.value);
                 let loginResult;
                 if (saveLogin) {
                     save.disabled = true;
                     try {
-                        loginResult = await window.saveCompanyEmployeeLogin(companyId, id, storedProfile, password.value,
-                            creating, profileAlreadyCreated, selectedRole, employee.email, setupLogin);
+                        loginResult = await window.saveCompanyEmployeeLogin(companyId, id, storedProfile, password.value || generatedPassword,
+                            creating, profileAlreadyCreated, selectedRole, employee.email, setupLogin, Boolean(generatedPassword));
                         if (profile.email) profile.email = profile.email.toLowerCase();
                         password.value = "";
                         changes.delete(`companies/${companyId}/${editPath}`);
@@ -462,13 +466,32 @@
                 company.employees[id] = employee;
                 const option = Array.from(employeePick.options).find(item => item.value === id);
                 if (option) option.textContent = employee.displayName;
-                const feedback = loginResult?.uidReceived ? "employeeUidReceived" :
+                const feedback = loginResult?.unchangedPassword ? "employeeLoginAlreadyLinked" :
                     loginResult?.pending ? "credentialFirstPending" :
                     loginResult?.linked ? "credentialLinkReady" :
                     loginResult?.needsTemporaryPassword ? "employeeProfileOnlySaved" :
                     "demoEmployeeSaved";
-                const feedbackText = t(feedback) + (window.currentUserRole === "programer" && loginResult?.pendingUid ? ` (${loginResult.pendingUid})` : "");
-                if (results.contains(form)) showEmployeeProfile(company, id, feedbackText);
+                const feedbackText = t(feedback);
+                if (results.contains(form)) {
+                    showEmployeeProfile(company, id, feedbackText);
+                    if (generatedPassword && loginResult?.issuedGeneratedPassword) {
+                        const panel = node("div");
+                        const label = node("label", t("employeeGeneratedPassword"));
+                        const secret = node("input");
+                        secret.type = "text";
+                        secret.readOnly = true;
+                        secret.autocomplete = "off";
+                        secret.value = generatedPassword;
+                        label.append(secret);
+                        const dismiss = node("button", t("reportsCloseButton"));
+                        dismiss.type = "button";
+                        dismiss.addEventListener("click", () => { secret.value = ""; panel.remove(); });
+                        panel.append(label, dismiss);
+                        results.insertBefore(panel, results.children[2] || null);
+                        secret.focus();
+                        secret.select();
+                    }
+                }
             });
             results.replaceChildren(title, form);
             firstName.focus();

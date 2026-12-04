@@ -1,6 +1,7 @@
 window.translations = {
 
     de: {
+        employeeLoginAlreadyLinked: "Die Anmeldung ist bereits verknüpft. Das Passwort blieb unverändert.",
         credentialFirstPending: "Die Anmeldung wurde verknüpft. Beim ersten Anmelden muss ein eigenes Passwort festgelegt werden.",
         credentialLinkReady: "Profil und Anmeldung sind verknüpft.",
         employeeEmailInvalid: "Gib eine gültige E-Mail-Adresse ein.",
@@ -11,6 +12,7 @@ window.translations = {
         employeeUidReceived: "Die UID wurde von Firebase übernommen. Die Anmeldung ist noch nicht aktiv.",
         employeeUidDuplicate: "Das Firebase-Konto existiert bereits und wurde nicht automatisch verknüpft.",
         employeeProfileOnlySaved: "Mitarbeiterprofil gespeichert. Die Anmeldung wurde noch nicht eingerichtet.",
+        employeeGeneratedPassword: "Vorläufiges Passwort (wird nur jetzt angezeigt)",
         credentialFirstTitle: "Passwort beim ersten Login ändern",
         credentialFirstHint: "Lege dein persönliches Passwort fest (mindestens 8 Zeichen).",
         credentialTemporary: "Vorläufiges Passwort",
@@ -463,6 +465,7 @@ window.translations = {
     },
 
     hr: {
+        employeeLoginAlreadyLinked: "Prijava je već povezana. Lozinka nije promijenjena.",
         credentialFirstPending: "Prijava je povezana. Zaposlenik pri prvoj prijavi postavlja svoju lozinku.",
         credentialLinkReady: "Profil i prijava su povezani.",
         employeeEmailInvalid: "Upiši ispravnu e-mail adresu.",
@@ -473,6 +476,7 @@ window.translations = {
         employeeUidReceived: "Firebase je vratio UID. Prijava još nije aktivna.",
         employeeUidDuplicate: "Firebase račun već postoji i nije automatski povezan.",
         employeeProfileOnlySaved: "Profil djelatnika je spremljen. Prijava još nije povezana.",
+        employeeGeneratedPassword: "Privremena lozinka (prikazuje se samo sada)",
         credentialFirstTitle: "Promijeni lozinku pri prvoj prijavi",
         credentialFirstHint: "Postavi svoju lozinku s najmanje 8 znakova.",
         credentialTemporary: "Privremena lozinka",
@@ -925,6 +929,7 @@ window.translations = {
     },
 
     en: {
+        employeeLoginAlreadyLinked: "Sign-in is already linked. The password was not changed.",
         credentialFirstPending: "Sign-in is linked. The employee sets a personal password on first sign-in.",
         credentialLinkReady: "The profile and sign-in are linked.",
         employeeEmailInvalid: "Enter a valid email address.",
@@ -935,6 +940,7 @@ window.translations = {
         employeeUidReceived: "Firebase returned the UID. Sign-in is not active yet.",
         employeeUidDuplicate: "The Firebase account already exists and was not linked automatically.",
         employeeProfileOnlySaved: "The employee profile was saved. Sign-in has not been linked yet.",
+        employeeGeneratedPassword: "Temporary password (shown only now)",
         credentialFirstTitle: "Change your password at first sign-in",
         credentialFirstHint: "Set a personal password with at least 8 characters.",
         credentialTemporary: "Temporary password",

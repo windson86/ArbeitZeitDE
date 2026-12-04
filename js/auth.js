@@ -62,8 +62,27 @@ async function employeeLoginAlias(email) {
 }
 
 async function employeeCredentialAction(data) {
-    const { getFunctions, httpsCallable } = await import('https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js');
-    return (await httpsCallable(getFunctions(app, 'europe-west1'), 'employeeCredentials')(data)).data;
+    const current = auth.currentUser;
+    if (!current) throw Object.assign(new Error('Sign-in required'), { code: 'functions/unauthenticated' });
+    const token = await current.getIdToken();
+    if (auth.currentUser?.uid !== current.uid) {
+        throw Object.assign(new Error('Session changed'), { code: 'functions/unauthenticated' });
+    }
+    const response = await fetch("https://europe-west1-arbeitzeitde.cloudfunctions.net/employeeCredentialsManaged", {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data }), cache: 'no-store', credentials: 'omit',
+        redirect: 'error', signal: AbortSignal.timeout(25000)
+    });
+    let body;
+    try { body = await response.json(); } catch { body = null; }
+    if (!response.ok || !body?.result || typeof body.result !== 'object') {
+        const status = body?.error?.status;
+        const code = typeof status === 'string' && /^[A-Z_]{1,32}$/.test(status)
+            ? status.toLowerCase().replace(/_/g, '-') : 'unavailable';
+        throw Object.assign(new Error('Credential request failed'), { code: 'functions/' + code });
+    }
+    return body.result;
 }
 
 function passwordActionError(error) {
@@ -71,6 +90,8 @@ function passwordActionError(error) {
     if (['functions/unauthenticated', 'auth/requires-recent-login'].includes(error?.code)) return 'credentialSignInAgain';
     if (['auth/wrong-password', 'auth/invalid-credential'].includes(error?.code)) return 'credentialCheck';
     if (error?.code === 'functions/resource-exhausted') return 'credentialTryLater';
+    if (error?.code === 'functions/already-exists') return 'employeeUidDuplicate';
+    if (error?.code === 'functions/failed-precondition') return 'credentialCheck';
     return 'credentialUnavailable';
 }
 
@@ -765,61 +786,8 @@ window.createCompanyEmployee = async function (companyId, employeeId, profile, a
 };
 
 
-// UID-only provisioning. The candidate rules permit a receipt, never company access.
-let employeeUidAttemptInFlight = false;
-async function tryEmployeeFirebaseUid(companyId, employeeId, username, password) {
-    if (!/^[\w-]{1,128}$/.test(companyId) || !/^[\w-]{1,128}$/.test(employeeId) ||
-            !window.canCreateCompanyEmployee(companyId) || !auth.currentUser || !password ||
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username) || username.length > 254 ||
-            username.endsWith(employeeLoginDomain)) return null;
-    if (employeeUidAttemptInFlight) throw Object.assign(new Error('Credential request already running'), { key: 'credentialTryLater' });
-    employeeUidAttemptInFlight = true;
-    try {
-        const operator = auth.currentUser.uid;
-        if (window.currentUserRole === 'programer' && typeof window.readCompanyEmployeeLogin === 'function') {
-            const existing = await window.readCompanyEmployeeLogin(companyId, employeeId);
-            if (existing?.pendingReceipt) return { linked: false, uidReceived: true, pendingUid: existing.uid };
-            if (existing?.uid) return null;
-        }
-        const alias = await employeeLoginAlias(username);
-        const scope = `employeeUidProvisioning/${companyId}/${employeeId}`;
-        // A deployment without the separate receipt rules fails here before Auth account creation.
-        const reservation = await window.firebaseFetch(`${FIREBASE_URL}/${scope}/intent.json`, {
-            method: 'PUT', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ operator, email: username, alias, createdAt: { '.sv': 'timestamp' } }), signal: AbortSignal.timeout(8000)
-        });
-        if ([401, 403].includes(reservation.status)) return null;
-        if (!reservation.ok || auth.currentUser?.uid !== operator) throw new Error('UID reservation unavailable');
-
-        try {
-            await signOut(secondaryAuth);
-            const { user } = await createUserWithEmailAndPassword(secondaryAuth, alias, password);
-            if (!user?.uid || user.email !== alias || auth.currentUser?.uid !== operator) throw new Error('UID not verified');
-            // Use the newly created user's own Firebase identity as proof. No password is written to the database.
-            const token = await user.getIdToken();
-            if (auth.currentUser?.uid !== operator) throw new Error('Operator session changed');
-            const receiptUrl = new URL(`${FIREBASE_URL}/${scope}/uid.json`);
-            receiptUrl.searchParams.set('auth', token);
-            const receipt = await fetch(receiptUrl, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(user.uid), signal: AbortSignal.timeout(8000), cache: 'no-store', redirect: 'error' });
-            if (!receipt.ok) throw new Error('UID receipt was not saved');
-            return { linked: false, uidReceived: true, ...(window.currentUserRole === 'programer' ? { pendingUid: user.uid } : {}) };
-        } catch (error) {
-            if (error?.code === 'auth/email-already-in-use') {
-                throw Object.assign(new Error('Employee Auth account already exists; no account was linked'), { key: 'employeeUidDuplicate' });
-            }
-            throw error;
-        } finally {
-            await signOut(secondaryAuth).catch(() => {});
-        }
-    } finally {
-        employeeUidAttemptInFlight = false;
-    }
-}
-
-
 window.saveCompanyEmployeeLogin = async function (companyId, employeeId, profile, password, creating,
-        profileAlreadyCreated = false, accessRole = null, previousUsername = '', shouldLink = Boolean(password)) {
+        profileAlreadyCreated = false, accessRole = null, previousUsername = '', shouldLink = Boolean(password), generated = false) {
     const canEdit = window.canCreateCompanyEmployee(companyId);
     if (creating ? !window.canCreateCompanyEmployee(companyId) : !canEdit) throw Error("Employee save denied.");
     if (accessRole && !window.employeeRoleOptions().includes(accessRole)) throw Error("Employee role selection denied.");
@@ -830,10 +798,6 @@ window.saveCompanyEmployeeLogin = async function (companyId, employeeId, profile
 
     async function sync(target, includePassword = true) {
         try {
-            if (includePassword && password && target === username && (creating || !prior || prior === username)) {
-                const attempt = await tryEmployeeFirebaseUid(companyId, employeeId, username, password);
-                if (attempt) return attempt;
-            }
             return await employeeCredentialAction({
                 action: 'sync', companyId, employeeId, username: target,
                 ...(includePassword && password ? { password, confirmation:password } : {})
@@ -848,8 +812,8 @@ window.saveCompanyEmployeeLogin = async function (companyId, employeeId, profile
     let result;
     // Do not write a changed username over an existing login before the trusted binding is updated.
     if (!creating && shouldLink && !profile.googleLogin && username && prior && prior !== username) {
-        result = await sync(username);
-        if (!result?.linked && !result?.needsProfileUpdate) {
+        result = await sync(username, false);
+        if (!result?.linked && !result?.needsProfileUpdate && !result?.needsTemporaryPassword) {
             throw Object.assign(new Error('Username was not changed'), { key:'credentialCheck' });
         }
     }
@@ -868,7 +832,11 @@ window.saveCompanyEmployeeLogin = async function (companyId, employeeId, profile
 
     if (shouldLink && !profile.googleLogin && username && (!result?.linked || Boolean(accessRole))) {
         try {
-            result = await sync(username, !result?.linked);
+            const sendPassword = !result?.linked;
+            result = await sync(username, sendPassword);
+            if (generated && sendPassword && result?.linked && result.pending && !result.unchangedPassword) {
+                result = { ...result, issuedGeneratedPassword: true };
+            }
         } catch (error) {
             error.profileSaved = true;
             error.profileAlreadyCreated = creating;
@@ -1153,7 +1121,7 @@ onAuthStateChanged(auth, async user => {
                 else if (!(await openMobileAccount(user)) && auth.currentUser?.uid === user.uid) {
                     await signOut(auth);
                     showLoginScreen();
-                    document.getElementById("loginStatus").textContent = t(user.emailVerified ? "mobileAccessMissing" : "mobileEmailUnverified");
+                    document.getElementById("loginStatus").textContent = t(user.email?.endsWith(employeeLoginDomain) || user.emailVerified ? "mobileAccessMissing" : "mobileEmailUnverified");
                 }
             }
         } catch (error) {

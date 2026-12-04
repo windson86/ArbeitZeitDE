@@ -1,1 +1,5 @@
 /dist/
+/node_modules/
+/firebase-debug.log
+/database-debug.log
+/ui-debug.log
