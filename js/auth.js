@@ -765,6 +765,59 @@ window.createCompanyEmployee = async function (companyId, employeeId, profile, a
 };
 
 
+// UID-only provisioning. The candidate rules permit a receipt, never company access.
+let employeeUidAttemptInFlight = false;
+async function tryEmployeeFirebaseUid(companyId, employeeId, username, password) {
+    if (!/^[\w-]{1,128}$/.test(companyId) || !/^[\w-]{1,128}$/.test(employeeId) ||
+            !window.canCreateCompanyEmployee(companyId) || !auth.currentUser || !password ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username) || username.length > 254 ||
+            username.endsWith(employeeLoginDomain)) return null;
+    if (employeeUidAttemptInFlight) throw Object.assign(new Error('Credential request already running'), { key: 'credentialTryLater' });
+    employeeUidAttemptInFlight = true;
+    try {
+        const operator = auth.currentUser.uid;
+        if (window.currentUserRole === 'programer' && typeof window.readCompanyEmployeeLogin === 'function') {
+            const existing = await window.readCompanyEmployeeLogin(companyId, employeeId);
+            if (existing?.pendingReceipt) return { linked: false, uidReceived: true, pendingUid: existing.uid };
+            if (existing?.uid) return null;
+        }
+        const alias = await employeeLoginAlias(username);
+        const scope = `employeeUidProvisioning/${companyId}/${employeeId}`;
+        // A deployment without the separate receipt rules fails here before Auth account creation.
+        const reservation = await window.firebaseFetch(`${FIREBASE_URL}/${scope}/intent.json`, {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ operator, email: username, alias, createdAt: { '.sv': 'timestamp' } }), signal: AbortSignal.timeout(8000)
+        });
+        if ([401, 403].includes(reservation.status)) return null;
+        if (!reservation.ok || auth.currentUser?.uid !== operator) throw new Error('UID reservation unavailable');
+
+        try {
+            await signOut(secondaryAuth);
+            const { user } = await createUserWithEmailAndPassword(secondaryAuth, alias, password);
+            if (!user?.uid || user.email !== alias || auth.currentUser?.uid !== operator) throw new Error('UID not verified');
+            // Use the newly created user's own Firebase identity as proof. No password is written to the database.
+            const token = await user.getIdToken();
+            if (auth.currentUser?.uid !== operator) throw new Error('Operator session changed');
+            const receiptUrl = new URL(`${FIREBASE_URL}/${scope}/uid.json`);
+            receiptUrl.searchParams.set('auth', token);
+            const receipt = await fetch(receiptUrl, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(user.uid), signal: AbortSignal.timeout(8000), cache: 'no-store', redirect: 'error' });
+            if (!receipt.ok) throw new Error('UID receipt was not saved');
+            return { linked: false, uidReceived: true, ...(window.currentUserRole === 'programer' ? { pendingUid: user.uid } : {}) };
+        } catch (error) {
+            if (error?.code === 'auth/email-already-in-use') {
+                throw Object.assign(new Error('Employee Auth account already exists; no account was linked'), { key: 'employeeUidDuplicate' });
+            }
+            throw error;
+        } finally {
+            await signOut(secondaryAuth).catch(() => {});
+        }
+    } finally {
+        employeeUidAttemptInFlight = false;
+    }
+}
+
+
 window.saveCompanyEmployeeLogin = async function (companyId, employeeId, profile, password, creating,
         profileAlreadyCreated = false, accessRole = null, previousUsername = '', shouldLink = Boolean(password)) {
     const canEdit = window.canCreateCompanyEmployee(companyId);
@@ -777,13 +830,17 @@ window.saveCompanyEmployeeLogin = async function (companyId, employeeId, profile
 
     async function sync(target, includePassword = true) {
         try {
+            if (includePassword && password && target === username && (creating || !prior || prior === username)) {
+                const attempt = await tryEmployeeFirebaseUid(companyId, employeeId, username, password);
+                if (attempt) return attempt;
+            }
             return await employeeCredentialAction({
                 action: 'sync', companyId, employeeId, username: target,
                 ...(includePassword && password ? { password, confirmation:password } : {})
             });
         } catch (error) {
             const credentialError = new Error('Employee credential was not set');
-            credentialError.key = passwordActionError(error);
+            credentialError.key = error?.key || passwordActionError(error);
             throw credentialError;
         }
     }
@@ -823,7 +880,16 @@ window.saveCompanyEmployeeLogin = async function (companyId, employeeId, profile
 
 window.readCompanyEmployeeLogin = async function (companyId, employeeId) {
     if (window.currentUserRole !== 'programer') return null;
-    return readCompanyPath(`employeeCredentialOwners/${encodeURIComponent(companyId)}/${encodeURIComponent(employeeId)}`);
+    const path = `${encodeURIComponent(companyId)}/${encodeURIComponent(employeeId)}`;
+    const binding = await readCompanyPath(`employeeCredentialOwners/${path}`);
+    if (binding?.uid) return binding;
+    try {
+        const uid = await readCompanyPath(`employeeUidProvisioning/${path}/uid`);
+        return typeof uid === 'string' && uid ? { uid, pendingReceipt: true } : binding;
+    } catch (error) {
+        if (/HTTP (401|403|404)$/.test(error.message)) return binding;
+        throw error;
+    }
 };
 
 window.setCompanyEmployeeArchive = function (companyId, employeeId, archived) {

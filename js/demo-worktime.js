@@ -440,7 +440,7 @@
                         localizeText(saveStatus, changes.size ? "demoPendingFirebase" : "demoSavedFirebase");
                     } catch (error) {
                         profileAlreadyCreated ||= error.profileAlreadyCreated === true;
-                        localizeText(status, error.profileSaved ? 'employeeProfileOnlySaved' : error.key || "employeeSaveError");
+                        localizeText(status, error.profileSaved ? (error.key === 'employeeUidDuplicate' ? error.key : 'employeeProfileOnlySaved') : error.key || "employeeSaveError");
                         console.error("Save employee login:", error.code || error.message);
                         return;
                     } finally {
@@ -462,11 +462,13 @@
                 company.employees[id] = employee;
                 const option = Array.from(employeePick.options).find(item => item.value === id);
                 if (option) option.textContent = employee.displayName;
-                const feedback = loginResult?.pending ? "credentialFirstPending" :
+                const feedback = loginResult?.uidReceived ? "employeeUidReceived" :
+                    loginResult?.pending ? "credentialFirstPending" :
                     loginResult?.linked ? "credentialLinkReady" :
                     loginResult?.needsTemporaryPassword ? "employeeProfileOnlySaved" :
                     "demoEmployeeSaved";
-                if (results.contains(form)) showEmployeeProfile(company, id, t(feedback));
+                const feedbackText = t(feedback) + (window.currentUserRole === "programer" && loginResult?.pendingUid ? ` (${loginResult.pendingUid})` : "");
+                if (results.contains(form)) showEmployeeProfile(company, id, feedbackText);
             });
             results.replaceChildren(title, form);
             firstName.focus();
