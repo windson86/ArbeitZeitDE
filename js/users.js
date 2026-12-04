@@ -75,6 +75,7 @@ actions.appendChild(deleteSlot);
 
 row.appendChild(name);
 row.appendChild(actions);
+window.bindRowOpen(row, editButton);
 
 userList.appendChild(row);
         });

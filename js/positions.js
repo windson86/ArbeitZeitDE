@@ -187,6 +187,7 @@ async function loadCompanies() {
             };
 
             row.append(openButton, deleteButton);
+            window.bindRowOpen(row, openButton);
             list.appendChild(row);
         });
     } catch (error) {

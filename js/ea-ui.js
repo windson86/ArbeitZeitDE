@@ -193,6 +193,7 @@ window.saveUserGpsPreference = saveUserGpsPreference;
                 button.onclick = () => openCompanyUsers(company, true);
 
                 row.appendChild(button);
+                window.bindRowOpen(row, button);
                 list.appendChild(row);
             });
         } catch (error) {
@@ -246,6 +247,7 @@ window.saveUserGpsPreference = saveUserGpsPreference;
 
         actions.appendChild(deleteSlot);
         row.append(name, actions);
+        window.bindRowOpen(row, editButton);
         list.appendChild(row);
     }
 

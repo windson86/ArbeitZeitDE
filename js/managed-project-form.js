@@ -477,13 +477,16 @@
         form.appendChild(teamSection);
         let team = initialDraft.team;
         let teamChanged = false;
-        const draft = { ...company, projects: { [projectId]: { ...existingProject, team } } };
+        const draft = { ...company, projects: { [projectId]: { ...existingProject, demoBoard: team, team } } };
         window.renderDemoProjectBoard(draft, projectId, board, accessRoles, value => {
             team = value;
             teamChanged = true;
             persistDraft();
         },
-            { includeExampleLead: false, stacked: true });
+            {
+                includeExampleLead: false, stacked: true, assignmentCompany: company,
+                assignmentDates: () => ({ ...existingProject, plannedStart: start.value, plannedEnd: end.value })
+            });
 
         function persistDraft() {
             onDraftChange({

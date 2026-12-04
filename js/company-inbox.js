@@ -151,6 +151,7 @@
                                     link.target = "_blank";
                                     link.rel = "noopener noreferrer";
                                     actions.append(link);
+                                    window.bindRowOpen(item, link);
                                 }
                                 const label = row.accepted ? "inboxDocumentAccepted" : "inboxAcceptDocument";
                                 actions.append(row.accepted || !identity ? create("span", row.accepted ? label : "inboxPending")

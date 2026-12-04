@@ -108,6 +108,10 @@
     color: #314f59;
 }
 .ea-web-view #webWorkspace .demo-results tbody tr:is(:hover, :focus-within) td { background: #f4f9f8; }
+.demo-open-row { cursor: pointer; }
+.demo-open-row:is(div, li):is(:hover, :focus-within) { outline: 1px solid #97b5b1; outline-offset: -1px; }
+.demo-results .demo-open-row :is(details, ul) { cursor: auto; }
+.demo-results .demo-open-row summary { cursor: pointer; }
 .ea-web-view #webWorkspace .workspace-directory .demo-project-button { color: #155e54; }
 .ea-web-view #webWorkspace .employee-access-badge {
     background: #e8f3f2;
@@ -414,3 +418,10 @@
 .employee-credential-form [role="status"] { min-height: 1.25em; margin: 0; }
 .employee-reset-dialog { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 1.5rem; border: 1px solid #d5e0e9; border-radius: 14px; color: #17283f; }
 .employee-reset-dialog::backdrop { background: rgb(12 30 47 / .48); }
+
+/* Show the daily dashboard when mobile Back closes the projects workspace. */
+@media (max-width: 760px), (pointer: coarse) {
+    .mobile-project-daily.ea-web-view .dashboard:not(:has(#webWorkspace > [style*="display: flex"])) .today-card {
+        display: block !important;
+    }
+}

@@ -238,6 +238,8 @@
                     if (typeof value === "string") cell.textContent = value;
                     else cell.appendChild(value);
                 }
+                const primary = row.cells[0]?.querySelector("button.demo-project-button");
+                if (primary) window.bindRowOpen(row, primary);
             }
             return table;
         }
@@ -616,6 +618,7 @@
                     const project = company.projects[projectId];
                     if (!project) return;
                     const removing = projectMemberIds(project).has(employeeId);
+                    if (!removing && !window.confirmDemoProjectAssignment(company, projectId, employeeId)) return;
                     project.assignments ??= {};
                     const assignment = project.assignments[employeeId];
                     project.assignments[employeeId] = {
@@ -707,7 +710,9 @@
             const back = node("button", t("demoBackToProjects"));
             back.type = "button";
             back.className = "demo-project-button";
-            back.addEventListener("click", showView);
+            back.addEventListener("click", () => {
+                if (!window.projectBack?.back("managed", 1)) showView();
+            });
             const title = node("h3", project.name);
             const address = [
                 [project.location?.street, project.location?.houseNumber].filter(Boolean).join(" "),
@@ -916,7 +921,11 @@
                     const button = node("button", project.name);
                     button.type = "button";
                     button.className = "demo-project-button";
-                    button.addEventListener("click", () => showProject(company, id));
+                    button.addEventListener("click", () => {
+                        openManagedProjectRoute();
+                        window.projectBack?.detail("managed", () => showProject(company, id), () => window.openDemoWorktime("projects", { projectHistory: true }));
+                        showProject(company, id);
+                    });
                     return [
                         button,
                         [project.location?.city, project.location?.region].filter(Boolean).join(" · "),
@@ -983,6 +992,7 @@
                     open.className = "demo-project-button";
                     open.addEventListener("click", () => { employeePick.value = id; showEmployee(); });
                     row.insertCell().appendChild(open);
+                    window.bindRowOpen(row, open);
                     for (const kind of totalTypes) {
                         totals[kind] += subtotal[kind];
                         row.insertCell().textContent = hours(subtotal[kind]);
@@ -993,7 +1003,8 @@
                 if (!day.intervals.length) continue;
                 const row = body.insertRow();
                 const details = node("details");
-                details.appendChild(node("summary", date));
+                const summary = node("summary", date);
+                details.appendChild(summary);
                 const list = node("ul");
                 for (const interval of day.intervals) {
                     const destination = company.projects[interval.projectId]?.location?.city || company.projects[interval.projectId]?.name || "—";
@@ -1002,6 +1013,7 @@
                 }
                 details.appendChild(list);
                 row.insertCell().appendChild(details);
+                window.bindRowOpen(row, summary);
                 for (const kind of Object.keys(totals)) {
                     totals[kind] += day.totals[kind];
                     row.insertCell().textContent = hours(day.totals[kind]);
@@ -1059,6 +1071,7 @@
                 createProjectForm(companyPick.value);
             } else if (remembered.companyId === companyPick.value && initialView === "projects" &&
                 ["project", "editProject"].includes(remembered.detail) && Object.hasOwn(company.projects, remembered.entityId)) {
+                window.projectBack?.detail("managed", () => showProject(company, remembered.entityId), () => window.openDemoWorktime("projects", { projectHistory: true }));
                 showProject(company, remembered.entityId, remembered.detail === "editProject");
             } else if (remembered.companyId === companyPick.value && initialView === "employees" &&
                 remembered.detail === "employee" && Object.hasOwn(company.employees, remembered.entityId)) {
@@ -1117,11 +1130,28 @@
         }
     }
 
+    function openManagedProjectRoute() {
+        window.projectBack?.open("managed", () => window.openDemoWorktime("projects", { projectHistory: true }), () => {
+            const module = document.getElementById("demoModule");
+            if (module.dataset.view !== "projects" || module.style.display !== "flex") return;
+            ++demoRequest;
+            module.style.display = "none";
+            document.documentElement.classList.add("mobile-project-daily");
+        });
+    }
+
     window.openDemoWorktime = async function (initialView = "hours", options = {}) {
         if (!canOpenDemo()) return;
+        if (initialView === "projects" && !options.projectHistory) {
+            if (!options.restore && window.projectBack?.back("managed", 1)) return;
+            openManagedProjectRoute();
+        }
         const request = ++demoRequest;
         const module = document.getElementById("demoModule");
         const content = document.getElementById("demoWorktimeContent");
+        if (options.projectHistory && module.parentElement?.id === "webWorkspace") {
+            for (const panel of module.parentElement.children) if (panel !== module) panel.style.display = "none";
+        }
         module.hidden = false;
         syncViewHeading(initialView);
         if (module.parentElement?.id === "webWorkspace" || !window.demoCompanySession) module.style.display = "flex";

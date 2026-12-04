@@ -3,6 +3,7 @@ window.selectedProjectCompanyKey = null;
 window.selectedProjectCompanyData = null;
 window.selectedProjectKey = null;
 window.selectedProjectData = null;
+let projectReadVersion = 0;
 
 function projectText(key, fallback = "") {
     if (typeof t === "function") {
@@ -45,13 +46,16 @@ function historyKey() {
     return `h_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-async function openProjectManagement() {
+async function openProjectManagement(fromHistory = false) {
     const { modal } = projectParts();
     if (!modal) return;
     if (!["programer", "editor"].includes(window.currentUserRole)) {
         alert(projectText("projectAccessDenied", "Access denied.")); return;
     }
+    if (fromHistory !== true && window.projectBack?.back("legacy", 1)) return;
     modal.style.display = "flex";
+    if (fromHistory !== true) window.projectBack?.open("legacy", () => openProjectManagement(true), () => closeProjectManagement(true));
+    const request = ++projectReadVersion;
     if (window.currentUserRole === "programer") return loadProjectCompanies();
 
     try {
@@ -61,17 +65,21 @@ async function openProjectManagement() {
         const response = await fetch(`${FIREBASE_URL}/companies.json`);
         if (!response.ok) throw new Error("Companies load failed.");
         const companies = await response.json() || {};
+        if (request !== projectReadVersion) return;
         let match = companies[companyValue] ? [companyValue, companies[companyValue]] : null;
         if (!match) match = Object.entries(companies).find(([key, company]) => sameCompany(companyValue, key, company));
         if (!match) return showProjectError(projectText("editorCompanyNotFound", "Assigned company not found."));
         await openCompanyProjects(match[0], match[1], false);
     } catch (error) {
+        if (request !== projectReadVersion) return;
         console.error(error); showProjectError(projectText("projectLoadError", "Projects could not be loaded."));
     }
 }
 
 async function loadProjectCompanies() {
+    const request = ++projectReadVersion;
     const { title, list, addButton } = projectParts();
+    window.projectBack?.bindList("legacy", () => openProjectManagement(true));
     selectedProjectCompanyKey = null; selectedProjectCompanyData = null;
     selectedProjectKey = null; selectedProjectData = null;
     title.className = ""; title.textContent = projectText("projectsTitle", "PROJECTS");
@@ -80,7 +88,9 @@ async function loadProjectCompanies() {
     try {
         const response = await fetch(`${FIREBASE_URL}/companies.json`);
         if (!response.ok) throw new Error("Companies load failed.");
-        const companies = await response.json() || {}; list.innerHTML = "";
+        const companies = await response.json() || {};
+        if (request !== projectReadVersion) return;
+        list.innerHTML = "";
         const entries = Object.entries(companies);
         if (!entries.length) { list.textContent = projectText("companiesEmpty", "No companies."); return; }
         entries.forEach(([key, company]) => {
@@ -90,11 +100,14 @@ async function loadProjectCompanies() {
             button.children[1].textContent = company?.name || key;
             button.onclick = () => openCompanyProjects(key, company, true); list.appendChild(button);
         });
-    } catch (error) { console.error(error); showProjectError(projectText("companyLoadError", "Companies could not be loaded.")); }
+    } catch (error) { if (request === projectReadVersion) { console.error(error); showProjectError(projectText("companyLoadError", "Companies could not be loaded.")); } }
 }
 
 async function openCompanyProjects(companyKey, companyData, showBack = false) {
-    const { title, list, addButton } = projectParts();
+    const { modal, title, list, addButton } = projectParts();
+    const request = ++projectReadVersion;
+    modal.style.display = "flex";
+    window.projectBack?.bindList("legacy", () => openCompanyProjects(companyKey, companyData, showBack));
     selectedProjectCompanyKey = companyKey; selectedProjectCompanyData = companyData;
     selectedProjectKey = null; selectedProjectData = null;
     renderProjectHeader(companyData?.name || companyKey, showBack ? loadProjectCompanies : null);
@@ -103,7 +116,9 @@ async function openCompanyProjects(companyKey, companyData, showBack = false) {
     try {
         const response = await fetch(`${FIREBASE_URL}/companies/${companyKey}/projects.json`);
         if (!response.ok) throw new Error("Projects load failed.");
-        const projects = await response.json() || {}; list.innerHTML = "";
+        const projects = await response.json() || {};
+        if (request !== projectReadVersion) return;
+        list.innerHTML = "";
         const entries = Object.entries(projects).sort((a, b) => String(a[1]?.projectNumber || "").localeCompare(String(b[1]?.projectNumber || ""), undefined, { numeric: true }));
         if (!entries.length) {
             const empty = document.createElement("div"); empty.className = "project-empty-message"; empty.textContent = projectText("projectsEmpty", "No projects."); list.appendChild(empty);
@@ -117,9 +132,14 @@ async function openCompanyProjects(companyKey, companyData, showBack = false) {
             meta.textContent = [project?.location || "", project?.startDate || "", project?.endDate ? `→ ${project.endDate}` : ""].filter(Boolean).join(" · ");
             const arrow = document.createElement("span"); arrow.className = "project-card-arrow"; arrow.textContent = "›";
             card.append(ref, name); if (meta.textContent) card.appendChild(meta); card.appendChild(arrow);
-            card.onclick = () => openProjectDetails(projectKey, project); list.appendChild(card);
+            card.onclick = () => {
+                window.projectBack?.detail("legacy", () => openProjectDetails(projectKey, project),
+                    () => openCompanyProjects(companyKey, companyData, showBack));
+                openProjectDetails(projectKey, project);
+            };
+            list.appendChild(card);
         });
-    } catch (error) { console.error(error); showProjectError(projectText("projectLoadError", "Projects could not be loaded.")); }
+    } catch (error) { if (request === projectReadVersion) { console.error(error); showProjectError(projectText("projectLoadError", "Projects could not be loaded.")); } }
 }
 
 function renderProjectHeader(companyName, backAction) {
@@ -139,7 +159,9 @@ async function openProjectDetails(projectKey, projectData) {
     title.innerHTML = ""; title.className = "project-company-title project-detail-title";
     const back = document.createElement("button"); back.type = "button"; back.className = "project-back-button";
     back.textContent = `‹ ${projectText("projectsTitle", "PROJECTS")}`;
-    back.onclick = () => openCompanyProjects(selectedProjectCompanyKey, selectedProjectCompanyData, window.currentUserRole === "programer");
+    back.onclick = () => {
+        if (!window.projectBack?.back("legacy", 1)) openCompanyProjects(selectedProjectCompanyKey, selectedProjectCompanyData, window.currentUserRole === "programer");
+    };
     const reference = document.createElement("span"); reference.className = "project-title-company";
     reference.textContent = projectData?.projectReference || projectKey;
     const name = document.createElement("span"); name.className = "project-title-section"; name.textContent = projectData?.name || "";
@@ -150,6 +172,7 @@ async function openProjectDetails(projectKey, projectData) {
 }
 
 async function renderProjectAdministration() {
+    const request = ++projectReadVersion;
     const { list } = projectParts();
     try {
         const [positionsRes, projectRes, usersRes] = await Promise.all([
@@ -161,6 +184,7 @@ async function renderProjectAdministration() {
         const companyPositions = await positionsRes.json() || {};
         const project = await projectRes.json() || {};
         const users = await usersRes.json() || {};
+        if (request !== projectReadVersion) return;
         selectedProjectData = project;
         const projectPositions = project.positions || {};
         const assignments = project.assignments || {};
@@ -196,7 +220,9 @@ async function renderProjectAdministration() {
                     const edit = document.createElement("button"); edit.type = "button"; edit.className = "project-edit-assignment";
                     edit.textContent = projectText("editAssignmentButton", "EDIT");
                     edit.onclick = () => showAssignmentEditor(uid, assignment, companyPositions, projectPositions, companyUsers, users);
-                    row.append(worker, edit); block.appendChild(row);
+                    row.append(worker, edit);
+                    window.bindRowOpen(row, edit);
+                    block.appendChild(row);
                 });
             }
             list.appendChild(block);
@@ -218,7 +244,7 @@ async function renderProjectAdministration() {
         editProject.textContent = projectText("editProjectButton", "✏️ EDIT PROJECT");
         editProject.onclick = showProjectEditor;
         list.appendChild(editProject);
-    } catch (error) { console.error(error); showProjectError(projectText("projectDetailsLoadError", "Project details could not be loaded.")); }
+    } catch (error) { if (request === projectReadVersion) { console.error(error); showProjectError(projectText("projectDetailsLoadError", "Project details could not be loaded.")); } }
 }
 
 function showProjectEditor() {
@@ -801,7 +827,9 @@ async function addProject() {
 }
 
 function showProjectError(message) { const { list } = projectParts(); if (list) list.textContent = message; }
-function closeProjectManagement() {
+function closeProjectManagement(fromHistory = false) {
+    if (fromHistory !== true && window.projectBack?.back("legacy", 0)) return;
+    ++projectReadVersion;
     const { modal, title, list, addButton } = projectParts(); if (modal) modal.style.display = "none";
     if (title) { title.className = ""; title.textContent = projectText("projectsTitle", "PROJECTS"); } if (list) list.className = "";
     if (addButton) { addButton.textContent = "+"; addButton.onclick = addProject; addButton.style.display = "none"; }

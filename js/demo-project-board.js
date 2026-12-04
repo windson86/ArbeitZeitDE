@@ -6,6 +6,38 @@
 
     window.isDemoProjectAssignmentActive = assignment => Boolean(assignment) && assignment.active !== false;
 
+    function isMember(project, id) {
+        if (project.assignments?.[id]?.active === false) return false;
+        const team = project.demoBoard || project.team;
+        if (!team) return window.isDemoProjectAssignmentActive(project.assignments?.[id]);
+        return [team.supervisor, team.manager, team.warehouseKeeper].includes(id)
+            || [team.leads, team.workers, team.ungroupedWorkers].some(group => Object.hasOwn(group || {}, id));
+    }
+
+    function isActive(project) {
+        return project.active !== false && !["closed", "completed", "archived"].includes(project.status);
+    }
+
+    function datesOverlap(first, second) {
+        // Missing dates are open-ended; matching boundary days count as overlap.
+        return !(first.plannedEnd && second.plannedStart && first.plannedEnd < second.plannedStart)
+            && !(second.plannedEnd && first.plannedStart && second.plannedEnd < first.plannedStart);
+    }
+
+    window.confirmDemoProjectAssignment = (company, projectId, employeeId, target = company.projects?.[projectId] || {}) => {
+        if (!company.employees?.[employeeId] || company.employeeArchive?.[employeeId] === true || !isActive(target)) return true;
+        const conflicts = Object.entries(company.projects || {}).filter(([id, project]) =>
+            id !== projectId && isActive(project) && isMember(project, employeeId) && datesOverlap(target, project));
+        if (!conflicts.length) return true;
+        const projects = conflicts.map(([, project]) => {
+            const period = [project.plannedStart, project.plannedEnd];
+            return "• " + project.name + (period.some(Boolean) ? " (" + period.map(date => date || "…").join(" – ") + ")" : "");
+        }).join("\n");
+        const message = t("demoBoardAssignmentConflict").replace(/\{(person|projects)\}/g,
+            (_, key) => key === "person" ? company.employees[employeeId].displayName : projects);
+        return window.confirm(message);
+    };
+
     function removeFromDraft(draft, person) {
         if (draft.supervisor === person) draft.supervisor = null;
         if (draft.manager === person) draft.manager = null;
@@ -42,7 +74,7 @@
     }
 
     window.renderDemoProjectBoard = function (company, projectId, container, accessRoles = {}, onChange = () => {},
-        { includeExampleLead = true, stacked = false } = {}) {
+        { includeExampleLead = true, stacked = false, assignmentCompany = company, assignmentDates = () => company.projects[projectId] } = {}) {
         const project = company.projects[projectId];
         const isAvailable = id => company.employeeArchive?.[id] !== true;
         const employees = {
@@ -116,6 +148,19 @@
         }
 
         function move(person, target) {
+            const eligible = target === "supervisor" ? hasAccessLevel(person, "supervizor")
+                : target === "manager" ? hasAccessLevel(person, "voditelj")
+                : target === "warehouse" ? canUseWarehouse(person)
+                : target === "leads" ? hasAccessLevel(person, "grupovodja")
+                : hasAccessLevel(person, "radnik") && (target === "ungrouped"
+                    || (target === "direct" && draft.manager) || draft.leads.has(target));
+            const alreadyOnBoard = [draft.supervisor, draft.manager, draft.warehouseKeeper].includes(person)
+                || draft.leads.has(person) || draft.workers.has(person) || draft.ungroupedWorkers.has(person);
+            if (target !== "pool" && eligible && !alreadyOnBoard
+                && !window.confirmDemoProjectAssignment(assignmentCompany, projectId, person, assignmentDates())) {
+                message.textContent = t("demoBoardAssignmentCancelled");
+                return;
+            }
             if (target === "pool") {
                 removeFromDraft(draft, person);
             } else if (target === "supervisor" && hasAccessLevel(person, "supervizor")) {
