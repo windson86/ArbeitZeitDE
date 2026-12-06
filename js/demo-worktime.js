@@ -582,6 +582,45 @@
             if ((managedDirectory || window.demoCompanySession?.companyId)
                 ? (canManageEmployee(companyPick.value) && (window.currentUserRole !== "moderator" ||
                     window.employeeRoleOptions?.().includes(employee.accessRoleId))) : canEditDemo()) results.appendChild(edit);
+            const actorRole=window.currentUserRole;
+            if (employee.accessRoleId==="radnik" && company.employeeArchive?.[employeeId]!==true &&
+                (actorRole==="programer" || (window.demoCompanySession?.companyId===companyPick.value &&
+                    ["supervizor","moderator","direktor","admin"].includes(actorRole)))) {
+                const companyId=companyPick.value;
+                const changeJob=localizeText(node("button"),"workerOccupationEdit");
+                changeJob.type="button";changeJob.className="demo-project-button";
+                const editor=node("form");
+                editor.className="project-hours-controls worker-occupation-form";editor.hidden=true;
+                const label=node("label");
+                const input=node("input");
+                input.maxLength=80;input.value=employee.position || "";
+                const options=node("datalist");
+                options.id="managed-occupation-options";
+                input.setAttribute("list",options.id);
+                const suggestions=new Set(Object.values(company.employees).filter(p=>p.accessRoleId==="radnik")
+                    .map(p=>p.position?.trim()).filter(Boolean));
+                options.append(...[...suggestions].sort((a,b)=>a.localeCompare(b,language)).map(value=>new Option(value,value)));
+                label.append(localizeText(node("span"),"workerOccupationLabel"),input,options);
+                const save=localizeText(node("button"),"managedProjectSave");
+                save.type="submit";save.className="demo-project-button";
+                const jobStatus=node("p");jobStatus.setAttribute("role","status");
+                editor.append(label,save,jobStatus);
+                changeJob.addEventListener("click",()=>{editor.hidden=!editor.hidden;if(!editor.hidden)input.focus();});
+                editor.addEventListener("submit",async event=>{
+                    event.preventDefault();
+                    if(save.disabled)return;
+                    const uid=window.currentUser?.uid;
+                    save.disabled=true;
+                    try{
+                        const result=await window.changeWorkerOccupation({companyId,employeeId,position:input.value});
+                        if (uid!==window.currentUser?.uid) return;
+                        employee.position=result.position;
+                        if (results.contains(editor)) showEmployeeProfile(company,employeeId,t("workerOccupationSaved"),selectedProjectId);
+                    }catch(error){jobStatus.textContent=t(error.message==="permission-denied"?"projectReportApprovalDenied":"managedProjectEditError");}
+                    finally{save.disabled=false;}
+                });
+                results.append(changeJob,editor);
+            }
             if (employee.email && employee.googleLogin === false && window.canResetEmployeePassword?.(employee.accessRoleId) && company.employeeArchive?.[employeeId] !== true) {
                 const reset = localizeText(node("button"), "credentialResetTitle");
                 reset.type = "button";
@@ -698,80 +737,40 @@
                     company.employeeArchive?.[key]!==true)===id;
         }
 
+
         function renderDelegatedTeam(companyId, company, projectId, project, content) {
-            const form=node("form");
-            form.className="project-hours-controls";
-            const employee=labeledSelect(t("projectTeamEmployee"),form);
-            const group=labeledSelect(t("projectTeamGroup"),form);
-            const apply=localizeText(node("button"),"projectTeamAssign");
-            apply.type="submit"; apply.className="demo-project-button";
-            const remove=localizeText(node("button"),"projectTeamRemove");
-            remove.type="button"; remove.className="demo-project-button";
-            const status=node("p"); status.setAttribute("role","status");
-            const profile=id=>company.employees[id];
-            const ids=Object.keys(company.employees).filter(id=>{
-                const role=profile(id).accessRoleId;
-                return id!==window.demoCompanySession.employeeId && company.employeeArchive?.[id]!==true &&
-                    ["radnik","grupovodja","voditelj","supervizor"].includes(role) &&
-                    roleOrder.indexOf(role)>roleOrder.indexOf(window.currentUserRole);
-            }).sort((a,b)=>profile(a).displayName.localeCompare(profile(b).displayName,window.currentLanguage || "hr"));
-            let busy=false;
-            setOptions(employee,[["",t("projectTeamChoose")],...ids.map(id=>
-                [id,profile(id).displayName+" ("+t("demoRole_"+profile(id).accessRoleId)+")"])]);
-            function sync() {
-                const team=project.demoBoard || project.team;
-                const current=profile(employee.value), member=projectMemberIds(project).has(employee.value) ||
-                    project.assignments?.[employee.value]?.active===true;
-                group.parentElement.hidden=current?.accessRoleId!=="radnik";
-                group.disabled=busy || group.parentElement.hidden;
-                employee.disabled=busy;
-                apply.disabled=busy || !current;
-                remove.disabled=busy || !current || !member || team?.warehouseKeeper===employee.value;
-                form.setAttribute("aria-busy",String(busy));
-            }
-            function selectWorker() {
-                const team=project.demoBoard || project.team;
-                const leads=(team ? Object.keys(team.leads || {}) : [...projectMemberIds(project)])
-                    .filter(id=>profile(id)?.accessRoleId==="grupovodja" && company.employeeArchive?.[id]!==true &&
-                        project.assignments?.[id]?.active!==false);
-                setOptions(group,[["",t("demoBoardDirect")],...leads.map(id=>[id,profile(id).displayName])]);
-                group.value=leads.includes(team?.workers?.[employee.value]) ? team.workers[employee.value] : "";
-                sync();
-            }
-            async function save(operation) {
-                if (busy || !ids.includes(employee.value)) return;
-                const id=employee.value, uid=window.currentUser?.uid;
-                const already=projectMemberIds(project).has(id);
-                if (operation==="assign" && !already && !window.confirmDemoProjectAssignment(company,projectId,id)) return;
-                busy=true;
-                sync();
-                status.textContent=t("projectReportLoading");
-                try {
-                    const value=await window.changeManagedProjectTeam({companyId,projectId,employeeId:id,operation,
-                        leadId:operation==="assign" && profile(id).accessRoleId==="radnik" ? group.value : ""});
-                    if (uid!==window.currentUser?.uid) return;
-                    project.demoBoard=value.board;
-                    project.assignments??={};
-                    project.assignments[id]={...project.assignments[id],active:value.active};
-                    rememberAssignments(project,[id]);
-                    window.invalidateDemoProjectBoard?.(project);
-                    if (content.isConnected) showProject(company,projectId,false,"demoBoardMoved");
-                } catch (error) {
-                    status.textContent=t(({"permission-denied":"projectReportApprovalDenied",
-                        "seat-occupied":"projectTeamSeatOccupied","assignment-changed":"projectTeamChanged"})[error.message] ||
-                        "managedProjectEditError");
-                } finally {busy=false;sync();}
-            }
-            employee.addEventListener("change",selectWorker);
-            form.addEventListener("submit",event=>{event.preventDefault();void save("assign");});
-            remove.addEventListener("click",()=>void save("remove"));
-            form.append(apply,remove);
-            selectWorker();
-            content.replaceChildren(localizeText(node("h4"),"demoBoardOpen"),form,status);
-            employee.focus();
+            const session=window.demoCompanySession;
+            const role=window.currentUserRole;
+            const uid=window.currentUser?.uid;
+            const canManage=id=>{
+                const targetRole=company.employees[id]?.accessRoleId;
+                return id!==session.employeeId && company.employeeArchive?.[id]!==true &&
+                    ["radnik","grupovodja","voditelj","supervizor"].includes(targetRole) &&
+                    roleOrder.indexOf(targetRole)>roleOrder.indexOf(role);
+            };
+            window.renderDemoProjectBoard(company,projectId,content,{},undefined,{
+                includeExampleLead:false,
+                scoped:{
+                    canManage,
+                    async save(employeeId,operation,leadId) {
+                        if (uid!==window.currentUser?.uid || role!==window.currentUserRole ||
+                            !canDelegateTeam(companyId,company,project) || !canManage(employeeId)) {
+                            throw new Error("permission-denied");
+                        }
+                        const value=await window.changeManagedProjectTeam({companyId,projectId,employeeId,operation,leadId});
+                        if (uid!==window.currentUser?.uid || role!==window.currentUserRole) return null;
+                        project.demoBoard=value.board;
+                        project.assignments??={};
+                        project.assignments[employeeId]={...project.assignments[employeeId],active:value.active};
+                        rememberAssignments(project,[employeeId]);
+                        window.invalidateDemoProjectBoard?.(project);
+                        return value.board;
+                    }
+                }
+            });
         }
 
-        function showProject(company, projectId, resumeEdit = false, feedback = "") {
+        function showProject(company, projectId, resumeEdit = false) {
             saveView({ detail: "project", entityId: projectId });
             const project = company.projects[projectId];
             const assigned = new Set([...projectMemberIds(project)].filter(id => company.employees[id] && company.employeeArchive?.[id] !== true));
@@ -820,7 +819,7 @@
                     const person = node("div");
                     person.className = "demo-project-person";
                     person.appendChild(node("strong", employee.displayName));
-                    const role = node("span", t(`demoRole_${employee.accessRoleId}`));
+                    const role = window.renderCompanyPersonLabel(node("span"),employee);
                     role.className = "demo-project-role";
                     person.appendChild(role);
                     if (!assigned.has(id)) person.appendChild(node("small", t("demoProjectOversight")));
@@ -955,11 +954,6 @@
                 scopedTeam.addEventListener("click",()=>renderDelegatedTeam(companyId,company,projectId,project,content));
                 results.appendChild(scopedTeam);
             }
-            if (feedback) {
-                const notice=localizeText(node("p"),feedback);
-                notice.setAttribute("role","status");
-                results.appendChild(notice);
-            }
             if (window.ProjectHoursUI) results.append(window.ProjectHoursUI.reportControls({companyId,company,projectId,project}));
             results.appendChild(content);
             title.tabIndex = -1;
@@ -1031,7 +1025,7 @@
                     button.type = "button";
                     button.className = "demo-project-button";
                     button.addEventListener("click", () => showEmployeeProfile(company, id));
-                    const access = localizeText(node("span"), `demoRole_${employee.accessRoleId}`);
+                    const access = window.renderCompanyPersonLabel(node("span"),employee);
                     access.className = "employee-access-badge";
                     return [
                         button,
@@ -1040,7 +1034,7 @@
                         String(projects.length)
                     ];
                 });
-                results.replaceChildren(directoryTable([employeeText, t("demoAccessLabel"), t("demoSupervisorLabel"), t("demoProjectCount")], rows, true));
+                results.replaceChildren(directoryTable([employeeText, t("workerOccupationDisplay"), t("demoSupervisorLabel"), t("demoProjectCount")], rows, true));
                 if (window.canCreateCompanyEmployee?.(companyPick.value) && (managedDirectory || window.demoCompanySession?.companyId)) {
                     const add = localizeText(node("button"), "employeeCreate");
                     add.type = "button";

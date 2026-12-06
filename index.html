@@ -109,9 +109,9 @@
        
         <div class="account-context">
             <span id="companyName"></span>
+            <span class="account-name" id="accountName" hidden></span>
             <span class="account-role" id="accountRole"></span>
             <button type="button" class="logout" id="logoutButton" onclick="logout()">ABMELDEN</button>
-            <button type="button" id="employeeAccountResetButton" class="view-switch" hidden onclick="openEmployeePasswordReset()" data-i18n="credentialResetTitle"></button>
             <a id="openWebView" class="view-switch" href="?view=web" hidden>Web pregled</a>
             <a id="openMobileView" class="view-switch" href="?view=mobile" hidden>Mobilni prikaz</a>
         </div>
@@ -201,6 +201,7 @@
             </section>
         </div>
         <div class="app-footer">
+            <button type="button" id="employeeAccountResetButton" class="account-reset-link" hidden onclick="openEmployeePasswordReset()" data-i18n="credentialResetTitle"></button>
             <div class="version">Version 1.0.x | Push #x</div>
             <div id="companySaveActions" hidden></div>
         </div>

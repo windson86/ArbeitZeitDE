@@ -2073,3 +2073,18 @@ dialog.werkregie-notice h2 {
 .project-week-table tfoot th, .project-week-table tfoot td { font-weight: 700; }
 .project-week-table tbody tr:nth-child(even) { background: #f7f9fc; }
 .project-week-session { display: block; font-size: .83em; color: #43536b; }
+
+.account-context { flex-wrap: wrap; }
+.account-name { color: var(--text, #162033); font-weight: 700; }
+.worker-occupation-form[hidden] { display: none; }
+
+.app .account-reset-link {
+    background: transparent;
+    border: 0;
+    color: var(--muted, #526075);
+    font-size: .88rem;
+    font-weight: 600;
+    padding: 8px 4px;
+    text-decoration: underline;
+    text-underline-offset: .15em;
+}

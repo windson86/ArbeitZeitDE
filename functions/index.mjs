@@ -8,6 +8,8 @@ import { runTimeApprovalAction, ApprovalError } from './time-approvals.mjs';
 
 import { runProjectTeamAssignment } from './project-team-assignments.mjs';
 
+import { saveWorkerOccupation } from './worker-occupation.mjs';
+
 const projectId = process.env.GCLOUD_PROJECT || 'arbeitzeitde';
 const app = initializeApp({
     projectId,
@@ -93,5 +95,22 @@ export const projectTeamAssignments = onCall({
     } catch (error) {
         if (error instanceof ApprovalError) throw new HttpsError(error.code,error.message);
         throw new HttpsError('internal','project-team-operation-failed');
+    }
+});
+
+export const workerOccupation = onCall({
+    region: 'europe-west1', timeoutSeconds: 30, minInstances: 0, maxInstances: 3,
+    cors: ['https://werkregie.de', 'https://www.werkregie.de', /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/]
+}, async request => {
+    try {
+        const bearer = /^Bearer (\S+)$/i.exec(request.rawRequest.get('authorization') || '');
+        if (!request.auth || !bearer) throw new ApprovalError('unauthenticated');
+        let token;
+        try { token = await auth.verifyIdToken(bearer[1], true); }
+        catch { throw new ApprovalError('unauthenticated'); }
+        return await saveWorkerOccupation({db,token,data:request.data});
+    } catch (error) {
+        if (error instanceof ApprovalError) throw new HttpsError(error.code,error.message);
+        throw new HttpsError('internal','worker-occupation-operation-failed');
     }
 });

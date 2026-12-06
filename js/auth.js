@@ -565,7 +565,17 @@ window.logoutManualFirebaseUser = async function() {
     await signOut(secondaryAuth);
 };
 
+function companyAccountName(profile, user) {
+    const full=[profile?.firstName,profile?.lastName].filter(value=>typeof value==="string" && value.trim()).map(value=>value.trim()).join(" ");
+    return [full,profile?.displayName,user?.displayName].find(value=>typeof value==="string" && value.trim() && !value.includes("@"))?.trim() || "";
+}
+function setAccountName(value) {
+    const label=document.getElementById("accountName");
+    label.textContent=value;
+    label.hidden=!value;
+}
 function showAuthenticatedApp() {
+    setAccountName(companyAccountName(window.demoCompanySession?.identity || window.currentUserData,window.currentUser));
     window.ProjectHoursUI?.syncEntry();
     updateEmployeeResetButton();
     const loader = document.getElementById("authLoader");
@@ -578,6 +588,7 @@ function showAuthenticatedApp() {
 }
 
 function showLoginScreen() {
+    setAccountName("");
     window.ProjectHoursUI?.syncEntry();
     firstChangeCleanup?.();
     firstChangeCleanup = null;
@@ -714,21 +725,23 @@ window.loadCompanyWeekData = function () {
     return window.demoCompanySession?.load() || window.loadManagedCompanyDirectory();
 };
 
-window.changeManagedProjectTeam = async function (data) {
+async function callManagedCompanyFunction(functionName,data) {
     const uid=auth.currentUser?.uid;
     if (!uid) throw new Error("permission-denied");
     const token=await auth.currentUser.getIdToken();
     if (uid!==auth.currentUser?.uid) throw new Error("permission-denied");
     const url=localHoursRun
-        ? "http://127.0.0.1:5001/"+window.WERKREGIE_HOURS_TEST_PROJECT+"/europe-west1/projectTeamAssignments"
-        : "https://europe-west1-arbeitzeitde.cloudfunctions.net/projectTeamAssignments";
+        ? "http://127.0.0.1:5001/"+window.WERKREGIE_HOURS_TEST_PROJECT+"/europe-west1/"+functionName
+        : "https://europe-west1-arbeitzeitde.cloudfunctions.net/"+functionName;
     const response=await fetch(url,{method:"POST",cache:"no-store",credentials:"omit",redirect:"error",
         signal:AbortSignal.timeout(25000),headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
         body:JSON.stringify({data})});
     const result=await response.json();
     if (!response.ok || !result.result) throw new Error(result.error?.message || "unavailable");
     return result.result;
-};
+}
+window.changeManagedProjectTeam = data => callManagedCompanyFunction("projectTeamAssignments",data);
+window.changeWorkerOccupation = data => callManagedCompanyFunction("workerOccupation",data);
 
 window.companyInboxRequest = function (companyId, path, value) {
     const url = `companyInbox/${encodeURIComponent(companyId)}/${path}`;
@@ -986,7 +999,8 @@ async function openMobileAccount(user) {
     updateWebView(null);
     hideAdminButtons();
     document.getElementById("companyName").textContent = name;
-    localizeText(document.getElementById("accountRole"), `demoRole_${window.currentUserRole}`);
+    window.renderCompanyPersonLabel(document.getElementById("accountRole"),
+        {...window.currentUserData,accessRoleId:window.currentUserRole});
     const status = document.getElementById("status");
     delete status.dataset.i18n;
     status.textContent = "";
@@ -1012,10 +1026,13 @@ async function showCompanyAccount(user, access) {
 
     const companyId = access.companyId;
     const companyPath = `managedCompanies/${encodeURIComponent(companyId)}`;
-    const [companyName, settings, policy] = await Promise.all([
+    const identityPath=access.employeeId ? encodeURIComponent(access.employeeId) : "";
+    const [companyName, settings, policy, identity, identityEdit] = await Promise.all([
         readCompanyPath(`${companyPath}/name`),
         readCompanyPath("managedCompanySettings"),
-        window.loadCompanyAccessPolicy(companyId)
+        window.loadCompanyAccessPolicy(companyId),
+        identityPath ? readCompanyPath(companyPath+"/employees/"+identityPath).catch(()=>null) : null,
+        identityPath ? readCompanyPath(companyPath+"/edits/employees/"+identityPath+"/profile").catch(()=>null) : null
     ]);
     if (!companyName || !settings) throw new Error("Assigned company data is missing.");
     if (auth.currentUser?.uid !== user.uid) return;
@@ -1024,6 +1041,7 @@ async function showCompanyAccount(user, access) {
     window.currentUserRole = access.role;
     window.demoCompanySession = {
         companyId, companyName, employeeId: access.employeeId || null,
+        identity:{...access,...identity,...identityEdit},
         async load() {
             const profile = await readCompanyPath(companyPath);
             if (!profile) throw new Error("Assigned company data is missing.");

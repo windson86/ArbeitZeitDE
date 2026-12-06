@@ -4,6 +4,16 @@
     const exampleLead = "demo_board_foreman";
     const accessLevels = ["radnik", "grupovodja", "voditelj", "supervizor", "moderator", "direktor", "admin"];
 
+    window.renderCompanyPersonLabel = (label, person) => {
+        const name = person?.accessRoleId==="radnik" && typeof person.position==="string" ? person.position.trim() : "";
+        if (name) {
+            delete label.dataset.i18n;
+            label.textContent=name;
+            return label;
+        }
+        return localizeText(label,"demoRole_"+(person?.accessRoleId || "radnik"));
+    };
+
     window.isDemoProjectAssignmentActive = assignment => Boolean(assignment) && assignment.active !== false;
 
     function isMember(project, id) {
@@ -74,7 +84,7 @@
     }
 
     window.renderDemoProjectBoard = function (company, projectId, container, accessRoles = {}, onChange = () => {},
-        { includeExampleLead = true, stacked = false, assignmentCompany = company, assignmentDates = () => company.projects[projectId] } = {}) {
+        { includeExampleLead = true, stacked = false, assignmentCompany = company, assignmentDates = () => company.projects[projectId], scoped = null } = {}) {
         const project = company.projects[projectId];
         const isAvailable = id => company.employeeArchive?.[id] !== true;
         const employees = {
@@ -87,11 +97,10 @@
         const roleOf = id => employees[id]?.accessRoleId;
         const hasAccessLevel = (id, minimum) => accessLevels.indexOf(roleOf(id)) >= accessLevels.indexOf(minimum);
         const canUseWarehouse = id => window.getDemoWarehouseAccess(company, id, accessRoles, employees[id]);
-        let draft = drafts.get(project);
+        let draft = scoped ? null : drafts.get(project);
 
-        if (!draft && (project.demoBoard || project.team)) {
-            const saved = project.demoBoard || project.team;
-            draft = {
+        function savedDraft(saved) {
+            const value = {
                 supervisor: saved.supervisor || null,
                 manager: saved.manager || null,
                 warehouseKeeper: saved.warehouseKeeper || null,
@@ -100,9 +109,13 @@
                 ungroupedWorkers: new Set(Object.keys(saved.ungroupedWorkers || {}))
             };
             for (const [id, assignment] of Object.entries(project.assignments || {})) {
-                if (assignment.active === false) removeFromDraft(draft, id);
+                if (assignment.active === false) removeFromDraft(value, id);
             }
-            drafts.set(project, draft);
+            return value;
+        }
+        if (!draft && (project.demoBoard || project.team)) {
+            draft = savedDraft(project.demoBoard || project.team);
+            if (!scoped) drafts.set(project,draft);
         }
 
         if (!draft) {
@@ -126,12 +139,13 @@
                 ? project.warehouseKeeperEmployeeId
                 : null;
             draft = { supervisor, manager, leads, workers, warehouseKeeper, ungroupedWorkers };
-            drafts.set(project, draft);
+            if (!scoped) drafts.set(project,draft);
         }
         if (draft.warehouseKeeper && !canUseWarehouse(draft.warehouseKeeper)) draft.warehouseKeeper = null;
 
         let dragged = null;
         let selected = null;
+        let saving = false;
         let query = "";
         const message = element("p", "", "demo-board-status");
         message.setAttribute("role", "status");
@@ -147,7 +161,54 @@
             });
         }
 
+        const canManage = person => !scoped || (scoped.canManage(person) && draft.warehouseKeeper!==person);
+        const roleForTarget = {supervisor:"supervizor",manager:"voditelj",leads:"grupovodja",direct:"radnik"};
+        function canDrop(person,target) {
+            if (!scoped) return true;
+            if (saving || target==="warehouse" || target==="ungrouped") return false;
+            if (!person) return (target==="pool" || target==="direct" || draft.leads.has(target) ||
+                Object.values(employees).some(employee=>employee.accessRoleId===roleForTarget[target])) &&
+                Object.keys(employees).some(id=>canManage(id) && canDrop(id,target));
+            if (!canManage(person)) return false;
+            if (target==="pool") return [draft.supervisor,draft.manager].includes(person) ||
+                draft.leads.has(person) || draft.workers.has(person) || draft.ungroupedWorkers.has(person);
+            if (target==="manager" && draft.manager && draft.manager!==person) return false;
+            if (target==="supervisor" && draft.supervisor && draft.supervisor!==person) return false;
+            const targetRole = Object.hasOwn(roleForTarget,target) ? roleForTarget[target] :
+                draft.leads.has(target) && isAvailable(target) && roleOf(target)==="grupovodja" ? "radnik" : null;
+            return Boolean(targetRole && roleOf(person)===targetRole);
+        }
+        async function scopedMove(person,target) {
+            if (saving) return;
+            if (!canDrop(person,target)) { message.textContent=t("demoBoardInvalid"); return; }
+            const operation=target==="pool" ? "remove" : "assign";
+            if (operation==="assign" && !canDrop(person,"pool") &&
+                !window.confirmDemoProjectAssignment(assignmentCompany,projectId,person,assignmentDates())) {
+                message.textContent=t("demoBoardAssignmentCancelled");
+                return;
+            }
+            saving=true;
+            container.setAttribute("aria-busy","true");
+            message.textContent=t("projectReportLoading");
+            try {
+                const saved=await scoped.save(person,operation,Object.hasOwn(roleForTarget,target) || operation==="remove" ? "" : target);
+                if (!saved) return;
+                draft=savedDraft(saved);
+                selected=null;
+                message.textContent=t("demoBoardMoved");
+            } catch(error) {
+                message.textContent=t(({"permission-denied":"projectReportApprovalDenied",
+                    "seat-occupied":"projectTeamSeatOccupied","assignment-changed":"projectTeamChanged"})[error.message] ||
+                    "managedProjectEditError");
+            } finally {
+                saving=false;
+                container.removeAttribute("aria-busy");
+                if (container.isConnected) render();
+            }
+        }
+
         function move(person, target) {
+            if (scoped) { void scopedMove(person,target); return; }
             const eligible = target === "supervisor" ? hasAccessLevel(person, "supervizor")
                 : target === "manager" ? hasAccessLevel(person, "voditelj")
                 : target === "warehouse" ? canUseWarehouse(person)
@@ -198,19 +259,22 @@
             const person = employees[id];
             const button = element("button", person.displayName, "demo-board-card");
             button.type = "button";
-            button.draggable = true;
+            button.draggable = canManage(id);
+            button.disabled = !canManage(id);
             button.setAttribute("aria-pressed", String(selected === id));
-            button.appendChild(localizeText(element("small"), `demoRole_${person.accessRoleId}`));
+            button.appendChild(window.renderCompanyPersonLabel(element("small"),person));
             if (person.accessRoleId === "radnik" && canUseWarehouse(id)) {
                 button.appendChild(localizeText(element("small"), "demoWarehouseGranted"));
             }
             button.addEventListener("dragstart", event => {
+                if (!canManage(id) || saving) { event.preventDefault(); return; }
                 dragged = id;
                 event.dataTransfer.effectAllowed = "move";
                 event.dataTransfer.setData("text/plain", id);
             });
             button.addEventListener("dragend", () => { dragged = null; });
             button.addEventListener("click", () => {
+                if (!canManage(id) || saving) return;
                 selected = selected === id ? null : id;
                 for (const entry of container.querySelectorAll(".demo-board-card")) {
                     entry.setAttribute("aria-pressed", String(entry.dataset.employee === selected));
@@ -226,11 +290,12 @@
             if (localized) localizeText(heading, title);
             else heading.textContent = title;
             heading.type = "button";
+            if (scoped) heading.disabled = !canDrop(null,target);
             heading.addEventListener("click", () => { if (selected) move(selected, target); });
             zone.appendChild(heading);
             people.filter(isAvailable).forEach(id => zone.appendChild(card(id)));
             zone.addEventListener("dragover", event => {
-                if (dragged) event.preventDefault();
+                if (dragged && canDrop(dragged,target)) event.preventDefault();
             });
             zone.addEventListener("drop", event => {
                 if (!dragged) return;
@@ -258,7 +323,7 @@
                 const locale = window.currentLanguage || "de";
                 const term = query.trim().toLocaleLowerCase(locale);
                 const matches = Object.keys(employees)
-                    .filter(id => isAvailable(id) && employees[id].displayName.toLocaleLowerCase(locale).includes(term))
+                    .filter(id => isAvailable(id) && canManage(id) && employees[id].displayName.toLocaleLowerCase(locale).includes(term))
                     .sort((a, b) => accessLevels.indexOf(roleOf(b)) - accessLevels.indexOf(roleOf(a)) ||
                         employees[a].displayName.localeCompare(employees[b].displayName, locale));
                 people.replaceChildren(...matches.map(card));
@@ -268,7 +333,7 @@
             pool.append(search, people);
             const leadership = element("div", "", "demo-board-leadership");
             const warehouse = lane("warehouse", "demoWarehouseKeeper", draft.warehouseKeeper ? [draft.warehouseKeeper] : []);
-            if (draft.warehouseKeeper) {
+            if (draft.warehouseKeeper && !scoped) {
                 const remove = localizeText(element("button", "", "demo-board-target"), "demoWarehouseRemove");
                 remove.type = "button";
                 remove.addEventListener("click", () => {
