@@ -955,6 +955,32 @@ window.saveUserGpsPreference = saveUserGpsPreference;
     setTimeout(scheduleFitApp, 1000);
 })();
 
+function showWerkregieNotice({ title, message = "", details = [], tone = "success" }) {
+    const dialog = document.getElementById("werkregieNotice");
+    if (!dialog) return;
+    dialog.dataset.tone = tone;
+    dialog.querySelector("h2").textContent = title;
+    dialog.querySelector(".werkregie-notice-icon").textContent =
+        tone === "error" ? "!" : tone === "info" ? "i" : "\u2713";
+    const body = dialog.querySelector(".werkregie-notice-message");
+    body.textContent = message;
+    body.hidden = !message;
+    const list = dialog.querySelector("dl");
+    list.replaceChildren(...details.map(([label, value]) => {
+        const row = document.createElement("div");
+        const term = document.createElement("dt");
+        const description = document.createElement("dd");
+        term.textContent = label;
+        description.textContent = value;
+        row.append(term, description);
+        return row;
+    }));
+    list.hidden = details.length === 0;
+    dialog.querySelector("button").textContent = t("werkregieNoticeOk");
+    if (!dialog.open) dialog.showModal();
+}
+window.showWerkregieNotice = showWerkregieNotice;
+
 let useGps = false;
 
 function renderGpsModeUi() {
@@ -971,7 +997,7 @@ function renderGpsModeUi() {
     const button = document.getElementById("gpsModeButton");
     if (button) {
         button.disabled = manualGpsRequired;
-        button.style.visibility = manualGpsRequired ? "hidden" : "visible";
+        button.style.visibility = "visible";
         button.setAttribute("aria-pressed", enabled ? "true" : "false");
         button.title = manualGpsRequired ? "GPS required" : (enabled ? "GPS ON" : "GPS OFF");
     }

@@ -1,6 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
 import {
     getAuth,
+    connectAuthEmulator,
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,
     sendEmailVerification,
@@ -27,10 +28,17 @@ const firebaseConfig = {
     appId: "1:186505142346:web:9eb14ae93af3b93ac286b3"
 };
 
-const app = initializeApp(firebaseConfig);
+const localHoursRun = window.WERKREGIE_LOCAL_HOURS === true;
+const appConfig = localHoursRun ? { ...firebaseConfig, apiKey: "demo-werkregie-hours-key",
+    authDomain: "localhost", projectId: window.WERKREGIE_HOURS_TEST_PROJECT, databaseURL: FIREBASE_URL } : firebaseConfig;
+const app = initializeApp(appConfig);
 const auth = getAuth(app);
-const secondaryApp = initializeApp(firebaseConfig, "Secondary");
+const secondaryApp = initializeApp(appConfig, "Secondary");
 const secondaryAuth = getAuth(secondaryApp);
+if (localHoursRun) {
+    connectAuthEmulator(auth, "http://127.0.0.1:9198", { disableWarnings: true });
+    connectAuthEmulator(secondaryAuth, "http://127.0.0.1:9198", { disableWarnings: true });
+}
 const googleProvider = new GoogleAuthProvider();
 
 const credentialRoles = ['radnik', 'grupovodja', 'voditelj', 'supervizor', 'moderator', 'direktor', 'admin', 'programer'];
@@ -68,7 +76,10 @@ async function employeeCredentialAction(data) {
     if (auth.currentUser?.uid !== current.uid) {
         throw Object.assign(new Error('Session changed'), { code: 'functions/unauthenticated' });
     }
-    const response = await fetch("https://europe-west1-arbeitzeitde.cloudfunctions.net/employeeCredentialsManaged", {
+    const target = localHoursRun
+        ? "http://127.0.0.1:5001/" + window.WERKREGIE_HOURS_TEST_PROJECT + "/europe-west1/employeeCredentialsManaged"
+        : "https://europe-west1-arbeitzeitde.cloudfunctions.net/employeeCredentialsManaged";
+    const response = await fetch(target, {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ data }), cache: 'no-store', credentials: 'omit',
@@ -234,6 +245,7 @@ window.firebaseFetch = async function(url, options = {}) {
 
     const requestUrl = new URL(rawUrl, window.location.href);
     const firebaseRoot = new URL(FIREBASE_URL);
+    if (localHoursRun) requestUrl.searchParams.set("ns", window.WERKREGIE_HOURS_TEST_PROJECT + "-default-rtdb");
 
     if (requestUrl.origin !== firebaseRoot.origin) {
         throw new Error("firebaseFetch smije se koristiti samo za Firebase Realtime Database.");
@@ -554,6 +566,7 @@ window.logoutManualFirebaseUser = async function() {
 };
 
 function showAuthenticatedApp() {
+    window.ProjectHoursUI?.syncEntry();
     updateEmployeeResetButton();
     const loader = document.getElementById("authLoader");
     const loginScreen = document.getElementById("loginScreen");
@@ -565,6 +578,7 @@ function showAuthenticatedApp() {
 }
 
 function showLoginScreen() {
+    window.ProjectHoursUI?.syncEntry();
     firstChangeCleanup?.();
     firstChangeCleanup = null;
     document.getElementById("employeeResetDialog")?.close();
@@ -602,6 +616,13 @@ function updateWebView(role) {
     document.documentElement.classList.toggle("ea-web-view", isWebView);
     document.documentElement.classList.toggle("ea-company-director", isCompanyDirector);
     const canSwitchView = isPlatformAdmin || Boolean(window.linkedEmployeeWeb);
+    if (localHoursRun) {
+        for (const [id, view] of [["openWebView", "web"], ["openMobileView", "mobile"]]) {
+            const next = new URL(location.href);
+            next.searchParams.set("view", view);
+            document.getElementById(id).href = next.href;
+        }
+    }
     document.getElementById("openWebView").hidden = !canSwitchView || isWebView;
     document.getElementById("openMobileView").hidden = !canSwitchView || !isWebView;
 
@@ -941,6 +962,7 @@ async function openMobileAccount(user) {
     window.currentUserRole = edit?.accessRoleId || profile.accessRoleId;
     window.mobileCompanySession = { companyId, employeeId, companyPath };
     document.documentElement.classList.add("ea-company-mobile");
+    document.documentElement.classList.toggle("ea-worker-mobile", window.currentUserRole === "radnik");
     window.currentUserData = {
         ...profile, ...edit?.profile, ...preference, company: companyId, companyDisplayName: name
     };
@@ -1138,7 +1160,7 @@ onAuthStateChanged(auth, async user => {
         window.demoCompanySession = null;
         window.mobileCompanySession = null;
         window.linkedEmployeeWeb = false;
-        document.documentElement.classList.remove("ea-company-mobile");
+        document.documentElement.classList.remove("ea-company-mobile", "ea-worker-mobile");
         document.documentElement.classList.remove("ea-access-only");
         window.closeAccessOverview?.();
         window.closeCompanyInbox?.();

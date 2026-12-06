@@ -444,7 +444,13 @@
                         localizeText(saveStatus, changes.size ? "demoPendingFirebase" : "demoSavedFirebase");
                     } catch (error) {
                         profileAlreadyCreated ||= error.profileAlreadyCreated === true;
-                        localizeText(status, error.profileSaved ? (error.key === 'employeeUidDuplicate' ? error.key : 'employeeProfileOnlySaved') : error.key || "employeeSaveError");
+                        const feedback = error.profileSaved ? (error.key === "employeeUidDuplicate" ? error.key : "employeeProfileOnlySaved") : error.key || "employeeSaveError";
+                        localizeText(status, feedback);
+                        if (results.contains(form)) window.showWerkregieNotice({
+                            title: t(error.profileSaved ? "employeeNoticeProfileSaved" : "employeeNoticeError"),
+                            message: t(feedback),
+                            tone: error.profileSaved ? "info" : "error"
+                        });
                         console.error("Save employee login:", error.code || error.message);
                         return;
                     } finally {
@@ -470,8 +476,9 @@
                     loginResult?.pending ? "credentialFirstPending" :
                     loginResult?.linked ? "credentialLinkReady" :
                     loginResult?.needsTemporaryPassword ? "employeeProfileOnlySaved" :
-                    "demoEmployeeSaved";
-                const feedbackText = t(feedback);
+                    saveLogin ? null : "demoEmployeeSaved";
+                const outcome = saveLogin ? (creating ? "employeeNoticeAdded" : "employeeNoticeUpdated") : "demoPendingFirebase";
+                const feedbackText = t(feedback || outcome);
                 if (results.contains(form)) {
                     showEmployeeProfile(company, id, feedbackText);
                     if (generatedPassword && loginResult?.issuedGeneratedPassword) {
@@ -491,6 +498,11 @@
                         secret.focus();
                         secret.select();
                     }
+                    window.showWerkregieNotice({
+                        title: t(outcome),
+                        message: feedback && feedback !== outcome ? feedbackText : "",
+                        tone: saveLogin && !(loginResult?.pending || loginResult?.needsTemporaryPassword) ? "success" : "info"
+                    });
                 }
             });
             results.replaceChildren(title, form);
@@ -850,6 +862,7 @@
                 results.append(editSchedule);
             }
             if (canEditDemo()) results.appendChild(boardButton);
+            if (window.ProjectHoursUI) results.append(window.ProjectHoursUI.reportControls({companyId,company,projectId,project}));
             results.appendChild(content);
             title.tabIndex = -1;
             title.focus();

@@ -1,0 +1,192 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { runTimeApprovalAction } from './time-approvals.mjs';
+
+const MON='2026-11-30', TUE='2026-12-01', SAT='2026-12-05';
+const at=(day,time)=>Date.parse(day+'T'+time+':00Z');
+const companyId='demo', projectId='p', weekStart=MON;
+function fixture(){
+    let nextId=0;
+    const employees={a:{accessRoleId:'grupovodja',displayName:'Foreman A'},b:{accessRoleId:'grupovodja'},
+        m:{accessRoleId:'voditelj'}, stranger:{accessRoleId:'voditelj'},sup:{accessRoleId:'supervizor'},director:{accessRoleId:'direktor'},
+        w:{accessRoleId:'radnik'},x:{accessRoleId:'radnik'}};
+    const proj={name:'Test project',team:{manager:'m',supervisor:'sup',leads:{a:true,b:true},workers:{w:'a',x:'b'}}};
+    const tokens={};
+    const web=(employeeId,role,company='demo')=>{
+        tokens[employeeId]={uid:'uid_'+employeeId};
+        return ['uid_'+employeeId,{companyId:company,employeeId,role}];
+    };
+    const companyAccess=Object.fromEntries([web('m','voditelj'),web('stranger','voditelj'),web('sup','supervizor'),
+        web('director','direktor'),web('foreign','direktor','other')]);
+    const invites={},mobileAccess={},employeeCredentials={},owners={};
+    for(const lead of ['a','b']){
+        const uid='uid_'+lead, email=lead+'@corp.invalid', alias=lead+'@employee.invalid';
+        employees[lead].email=email; employees[lead].googleLogin=false;
+        const key=Buffer.from(email).toString('hex');
+        invites[key]={email,companyId:'demo',employeeId:lead};
+        mobileAccess[uid]={companyId:'demo',employeeId:lead,emailKey:key};
+        employeeCredentials[uid]={companyId:'demo',employeeId:lead,email,alias,pending:false,minAuthTime:1};
+        owners[lead]={uid};
+        tokens[lead]={uid,email:alias,auth_time:2,firebase:{sign_in_provider:'password'}};
+    }
+    const root={managedCompanies:{demo:{employees,projects:{p:proj,hidden:{name:'Hidden',team:{manager:'stranger',leads:{}}}},
+        worktime:{}}},companyAccess,mobileInvites:invites,mobileAccess,employeeCredentials,employeeCredentialOwners:{demo:owners}};
+    const snapshot=value=>({val:()=>structuredClone(value??null)});
+    const split=path=>path.split('/').filter(Boolean);
+    const get=path=>split(path).reduce((obj,key)=>obj?.[key],root);
+    const set=(path,value)=>{
+        const keys=split(path);const last=keys.pop();
+        const parent=keys.reduce((obj,key)=>obj[key]??={},root);
+        if(value==null)delete parent[last];else parent[last]=value;
+    };
+    const writes=[];
+    const db={ref(path){return {async get(){return snapshot(get(path))},async transaction(fn){
+        const next=fn(structuredClone(get(path)??null));
+        if(next===undefined)return {committed:false,snapshot:snapshot(get(path))};
+        set(path,next);writes.push(path);return {committed:true,snapshot:snapshot(next)};
+    }}}};
+    function record(employee,day,source,id,type,time,projectId='p'){
+        set('managedCompanies/demo/worktime/'+employee+'/'+day.slice(0,7)+'/'+day+'/'+source+'/'+id,
+            {type,time,projectId,timestamp:at(day,time),location:{latitude:0,longitude:0}});
+    }
+    record('w',MON,'mobileEvents','start','START','07:33');
+    record('w',MON,'mobileEvents','pause','PAUSE','09:00');
+    record('w',MON,'mobileEvents','resume','ENDE_PAUSE','09:30');
+    record('w',MON,'mobileEvents','stop','STOP','12:00');
+    record('w',MON,'events','otherstart','START','13:00','hidden');
+    record('w',MON,'events','otherstop','STOP','14:00','hidden');
+    record('w',MON,'events','start2','START','15:00');
+    record('w',MON,'events','stop2','STOP','16:00');
+    record('x',TUE,'events','start','START','07:00');
+    record('x',TUE,'events','stop','STOP','15:00');
+    const call=(user,action,more={})=>runTimeApprovalAction({db,token:tokens[user],
+        data:{companyId,projectId,weekStart,action,...more},now:()=>at(SAT,'20:00'),generateId:()=>('event'+ ++nextId)});
+    async function act(user,action,more={}){
+        const prior=await call(user,'get');
+        return call(user,action,{revision:prior.revision,...more});
+    }
+    const state=()=>get('projectTimeApprovalState/demo/p/'+MON);
+    return {call,act,get,set,state,record,writes,root};
+}
+
+test('foreman -> assigned manager -> scoped superior, exact daily data and no cross-project/member visibility',async()=>{
+    const f=fixture();
+    assert.deepEqual((await f.call('a','projects')).projects,[{id:'p',name:'Test project'}]);
+    const view=await f.call('a','get');
+    assert.equal(view.finalStatus,null);
+    assert.deepEqual(view.groups.map(g=>g.id),['a']);
+    const worker=view.groups[0].workers.find(w=>w.id==='w');
+    assert.equal(worker.days[0].netMs/60000,297);
+    assert.equal(worker.days[0].pauseMs/60000,30);
+    assert.deepEqual(worker.events.map(e=>e.id),['start','stop','start2','stop2']);
+    assert.ok(!JSON.stringify(view).includes('latitude'));
+    await assert.rejects(f.call('a','get',{projectId:'hidden'}),{code:'permission-denied'});
+    await assert.rejects(f.call('stranger','get'),{code:'permission-denied'});
+    await assert.rejects(f.call('foreign','get'),{code:'permission-denied'});
+    await assert.rejects(f.call('nonexistent','get'),{code:'unauthenticated'});
+    await assert.rejects(f.act('a','submit',{groupId:'b'}),{code:'permission-denied'});
+    await assert.rejects(f.act('m','finalize'),{code:'permission-denied'});
+    await assert.rejects(f.act('director','finalize'),{code:'failed-precondition'});
+    await f.act('a','submit',{groupId:'a'});
+    await assert.rejects(f.act('a','approve',{groupId:'a'}),{code:'permission-denied'});
+    await assert.rejects(f.act('m','return',{groupId:'a'}),{code:'invalid-argument'});
+    let returned=await f.act('m','return',{groupId:'a',note:'Provjera pauze'});
+    assert.equal(returned.groups[0].status,'returned');
+    await f.act('a','submit',{groupId:'a'});
+    await f.act('m','approve',{groupId:'a'});
+    await f.act('b','submit',{groupId:'b'});
+    await f.act('m','approve',{groupId:'b'});
+    assert.equal((await f.act('sup','finalize')).finalStatus,'approved');
+    const audits=Object.values(f.state().audit);
+    assert.equal(audits.find(v=>v.action==='submit').snapshot.find(w=>w.employeeId==='w').days[0].netMs/60000,297);
+    assert.equal(audits.filter(v=>v.action==='finalize').length,1);
+});
+
+test('approved correction overlays original START and invalidates only one already approved group',async()=>{
+    const f=fixture();
+    for(const emp of ['a','b']){
+        await f.act(emp,'submit',{groupId:emp});
+        await f.act('m','approve',{groupId:emp});
+    }
+    await f.act('sup','finalize');
+    const req={groupId:'a',employeeId:'w',day:MON,eventId:'start',source:'mobileEvents',toTimestamp:at(MON,'07:00')};
+    await assert.rejects(f.act('a','requestCorrection',req),{code:'invalid-argument'});
+    await assert.rejects(f.act('b','requestCorrection',{...req,reason:'x'}),{code:'permission-denied'});
+    await assert.rejects(f.act('a','requestCorrection',{...req,toTimestamp:at(MON,'10:00'),reason:'x'}),{code:'invalid-argument'});
+    let view=await f.act('a','requestCorrection',{...req,reason:'Late clock-in'});
+    const correctionId=view.corrections[0].id;
+    assert.equal(view.groups[0].workers.find(w=>w.id==='w').days[0].netMs/60000,297);
+    await assert.rejects(f.act('a','approveCorrection',{correctionId}),{code:'permission-denied'});
+    await assert.rejects(f.act('sup','approveCorrection',{correctionId}),{code:'permission-denied'});
+    view=await f.act('m','approveCorrection',{correctionId});
+    assert.equal(view.groups[0].status,'stale');
+    assert.equal(view.groups[1].status,'approved');
+    assert.equal(view.finalStatus,'stale');
+    assert.equal(view.groups[0].workers.find(w=>w.id==='w').days[0].netMs/60000,330);
+    assert.equal((await f.call('m','report')).overrides[0].time,'07:00');
+    assert.equal(f.get('managedCompanies/demo/worktime/w/2026-11/'+MON+'/mobileEvents/start').time,'07:33');
+    assert.ok(f.writes.every(path=>path.startsWith('projectTimeApprovalState/')));
+    await f.act('a','submit',{groupId:'a'});
+    await f.act('m','approve',{groupId:'a'});
+    assert.equal((await f.act('director','finalize')).finalStatus,'approved');
+    assert.equal(f.state().corrections[correctionId].reason,'Late clock-in');
+});
+
+test('manager corrections require higher role, raw changes invalidate revisions, and open shifts cannot be approved',async()=>{
+    const f=fixture();
+    const before=await f.call('a','get');
+    f.record('w',MON,'events','stop2','STOP','16:20');
+    await assert.rejects(f.call('a','submit',{groupId:'a',revision:before.revision}),{code:'failed-precondition'});
+    f.record('w',SAT,'events','unfinished','START','11:00');
+    assert.equal((await f.call('a','get')).groups[0].open,true);
+    await assert.rejects(f.act('a','submit',{groupId:'a'}),{code:'failed-precondition'});
+    const req={groupId:'a',employeeId:'w',day:MON,eventId:'start',source:'mobileEvents',toTimestamp:at(MON,'07:00'),reason:'On site'};
+    let view=await f.act('m','requestCorrection',req);
+    const correctionId=view.corrections[0].id;
+    await assert.rejects(f.act('m','approveCorrection',{correctionId}),{code:'permission-denied'});
+    await assert.rejects(f.act('sup','returnCorrection',{correctionId}),{code:'invalid-argument'});
+    view=await f.act('sup','returnCorrection',{correctionId,note:'Need confirmation'});
+    assert.equal(view.corrections[0].status,'returned');
+    assert.deepEqual((await f.call('m','report')).overrides,[]);
+    f.root.employeeCredentials.uid_a.pending=true;
+    await assert.rejects(f.call('a','get'),{code:'permission-denied'});
+});
+
+test('final approval blocks ungrouped workers and stale role links',async()=>{
+    const f=fixture();
+    for(const emp of ['a','b']){
+        await f.act(emp,'submit',{groupId:emp});
+        await f.act('m','approve',{groupId:emp});
+    }
+    f.set('managedCompanies/demo/employees/unassigned',{accessRoleId:'radnik'});
+    f.record('unassigned',SAT,'events','st','START','08:00');
+    f.record('unassigned',SAT,'events','sp','STOP','09:00');
+    assert.equal((await f.call('sup','get')).ungroupedCount,1);
+    await assert.rejects(f.act('sup','finalize'),{code:'failed-precondition'});
+    f.set('managedCompanies/demo/edits/employees/m/accessRoleId','radnik');
+    await assert.rejects(f.call('m','get'),{code:'permission-denied'});
+});
+
+test('STOP correction accepts a same-project interval and rejects changing a foreign project boundary',async()=>{
+    const f=fixture();
+    const req={groupId:'a',employeeId:'w',day:MON,eventId:'stop',source:'mobileEvents',
+        toTimestamp:at(MON,'12:10'),reason:'Actual departure'};
+    let view=await f.act('a','requestCorrection',req);
+    assert.equal(view.corrections[0].toTime,'12:10');
+    view=await f.act('m','approveCorrection',{correctionId:view.corrections[0].id});
+    assert.equal(view.groups[0].workers.find(w=>w.id==='w').days[0].netMs/60000,307);
+    f.record('w',SAT,'events','foreignstart','START','08:00','hidden');
+    f.record('w',SAT,'events','mixedstop','STOP','10:00');
+    await assert.rejects(f.act('a','requestCorrection',{...req,day:SAT,eventId:'mixedstop',source:'events',
+        toTimestamp:at(SAT,'10:10')}),{code:'invalid-argument',message:'correction-affects-other-project'});
+});
+
+test('web report permission is separate from project approval scope',async()=>{
+    const f=fixture();
+    assert.deepEqual(await f.call('stranger','report'),{overrides:[]});
+    await assert.rejects(f.call('stranger','get'),{code:'permission-denied'});
+    await assert.rejects(f.call('a','report'),{code:'permission-denied'});
+    await assert.rejects(f.call('foreign','report'),{code:'permission-denied'});
+    f.set('managedCompanies/demo/accessPolicy/voditelj/printReports',false);
+    await assert.rejects(f.call('m','report'),{code:'permission-denied'});
+});

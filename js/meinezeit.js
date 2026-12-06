@@ -582,7 +582,7 @@ async function openMyTimeCalendar() {
 
         await openTimeCalendar(
             user.uid,
-            user.displayName || user.email || "",
+            t("memoryButton"),
             {
                 canEdit: userData?.createdManually !== true,
                 editContext: "personal",
@@ -593,7 +593,7 @@ async function openMyTimeCalendar() {
         console.error("Open MY TIME error:", error);
         await openTimeCalendar(
             user.uid,
-            user.displayName || user.email || "",
+            t("memoryButton"),
             { canEdit: false, editContext: "personal" }
         );
     }

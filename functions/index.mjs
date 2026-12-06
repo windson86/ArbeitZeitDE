@@ -4,6 +4,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { runCredentialAction, CredentialError } from './employee-credentials.mjs';
+import { runTimeApprovalAction, ApprovalError } from './time-approvals.mjs';
 
 const projectId = process.env.GCLOUD_PROJECT || 'arbeitzeitde';
 const app = initializeApp({
@@ -51,3 +52,27 @@ async function checkTemporaryPassword(alias, password, uid) {
     if (response.status === 429) throw new CredentialError('resource-exhausted');
     return response.ok && (await response.json()).localId === uid;
 }
+
+export const projectTimeApprovals = onCall({
+    region: 'europe-west1', timeoutSeconds: 30, minInstances: 0, maxInstances: 3,
+    cors: ['https://werkregie.de', 'https://www.werkregie.de', /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/]
+}, async request => {
+    try {
+        const bearer = /^Bearer (\S+)$/i.exec(request.rawRequest.get('authorization') || '');
+        if (!request.auth || !bearer) throw new ApprovalError('unauthenticated');
+        let token;
+        try {
+            token = await auth.verifyIdToken(bearer[1], true);
+        } catch {
+            throw new ApprovalError('unauthenticated');
+        }
+        // The pilot is tenant-scoped on the server, not just in the web interface.
+        if (!(projectId === "demo-werkregie-hours" && process.env.FIREBASE_DATABASE_EMULATOR_HOST) &&
+            request.data?.companyId !== "demo_firma_4") throw new ApprovalError("permission-denied");
+        return await runTimeApprovalAction({ db, token, data: request.data });
+    } catch (error) {
+        if (error instanceof ApprovalError) throw new HttpsError(error.code, error.message);
+        // Keep Auth claims, timesheets, corrections and free-text notes out of logs/errors.
+        throw new HttpsError('internal', 'time-approval-operation-failed');
+    }
+});

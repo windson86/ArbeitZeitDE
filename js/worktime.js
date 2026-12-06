@@ -218,7 +218,8 @@ async function changeActiveProject(projectKey) {
     const mobile = window.mobileCompanySession;
     const path = mobile ? `${mobile.companyPath}/mobilePreferences/${encodeURIComponent(mobile.employeeId)}`
         : `users/${encodeURIComponent(window.currentUser.uid)}`;
-    const response = mobile?.preview ? null : await fetch(`${FIREBASE_URL}/${path}.json`, {
+    const savePreference = mobile ? window.firebaseFetch : fetch;
+    const response = mobile?.preview ? null : await savePreference(`${FIREBASE_URL}/${path}.json`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updates)
@@ -277,7 +278,7 @@ function appendProjectDisplay(userInfo, projectReference, projectName) {
         return;
     }
 
-    if (options.length <= 1) {
+    if (!options.length || (!mobile && options.length === 1)) {
         project.textContent = projectMain || (mobile ? t("mobileNoProjects") : "");
         appendLocationLine(project, options[0]?.location || "");
         userInfo.appendChild(project);
@@ -287,6 +288,15 @@ function appendProjectDisplay(userInfo, projectReference, projectName) {
     const select = document.createElement("select");
     select.className = "user-project-select";
     select.setAttribute("aria-label", t("demoLabelProject"));
+    select.disabled = options.length === 1;
+    if (mobile) {
+        const label = document.createElement("label");
+        select.id = "workerAssignedProject";
+        label.htmlFor = select.id;
+        label.className = "user-project-label";
+        localizeText(label, "demoLabelProject");
+        project.appendChild(label);
+    }
 
     options.forEach(optionData => {
         const option = document.createElement("option");
@@ -303,12 +313,12 @@ function appendProjectDisplay(userInfo, projectReference, projectName) {
             await changeActiveProject(select.value);
         } catch (error) {
             console.error("Active project change failed:", error);
-            alert("Projekt konnte nicht gewechselt werden.");
+            alert(t("mobileProjectChangeError"));
             updateUserStateText(currentWorkStateType);
         }
     };
 
-    const selectedProject = options.find(option => option.projectReference === projectReference);
+    const selectedProject = options.find(option => option.projectReference === projectReference) || options[0];
 
     project.appendChild(select);
     appendLocationLine(project, selectedProject?.location || "");
@@ -368,72 +378,33 @@ function getCurrentWorkerName() {
             window.currentUserData?.lastName
         ].filter(Boolean).join(" ") ||
         user?.displayName ||
-        user?.email ||
         "-"
     );
 }
 
 function showStartConfirmation(record) {
-    const language = window.currentLanguage || "de";
-    const workerName = getCurrentWorkerName();
-
-    let locationText = record.address || "";
-
-    if (!locationText && record.location) {
-        const latitude = Number(record.location.latitude).toFixed(5);
-        const longitude = Number(record.location.longitude).toFixed(5);
-
-        locationText =
-            language === "hr"
-                ? `GPS zabilježen, adresa nije pronađena (${latitude}, ${longitude})`
-                : language === "en"
-                    ? `GPS recorded, address not found (${latitude}, ${longitude})`
-                    : `GPS erfasst, Adresse nicht gefunden (${latitude}, ${longitude})`;
+    const address = record.address;
+    let locationText = typeof address === "string" ? address.trim() : "";
+    if (!locationText && address && typeof address === "object") {
+        locationText = [
+            [address.street, address.houseNumber].filter(Boolean).join(" "),
+            [address.postalCode, address.city].filter(Boolean).join(" ")
+        ].filter(Boolean).join(", ");
     }
-
-    if (!locationText) {
-        locationText =
-            language === "hr"
-                ? "Lokacija nije dostupna"
-                : language === "en"
-                    ? "Location unavailable"
-                    : "Standort nicht verfügbar";
+    const { latitude, longitude } = record.location || {};
+    if (!locationText && Number.isFinite(latitude) && Number.isFinite(longitude)) {
+        locationText = `${t("workStartGpsRecorded")} (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`;
     }
-
-    if (language === "hr") {
-        alert(
-            `RAD POKRENUT\n\n` +
-            `Radnik: ${workerName}\n` +
-            `Vrijeme: ${record.dateTime}\n` +
-            `Lokacija: ${locationText}\n\n` +
-            `Provjerite podatke.\n` +
-            `Ako nešto nije ispravno, kontaktirajte svoju firmu.`
-        );
-        return;
-    }
-
-    if (language === "en") {
-        alert(
-            `WORK STARTED\n\n` +
-            `Employee: ${workerName}\n` +
-            `Time: ${record.dateTime}\n` +
-            `Location: ${locationText}\n\n` +
-            `Please check the information.\n` +
-            `If anything is incorrect, contact your company.`
-        );
-        return;
-    }
-
-    alert(
-        `ARBEIT GESTARTET\n\n` +
-        `Mitarbeiter: ${workerName}\n` +
-        `Zeit: ${record.dateTime}\n` +
-        `Standort: ${locationText}\n\n` +
-        `Bitte prüfen Sie die Angaben.\n` +
-        `Wenn etwas nicht stimmt, kontaktieren Sie Ihre Firma.`
-    );
+    window.showWerkregieNotice({
+        title: t("workStartTitle"),
+        message: t("workStartVerify"),
+        details: [
+            [t("demoLabelEmployee"), getCurrentWorkerName()],
+            [t("workStartTime"), record.dateTime],
+            [t("workStartLocation"), locationText || t("workStartLocationUnavailable")]
+        ]
+    });
 }
-
 
 async function getUserRecords(userId) {
     if (!userId) return [];

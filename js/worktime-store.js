@@ -78,6 +78,7 @@
         }
 
         const requestUrl = new URL(String(rawUrl));
+        if (window.WERKREGIE_LOCAL_HOURS) requestUrl.searchParams.set("ns", window.WERKREGIE_HOURS_TEST_PROJECT + "-default-rtdb");
 
         // firebaseFetch() from auth.js already attached a token.
         if (requestUrl.searchParams.has("auth")) {

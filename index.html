@@ -56,6 +56,16 @@
         </div>
     </div>
 
+    <dialog id="werkregieNotice" class="werkregie-notice" aria-labelledby="werkregieNoticeTitle">
+        <span class="werkregie-notice-icon" aria-hidden="true"></span>
+        <h2 id="werkregieNoticeTitle"></h2>
+        <dl hidden></dl>
+        <p class="werkregie-notice-message" hidden></p>
+        <form method="dialog">
+            <button type="submit" autofocus>OK</button>
+        </form>
+    </dialog>
+
     <dialog id="employeeResetDialog" class="employee-reset-dialog" aria-labelledby="employeeResetTitle">
         <h2 id="employeeResetTitle" data-i18n="credentialResetTitle"></h2>
         <form class="employee-credential-form">
@@ -157,6 +167,7 @@
                         aria-controls="projectManagementModal" onclick="openProjectManagement()">PROJEKTI</button>
                     <button class="admin" id="reportsButton" style="display:none" onclick="openReports()">IZVJEŠTAJI</button>
                     <button class="admin web-access-button" id="openAccessButton" type="button" aria-controls="accessModule" onclick="openAccessOverview()">Pristup</button>
+                    <button type="button" class="demo-project-button" id="projectHoursApprovalEntry" data-i18n="projectReportApprovals" onclick="ProjectHoursUI.openApprovals()" hidden>Odobravanje sati</button>
                     <button class="admin inbox-button" type="button" aria-controls="companyInboxModule" data-i18n="inboxTitle" onclick="openCompanyInbox()">Pretinac</button>
                     <button class="admin" data-permission="setup" id="setupButton" style="display:none" aria-controls="setupModal" onclick="openSetup()">⚙️
                         SETUP</button>
@@ -361,6 +372,9 @@
     <script src="js/demo-project-board.js"></script>
     <script src="js/managed-project-form.js"></script>
     <script src="js/demo-company-roles.js"></script>
+    <script src="js/project-report-data.js"></script>
+    <script src="js/project-report-export.js"></script>
+    <script src="js/project-hours-ui.js"></script>
     <script src="js/demo-worktime.js"></script>
     <script src="js/company-week.js"></script>
     <script src="js/access.js"></script>

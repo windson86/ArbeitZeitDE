@@ -714,7 +714,7 @@ async function saveNewUser() {
 
         await window.logoutManualFirebaseUser();
 
-        alert("Novi korisnik je uspješno kreiran.");
+        window.showWerkregieNotice({ title: t("employeeNoticeAdded") });
 
         closeUserEdit();
 
@@ -727,10 +727,7 @@ async function saveNewUser() {
             error
         );
 
-        alert(
-            error.message ||
-            "Nije moguće kreirati korisnika."
-        );
+        window.showWerkregieNotice({ title: t("employeeNoticeError"), message: t("employeeSaveError"), tone: "error" });
     }
 }
 
@@ -784,7 +781,7 @@ async function saveUserEdit() {
             throw new Error("Korisnika nije moguće spremiti.");
         }
 
-        alert("Korisnik je spremljen.");
+        window.showWerkregieNotice({ title: t("employeeNoticeUpdated") });
 
         closeUserEdit();
         await openUserManagement();
@@ -792,7 +789,7 @@ async function saveUserEdit() {
     } catch (error) {
 
         console.error("Greška pri spremanju korisnika:", error);
-        alert("Nije moguće spremiti korisnika.");
+        window.showWerkregieNotice({ title: t("employeeNoticeError"), message: t("employeeSaveError"), tone: "error" });
     }
 }
 

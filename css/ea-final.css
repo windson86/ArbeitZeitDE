@@ -97,8 +97,29 @@ select {
     letter-spacing: .04em;
 }
 
-.gps-mode-button[aria-pressed="false"] {
-    color: #abb9cb;
+.app .header-tools .gps-mode-button[aria-pressed] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
+
+.gps-mode-button[aria-pressed]::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    flex: none;
+    border-radius: 50%;
+    background-color: #ff777f;
+}
+
+.gps-mode-button[aria-pressed="true"]::before {
+    background-color: #4ade80;
+}
+
+.app .header-tools .gps-mode-button:disabled {
+    opacity: 1;
+    cursor: default;
 }
 
 .account-context {
@@ -162,7 +183,7 @@ select {
 }
 
 .ea-web-view .app #openAccessButton,
-.ea-company-mobile .app #openAccessButton {
+.ea-company-mobile:not(.ea-worker-mobile) .app #openAccessButton {
     display: block !important;
 }
 
@@ -322,6 +343,17 @@ select {
     font-size: clamp(19px, 5vw, 24px);
     font-weight: 700;
     letter-spacing: -.025em;
+}
+
+.user-info .user-project-label {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 650;
+    color: var(--muted);
+}
+
+.user-info .user-project-select:disabled {
+    opacity: 1;
 }
 
 .user-info .user-project-select {
@@ -491,6 +523,10 @@ select {
 .dashboard-nav .admin-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px !important;
+}
+
+.ea-worker-mobile .dashboard-nav .admin-grid .inbox-button {
+    grid-column: 1 / -1;
 }
 
 .app .dashboard-nav button {
@@ -1906,3 +1942,117 @@ summary:focus-visible {
         grid-template-columns: 1fr;
     }
 }
+
+dialog.werkregie-notice {
+    box-sizing: border-box;
+    width: min(440px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: clamp(20px, 5vw, 30px);
+    border: 1px solid #d6e0ed;
+    border-radius: 22px;
+    background: #fff;
+    color: #172842;
+    font: inherit;
+    text-align: left;
+    box-shadow: 0 24px 70px #10233d4d;
+}
+
+.werkregie-notice::backdrop {
+    background: #10233d9c;
+}
+
+.werkregie-notice-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #e4f6ed;
+    color: #126045;
+    font-size: 22px;
+    font-weight: 750;
+}
+
+.werkregie-notice[data-tone="error"] .werkregie-notice-icon {
+    background: #fce9eb;
+    color: #9c263a;
+}
+
+.werkregie-notice[data-tone="info"] .werkregie-notice-icon {
+    background: #eaf0ff;
+    color: #29477a;
+}
+
+dialog.werkregie-notice h2 {
+    margin: 12px 0 8px;
+    font-size: 1.35rem;
+    line-height: 1.25;
+}
+
+.werkregie-notice-message {
+    margin: 12px 0;
+    color: #43536b;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.werkregie-notice dl {
+    margin: 14px 0;
+    padding: 2px 13px;
+    border-radius: 12px;
+    background: #f0f4f9;
+}
+
+.werkregie-notice dl div {
+    padding: 9px 0;
+    border-bottom: 1px solid #dbe3ee;
+}
+
+.werkregie-notice dl div:last-child { border-bottom: 0; }
+.werkregie-notice dt { color: #43536b; font-size: .85rem; }
+.werkregie-notice dd { margin: 3px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.werkregie-notice form { margin: 16px 0 0; }
+
+.werkregie-notice form button {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 10px;
+    background: #234780;
+    color: #fff;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.project-report-panel {
+    border: 1px solid #d6e0ed;
+    border-radius: 14px;
+    background: #f5f8fc;
+    padding: 14px;
+    margin-block: 12px;
+}
+.project-report-panel h4, .project-hours-card h3 { margin: 0 0 8px; }
+.project-hours-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.project-hours-controls label { display: grid; gap: 3px; min-width: 9ch; }
+.project-hours-controls input, .project-hours-controls select, .project-hours-controls button {
+    min-height: 42px; max-width: 100%; box-sizing: border-box;
+}
+.project-hours-controls label span { font-size: .88rem; font-weight: 650; }
+.project-hours-status { margin: 8px 0 0; color: #43536b; }
+.project-hours-dialog {
+    box-sizing: border-box; width: min(840px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px); margin: auto;
+    border: 1px solid #d6e0ed; border-radius: 16px; padding: 16px;
+    background: #fff; color: #172842; text-align: left;
+}
+.project-hours-dialog::backdrop { background: #10233d99; }
+.project-hours-dialog h2 { margin: 0 0 12px; }
+.project-hours-card { border: 1px solid #d6e0ed; border-radius: 12px; padding: 12px; margin: 10px 0; }
+.project-hours-card p { margin: 5px 0; overflow-wrap: anywhere; }
+.project-hours-worker { padding-block: 8px; border-top: 1px solid #d6e0ed; }
+.project-hours-worker summary { cursor: pointer; font-weight: 650; }
+.project-hours-worker li { margin-block: 5px; }
+.app #projectHoursApprovalEntry:not([hidden]) { display: block; grid-column: 1 / -1; }
