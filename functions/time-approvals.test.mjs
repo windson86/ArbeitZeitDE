@@ -190,3 +190,65 @@ test('web report permission is separate from project approval scope',async()=>{
     f.set('managedCompanies/demo/accessPolicy/voditelj/printReports',false);
     await assert.rejects(f.call('m','report'),{code:'permission-denied'});
 });
+
+function directFixture(){
+    const f=fixture();
+    f.set('managedCompanies/demo/projects/p/team/leads',{});
+    return f;
+}
+test('without a foreman the assigned manager can directly approve the recorded project week',async()=>{
+    const f=directFixture();
+    const before=await f.call('m','get');
+    const [team]=before.groups;
+    assert.equal(before.ungroupedCount,0);
+    assert.ok(team.direct && team.canDirectApprove && team.canDirectSubmit);
+    assert.deepEqual(team.workers.map(w=>w.id),['w','x']);
+    assert.equal(team.workers.find(w=>w.id==='w').days[0].netMs/60000,297);
+    await assert.rejects(f.call('stranger','get'),{code:'permission-denied'});
+    await assert.rejects(f.act('sup','directApprove',{groupId:team.id}),{code:'permission-denied'});
+    const result=await f.act('m','directApprove',{groupId:team.id});
+    assert.equal(result.groups[0].status,'approved');
+    assert.equal(result.finalStatus,'approved');
+    assert.equal(f.state().final.by,'uid_m');
+    assert.equal(f.get('managedCompanies/demo/worktime/w/2026-11/'+MON+'/mobileEvents/start').time,'07:33');
+    f.record('x',TUE,'events','stop','STOP','15:30');
+    const changed=await f.call('m','get');
+    assert.equal(changed.finalStatus,'stale');
+    assert.ok(changed.groups[0].canDirectApprove);
+});
+test('manager can send week for independent approval, receive it back, and resubmit',async()=>{
+    const f=directFixture();
+    const team=(await f.call('m','get')).groups[0];
+    const groupId=team.id;
+    f.set('managedCompanies/demo/accessPolicy/voditelj/approveHours',false);
+    assert.equal((await f.call('m','get')).groups[0].canDirectApprove,false);
+    await assert.rejects(f.act('m','directApprove',{groupId}),{code:'permission-denied'});
+    const sent=await f.act('m','directSubmit',{groupId});
+    assert.equal(sent.groups[0].status,'submitted');
+    assert.equal(sent.finalStatus,'draft');
+    assert.equal(sent.groups[0].canDirectApprove,false);
+    await assert.rejects(f.act('m','directAccept',{groupId}),{code:'permission-denied'});
+    assert.ok((await f.call('sup','get')).groups[0].canDirectReview);
+    const returned=await f.act('sup','directReturn',{groupId,note:'Check times'});
+    assert.equal(returned.groups[0].status,'returned');
+    assert.equal(returned.groups[0].note,'Check times');
+    await f.act('m','directSubmit',{groupId});
+    const result=await f.act('director','directAccept',{groupId});
+    assert.equal(result.finalStatus,'approved');
+    assert.equal(f.state().final.by,'uid_director');
+});
+test('direct pathway stays unavailable with a foreman, open shift, or pending correction',async()=>{
+    const grouped=fixture();
+    assert.ok((await grouped.call('m','get')).groups.every(g=>!g.direct && !g.canDirectSubmit));
+    const g=directFixture();
+    const groupId=(await g.call('m','get')).groups[0].id;
+    g.record('w',TUE,'events','open','START','07:00');
+    await assert.rejects(g.act('m','directSubmit',{groupId}),{code:'failed-precondition'});
+    g.record('w',TUE,'events','close','STOP','15:00');
+    const pending=await g.act('m','requestCorrection',{groupId,day:MON,employeeId:'w',
+        source:'mobileEvents',eventId:'start',reason:'Forgot to start',toTimestamp:at(MON,'07:00')});
+    await assert.rejects(g.act('m','directApprove',{groupId}),{code:'failed-precondition'});
+    await g.act('sup','approveCorrection',{correctionId:pending.corrections[0].id});
+    assert.ok((await g.call('m','get')).groups[0].canDirectApprove);
+    assert.equal((await g.call('m','report')).overrides[0].time,'07:00');
+});

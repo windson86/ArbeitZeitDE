@@ -2056,3 +2056,20 @@ dialog.werkregie-notice h2 {
 .project-hours-worker summary { cursor: pointer; font-weight: 650; }
 .project-hours-worker li { margin-block: 5px; }
 .app #projectHoursApprovalEntry:not([hidden]) { display: block; grid-column: 1 / -1; }
+
+.project-report-panel, .project-week-preview { min-width: 0; }
+.project-week-preview { margin-top: 12px; }
+.project-week-preview h5 { margin: 0 0 8px; font-size: .95rem; }
+.project-week-scroll {
+    width: 100%; max-width: 100%; overflow-x: auto;
+    border: 1px solid #d6e0ed; border-radius: 9px; background: #fff;
+}
+.project-week-table { border-collapse: collapse; min-width: 740px; width: 100%; font-variant-numeric: tabular-nums; }
+.project-week-table th, .project-week-table td {
+    padding: 8px; border-bottom: 1px solid #e0e8f2; text-align: center; vertical-align: top; white-space: nowrap;
+}
+.project-week-table th:first-child { text-align: left; }
+.project-week-table thead, .project-week-table tfoot { background: #eaf0f8; }
+.project-week-table tfoot th, .project-week-table tfoot td { font-weight: 700; }
+.project-week-table tbody tr:nth-child(even) { background: #f7f9fc; }
+.project-week-session { display: block; font-size: .83em; color: #43536b; }

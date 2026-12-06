@@ -714,6 +714,22 @@ window.loadCompanyWeekData = function () {
     return window.demoCompanySession?.load() || window.loadManagedCompanyDirectory();
 };
 
+window.changeManagedProjectTeam = async function (data) {
+    const uid=auth.currentUser?.uid;
+    if (!uid) throw new Error("permission-denied");
+    const token=await auth.currentUser.getIdToken();
+    if (uid!==auth.currentUser?.uid) throw new Error("permission-denied");
+    const url=localHoursRun
+        ? "http://127.0.0.1:5001/"+window.WERKREGIE_HOURS_TEST_PROJECT+"/europe-west1/projectTeamAssignments"
+        : "https://europe-west1-arbeitzeitde.cloudfunctions.net/projectTeamAssignments";
+    const response=await fetch(url,{method:"POST",cache:"no-store",credentials:"omit",redirect:"error",
+        signal:AbortSignal.timeout(25000),headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
+        body:JSON.stringify({data})});
+    const result=await response.json();
+    if (!response.ok || !result.result) throw new Error(result.error?.message || "unavailable");
+    return result.result;
+};
+
 window.companyInboxRequest = function (companyId, path, value) {
     const url = `companyInbox/${encodeURIComponent(companyId)}/${path}`;
     return readCompanyPath(url, value === undefined ? undefined : {

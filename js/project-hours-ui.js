@@ -43,6 +43,58 @@
         return tx(({"PERMISSION_DENIED":"ApprovalDenied", "FAILED_PRECONDITION":"ApprovalConflict",
             "ABORTED":"ApprovalConflict","INVALID_ARGUMENT":"ApprovalInvalid","UNAUTHENTICATED":"ApprovalDenied"})[error.message] || "ApprovalUnavailable");
     }
+
+    function weekDate(day) { return new Date(day + "T00:00:00Z"); }
+    function renderWeekPreview(preview, model, language) {
+        const first = weekDate(model.days[0]), last = weekDate(model.days.at(-1));
+        const thursday = weekDate(model.days[3]);
+        const year = thursday.getUTCFullYear();
+        const kw = Math.ceil(((thursday - Date.UTC(year, 0, 1)) / 86400000 + 1) / 7);
+        const dateFormat = new Intl.DateTimeFormat(language, {day:"numeric",month:"numeric",timeZone:"UTC"});
+        const weekday = new Intl.DateTimeFormat(language, {weekday:"short",day:"numeric",month:"numeric",timeZone:"UTC"});
+        const caption = tx("Preview") + " · KW " + String(kw).padStart(2,"0") + "/" + year + " · " +
+            dateFormat.format(first) + " – " + dateFormat.format(last);
+        const title = el("h5",caption);
+        preview.replaceChildren(title);
+        if (!model.rows.length) return;
+        const scroll = el("div",undefined,"project-week-scroll");
+        scroll.tabIndex = 0;
+        scroll.setAttribute("role","region");
+        scroll.setAttribute("aria-label",caption);
+        const table = el("table",undefined,"project-week-table");
+        table.setAttribute("aria-label",caption);
+        const head = table.createTHead().insertRow();
+        for (const label of [tx("Worker"), ...model.days.map(day=>weekday.format(weekDate(day))), tx("Pause"),tx("Net")]) {
+            const cell = el("th",label);
+            cell.scope="col"; head.append(cell);
+        }
+        const body = table.createTBody();
+        let net = 0, pause = 0;
+        const daily = Object.fromEntries(model.days.map(day=>[day,0]));
+        for (const row of model.rows) {
+            const tr = body.insertRow(), name = el("th",row.name);
+            name.scope="row"; tr.append(name);
+            for (const day of model.days) {
+                const cell=tr.insertCell(), data=row.days[day];
+                if (!data) { cell.textContent="—"; continue; }
+                daily[day]+=data.netMinutes;
+                for (const session of data.sessions) {
+                    cell.append(el("span",session.start+"–"+session.end,"project-week-session"));
+                }
+                cell.append(el("strong",formatMinutes(data.netMinutes)));
+            }
+            tr.insertCell().textContent=formatMinutes(row.pauseMinutes);
+            tr.insertCell().textContent=formatMinutes(row.netMinutes);
+            net+=row.netMinutes; pause+=row.pauseMinutes;
+        }
+        const footer=table.createTFoot().insertRow(), total=el("th",tx("Total"));
+        total.scope="row"; footer.append(total);
+        for (const day of model.days) footer.insertCell().textContent=formatMinutes(daily[day]);
+        footer.insertCell().textContent=formatMinutes(pause);
+        footer.insertCell().textContent=formatMinutes(net);
+        scroll.append(table);
+        preview.append(scroll);
+    }
     function reportControls({companyId,company,projectId}) {
         const block = el("section", undefined, "project-report-panel");
         block.append(el("h4", tx("Reports")));
@@ -59,32 +111,46 @@
                 (previous.length === 7 ? previous + "-01" : (previous || today));
         }
         updateDate();
-        kind.addEventListener("change",updateDate);
         const generate = el("button",tx("Download"),"demo-project-button");
         generate.type = "submit";
         const mayExport = policy => window.currentUserRole === "programer" ||
             Boolean(window.companyAccessAllows?.(policy,window.currentUserRole,"printReports"));
-        if (mayExport(company?.accessPolicy)) form.append(generate);
-        else statusPermission();
-        function statusPermission() { form.append(el("p",tx("ApprovalDenied"))); }
+        const allowed = mayExport(company?.accessPolicy);
+        if (allowed) form.append(generate);
+        else form.append(el("p",tx("ApprovalDenied")));
         const status = el("p",undefined,"project-hours-status");
         status.setAttribute("role","status");
+        const preview = el("section",undefined,"project-week-preview");
+        preview.hidden = true;
         if (approvalEnabled(companyId) && eligible.has(window.currentUserRole)) {
-            form.append(btn("Approvals", () => openApprovals({companyId,projectId,day:kind.value==="week"?when.value:when.value+"-01"})));
+            form.append(btn("Approvals", () => openApprovals({
+                companyId, projectId, day:kind.value==="week"?when.value:when.value+"-01",
+                onClose: () => { if (block.isConnected && kind.value==="week") void display(false); }
+            })));
         }
-        block.append(form,status);
-        form.addEventListener("submit",async event => {
-            event.preventDefault();
-            if (generate.disabled) return;
-            const days = window.ProjectReportData.periodDays(kind.value,when.value);
-            if (!days.length) {status.textContent=tx("ApprovalInvalid"); return;}
-            const uid = window.currentUser?.uid;
-            const selectedKind = kind.value, selectedValue = when.value;
-            generate.disabled = true;
-            status.textContent = tx("Loading");
+        block.append(form,status,preview);
+        let sequence=0;
+        async function display(download) {
+            const run=++sequence, uid=window.currentUser?.uid, role=window.currentUserRole;
+            const selectedKind=kind.value, selectedValue=when.value, weekly=selectedKind==="week";
+            const language=window.currentLanguage || "de";
+            const active=()=>run===sequence && uid===window.currentUser?.uid && role===window.currentUserRole && block.isConnected;
+            preview.replaceChildren();
+            preview.hidden=!weekly || !allowed;
+            status.textContent="";
+            generate.disabled=false;
+            if (!allowed || !uid || (!weekly && !download)) return;
+            const days = window.ProjectReportData.periodDays(selectedKind,selectedValue);
+            if (!days.length) {
+                status.textContent=tx("ApprovalInvalid");
+                generate.disabled=true;
+                return;
+            }
+            generate.disabled=true;
+            status.textContent=tx("Loading");
             try {
                 const snapshot = await window.loadCompanyWeekData();
-                if (window.currentUser?.uid !== uid || !block.isConnected) return;
+                if (!active()) return;
                 const current = snapshot?.companies?.[companyId];
                 if (!current?.projects?.[projectId]) throw new Error("unavailable");
                 if (!mayExport(current.accessPolicy)) throw new Error("PERMISSION_DENIED");
@@ -93,19 +159,24 @@
                 const weeks = [...new Set(days.map(window.ProjectReportData.monday))];
                 const overrides = approvalEnabled(companyId) ? (await Promise.all(weeks.map(weekStart =>
                     request(companyId,"report",{projectId,weekStart})))).flatMap(o=>o.overrides || []) : [];
-                if (window.currentUser?.uid !== uid || !block.isConnected) return;
+                if (!active()) return;
                 const model = window.ProjectReportData.build({kind:selectedKind,value:selectedValue,company:{...current,edits},
-                    project:currentProject,projectId,overrides,language:window.currentLanguage || "de"});
-                if (!model.rows.length) {
-                    status.textContent = tx(model.incomplete ? "Incomplete" : "NoWork");
-                    return;
-                }
-                window.ProjectReportExport.download(model,window.currentLanguage || "de");
-                status.textContent = tx(model.incomplete ? "Incomplete" : "Downloaded");
+                    project:currentProject,projectId,overrides,language});
+                if (weekly) renderWeekPreview(preview,model,language);
+                if (download && model.rows.length) window.ProjectReportExport.download(model,language);
+                status.textContent = model.incomplete ? tx("Incomplete") :
+                    !model.rows.length ? tx("NoWork") : download ? tx("Downloaded") : "";
             } catch (error) {
-                status.textContent = errorLabel(error);
-            } finally { generate.disabled = false; }
+                if (active()) status.textContent = errorLabel(error);
+            } finally { if (active()) generate.disabled=false; }
+        }
+        kind.addEventListener("change",()=>{updateDate();void display(false);});
+        when.addEventListener("change",()=>void display(false));
+        form.addEventListener("submit",event=>{
+            event.preventDefault();
+            if (!generate.disabled) void display(true);
         });
+        if (allowed) queueMicrotask(()=>{if(block.isConnected)void display(false);});
         return block;
     }
     const formatter = new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Europe/Zagreb"});
@@ -117,7 +188,7 @@
     const stateLabel = value => tx(statuses[value] || "Draft");
     let activeDialog;
     function close() { activeDialog?.close(); }
-    async function openApprovals({companyId = companyIdNow(), projectId = "", day} = {}) {
+    async function openApprovals({companyId = companyIdNow(), projectId = "", day, onClose} = {}) {
         if (!approvalEnabled(companyId) || !eligible.has(window.currentUserRole)) return;
         close();
         const dialog = el("dialog", undefined, "project-hours-dialog");
@@ -137,7 +208,7 @@
         const body = el("div",undefined,"project-hours-body");
         dialog.append(title,top,status,body);
         document.body.append(dialog);
-        dialog.addEventListener("close",()=>{if(activeDialog===dialog)activeDialog=null;dialog.remove();});
+        dialog.addEventListener("close",()=>{if(activeDialog===dialog)activeDialog=null;dialog.remove();onClose?.();});
         dialog.showModal();
         let working = false, state;
         const uid = window.currentUser.uid;
@@ -203,11 +274,15 @@
             const names = new Map();
             for(const group of state.groups || []) {
                 const card=el("section",undefined,"project-hours-card");
-                card.append(el("h3",group.name),el("p",stateLabel(group.status)));
+                card.append(el("h3",group.direct ? tx("DirectTeam") : group.name),el("p",stateLabel(group.status)));
                 if(group.note)card.append(el("p",group.note));
                 const tools=el("div",undefined,"project-hours-controls");
                 const mutation={groupId:group.id,revision:group.revision ?? state.revision};
                 if(group.canSubmit)tools.append(btn("Submit",()=>send("submit",mutation,scope)));
+                if(group.canDirectApprove)tools.append(btn("DirectApprove",()=>send("directApprove",mutation,scope)));
+                if(group.canDirectSubmit)tools.append(btn("DirectSubmit",()=>send("directSubmit",mutation,scope)));
+                if(group.canDirectReview)tools.append(btn("Approve",()=>send("directAccept",mutation,scope)),
+                    btn("Return",()=>withNote(card,"Reason",note=>send("directReturn",{...mutation,note},scope))));
                 if(group.canReview){
                     tools.append(btn("Approve",()=>send("approve",mutation,scope)),
                         btn("Return",()=>withNote(card,"Reason",note=>send("return",{...mutation,note},scope))));
