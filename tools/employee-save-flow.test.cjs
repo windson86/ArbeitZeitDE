@@ -94,7 +94,7 @@ test('Firebase callable transport includes only current Firebase ID token and re
     const lo=source.indexOf('async function employeeCredentialAction(data) {');
     const hi=source.indexOf('\nfunction passwordActionError(',lo);
     const actor={uid:'test-actor',getIdToken:async()=> 'synthetic-id-token'};
-    const context={auth:{currentUser:actor}, AbortSignal, fetch:async(url,options)=>{
+    const context={auth:{currentUser:actor}, localHoursRun:false, AbortSignal, fetch:async(url,options)=>{
         assert.equal(url,'https://europe-west1-arbeitzeitde.cloudfunctions.net/employeeCredentialsManaged');
         assert.equal(options.headers.Authorization,'Bearer synthetic-id-token');
         assert.equal(options.credentials,'omit'); assert.equal(options.redirect,'error');

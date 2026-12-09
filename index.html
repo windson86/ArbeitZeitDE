@@ -19,11 +19,11 @@
     <div id="loginScreen" class="login-screen">
         <div class="login-box">
             <h2>Werkregie</h2>
-            <p>Anmelden</p>
+            <p data-i18n="loginHeading">Anmelden</p>
           
-            <input type="email" id="loginEmail" aria-label="E-Mail" autocomplete="username" placeholder="E-Mail">
+            <input type="email" id="loginEmail" data-i18n-aria-label="loginEmailLabel" data-i18n-placeholder="loginEmailLabel" aria-label="E-Mail" autocomplete="username" placeholder="E-Mail">
             <div class="password-wrap">
-                <input type="password" id="loginPassword" aria-label="Passwort" autocomplete="current-password" placeholder="Passwort">
+                <input type="password" id="loginPassword" data-i18n-aria-label="loginPasswordLabel" data-i18n-placeholder="loginPasswordLabel" aria-label="Passwort" autocomplete="current-password" placeholder="Passwort">
                 <button type="button" class="password-eye" onclick="togglePasswordVisibility()"
                     aria-label="Passwort anzeigen">👁</button>
             </div>
@@ -130,8 +130,8 @@
                     <button class="start" id="startButton" onclick="addRecord('START')">START</button>
                     <button class="stop" id="stopButton" onclick="addRecord('STOP')">STOP</button>
                     <button class="pause" id="pauseButton" onclick="togglePause()">PAUZA</button>
-                    <button type="button" id="cigaretteButton" class="cigarette-button" title="Cigarette pause" aria-label="Cigarette pause" onclick="toggleCigarettePause()">🚬</button>
-                    <button type="button" id="reisezeitButton" class="reisezeit-button" title="Reisezeit" aria-label="Reisezeit" onclick="toggleReisezeit()">🚗</button>
+                    <button type="button" id="cigaretteButton" class="cigarette-button" title="Raucherpause" aria-label="Raucherpause" data-i18n-title="workCigarette" data-i18n-aria-label="workCigarette" onclick="toggleCigarettePause()">🚬</button>
+                    <button type="button" id="reisezeitButton" class="reisezeit-button" title="Reisezeit" aria-label="Reisezeit" data-i18n-title="demoLabelTravel" data-i18n-aria-label="demoLabelTravel" onclick="toggleReisezeit()">🚗</button>
                 </div>
                 <div id="status" class="status" role="status"></div>
             </section>
@@ -142,7 +142,7 @@
                         class="today-value" id="todayArrival">—</span></div>
                 <div class="today-row"><span class="today-label" id="todayPauseLabel">Pauza</span><span class="today-value"
                         id="todayPause">—</span></div>
-                <div class="today-row"><span class="today-label" id="todayReisezeitLabel">Reisezeit</span><span
+                <div class="today-row"><span class="today-label" id="todayReisezeitLabel" data-i18n="demoLabelTravel">Reisezeit</span><span
                         class="today-value" id="todayReisezeit">—</span></div>
                 <div class="today-row"><span class="today-label" id="todayDepartureLabel">Odlazak</span><span
                         class="today-value" id="todayDeparture">—</span></div>

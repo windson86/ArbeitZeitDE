@@ -1055,7 +1055,7 @@ async function showCompanyAccount(user, access) {
     };
     applyLanguage(access.language || "hr");
     document.getElementById("companyName").textContent = companyName;
-    document.getElementById("accountRole").textContent = t(`demoRole_${access.role}`);
+    localizeText(document.getElementById("accountRole"), `demoRole_${access.role}`);
     updateWebView(access.role);
     applyStaticVersion();
     showAuthenticatedApp();
@@ -1221,8 +1221,7 @@ async function showProgrammerAccount(user) {
     const preview = new URLSearchParams(location.search).get("view") === "mobile";
     hideAdminButtons();
     updateWebView("programer");
-    document.getElementById("accountRole").textContent = "programer";
-    delete document.getElementById("accountRole").dataset.i18n;
+    localizeText(document.getElementById("accountRole"), "demoRole_programer");
     if (preview) {
         const directory = await window.loadManagedCompanyDirectory();
         if (auth.currentUser?.uid !== user.uid) return;
@@ -1254,14 +1253,14 @@ window.loginWithGoogle = async function() {
     const status = document.getElementById("loginStatus");
     const button = document.getElementById("googleLoginButton");
 
-    if (status) status.textContent = typeof t === "function" ? t("googleLoginRunning") : "Google-Anmeldung läuft...";
+    if (status) localizeText(status, "googleLoginRunning");
     if (button) button.disabled = true;
 
     try {
         await signInWithPopup(auth, googleProvider);
     } catch (error) {
         console.error("Google Anmeldung Fehler:", error);
-        if (status) status.textContent = typeof t === "function" ? t("googleLoginFailed") : "Google-Anmeldung fehlgeschlagen.";
+        if (status) localizeText(status, "googleLoginFailed");
     } finally {
         if (button) button.disabled = false;
     }
@@ -1272,7 +1271,7 @@ window.activateMobileAccount = async function (button) {
     const password = document.getElementById("loginPassword").value;
     const status = document.getElementById("loginStatus");
     if (!email || password.length < 6) {
-        status.textContent = t("mobileActivationInput");
+        localizeText(status, "mobileActivationInput");
         return;
     }
     button.disabled = true;
@@ -1285,28 +1284,28 @@ window.activateMobileAccount = async function (button) {
             ({ user } = await signInWithEmailAndPassword(secondaryAuth, email, password));
         }
         if (!user.emailVerified) await sendEmailVerification(user);
-        status.textContent = t(user.emailVerified ? "mobileReadyToSignIn" : "mobileEmailUnverified");
+        localizeText(status, user.emailVerified ? "mobileReadyToSignIn" : "mobileEmailUnverified");
     } catch (error) {
-        status.textContent = loginErrorText(error);
+        localizeText(status, loginErrorKey(error));
     } finally {
         await signOut(secondaryAuth).catch(console.error);
         button.disabled = false;
     }
 };
 
-function loginErrorText(error) {
+function loginErrorKey(error) {
     const code = String(error?.code || "");
 
     if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
-        return "E-Mail oder Passwort falsch. Prüfe auch, ob der Benutzer unter Firebase Authentication > Users existiert.";
+        return "loginInvalidCredentials";
     }
     if (code === "auth/too-many-requests") {
-        return "Zu viele Anmeldeversuche. Bitte kurz warten und erneut versuchen.";
+        return "loginRateLimited";
     }
     if (code === "auth/network-request-failed") {
-        return "Netzwerkfehler. Internetverbindung prüfen.";
+        return "loginNetworkFailed";
     }
-    return code || "Anmeldung fehlgeschlagen.";
+    return "loginFailed";
 }
 
 window.login = async function() {
@@ -1319,14 +1318,11 @@ window.login = async function() {
     const password = String(passwordInput?.value || "");
 
     if (!email || !password) {
-        if (status) status.textContent = "E-Mail und Passwort eingeben.";
+        if (status) localizeText(status, "loginRequiredFields");
         return;
     }
 
-    if (status) {
-        delete status.dataset.i18n;
-        status.textContent = typeof t === "function" ? t("loginChecking") : "Anmeldung wird geprüft...";
-    }
+    if (status) localizeText(status, "loginChecking");
     if (button) button.disabled = true;
 
     try {
@@ -1348,7 +1344,7 @@ window.login = async function() {
     } catch (error) {
         firstLoginSecret = null;
         console.error("Email/Passwort Anmeldung Fehler:", error);
-        if (status) status.textContent = loginErrorText(error);
+        if (status) localizeText(status, loginErrorKey(error));
         showLoginScreen();
     } finally {
         if (auth.currentUser && passwordInput) passwordInput.value = "";

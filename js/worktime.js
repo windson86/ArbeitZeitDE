@@ -752,7 +752,7 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
     const user = window.currentUser;
 
     if (!user) {
-        alert("Niste prijavljeni.");
+        alert(t("workSignInRequired"));
         return;
     }
 
@@ -852,7 +852,7 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
                     } catch (error) {
                         console.error("GPS error:", error);
                         setStatus("Nije moguće dobiti GPS lokaciju.", true);
-                        alert("Nije moguće dobiti GPS lokaciju. Provjeri dozvolu za lokaciju.");
+                        alert(t("workGpsUnavailable"));
                         return;
                     }
                 } else {
@@ -981,7 +981,7 @@ await saveWorktimeRecord(userId, record);
     } catch (error) {
         console.error("Greška pri spremanju zapisa:", error);
         setStatus("Greška pri spremanju na server.", true);
-        alert("Nije moguće spremiti zapis u Firebase.");
+        alert(t("workSaveError"));
 
     } finally {
         workActionPending = false;
@@ -999,13 +999,13 @@ async function toggleReisezeit() {
 
 if (!workActive) {
     setStatus("Rad nije pokrenut.", true);
-    alert("Reisezeit se može pokrenuti tek nakon početka rada.");
+    alert(t("workTravelRequiresStart"));
     return;
 }
 
 if (!reisezeitActive && pauseActive) {
     setStatus("Prvo završite pauzu.", true);
-    alert("Reisezeit se ne može pokrenuti dok traje pauza.");
+    alert(t("workTravelDuringBreak"));
     return;
 }
 
@@ -1038,7 +1038,7 @@ reisezeitActionPending = true;
         if (typeof loadMemory === "function") await loadMemory();
     } catch (error) {
         console.error("Reisezeit error:", error);
-        alert("Reisezeit konnte nicht gespeichert werden.");
+        alert(t("workTravelSaveError"));
     } finally {
         reisezeitActionPending = false;
         updateReisezeitButton();
@@ -1070,7 +1070,7 @@ function toggleCigarettePause() {
 
     if (reisezeitActive) {
         setStatus("Prvo završite Reisezeit.", true);
-        alert("Pauza se ne može pokrenuti dok traje Reisezeit.");
+        alert(t("workBreakDuringTravel"));
         return;
     }
 
@@ -1089,7 +1089,7 @@ function togglePause() {
     // Aktivna pauza se i dalje može normalno završiti.
     if (!pauseActive && reisezeitActive) {
         setStatus("Prvo završite Reisezeit.", true);
-        alert("Pauza se ne može pokrenuti dok traje Reisezeit.");
+        alert(t("workBreakDuringTravel"));
         return;
     }
 
@@ -1158,7 +1158,7 @@ function appendRecord(record, allRecords) {
         record.type || "";
 
     if (record.type === "PAUSE") {
-        typeCell.textContent = record.pauseKind === "cigarette" ? "🚬 Cigarette" : "🟠 Pause";
+        typeCell.textContent = record.pauseKind === "cigarette" ? `🚬 ${t("workCigarette")}` : `🟠 ${t("demoLabelPause")}`;
     }
 
     if (record.type === "REISE_START") typeCell.textContent = "🚗 Reisezeit Start";
@@ -1184,7 +1184,7 @@ function appendRecord(record, allRecords) {
             const pauseHours = Math.floor(totalMinutes / 60);
             const pauseMins = totalMinutes % 60;
             const pauseIcon = pauseRecord.pauseKind === "cigarette" ? "🚬" : "🟠";
-            const pauseLabel = pauseRecord.pauseKind === "cigarette" ? "Cigarette" : "Pause";
+            const pauseLabel = pauseRecord.pauseKind === "cigarette" ? t("workCigarette") : t("demoLabelPause");
             typeCell.textContent = `${pauseIcon} ${pauseLabel} ${String(pauseHours).padStart(2, "0")}:${String(pauseMins).padStart(2, "0")}`;
         }
     }

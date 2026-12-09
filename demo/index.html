@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Werkregie | Demo</title>
+<link rel="stylesheet" href="/demo/demo.css">
+<script defer src="/languages.js"></script>
+<script defer src="/demo/demo.js"></script>
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="/">Werkregie</a>
+  <div class="langs" role="group" data-label="demoLanguage">
+    <button type="button" lang="hr" data-lang="hr">HR</button>
+    <button type="button" lang="de" data-lang="de">DE</button>
+    <button type="button" lang="en" data-lang="en">EN</button>
+  </div>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <p class="eyebrow"><span class="dot"></span> <span data-copy="demoBadge">DEMO · FIKTIVA ENERGO</span></p>
+      <h1 data-copy="demoTitle">Od prve prijave smjene do Excel izvještaja.</h1>
+      <p class="lead" data-copy="demoLead">Jedan projekt, jedan radni tjedan. Pogledaj kako ekipa na terenu i ured rade u Werkregieju.</p>
+      <a class="pill" href="#upute" data-copy="demoGuide">Otvori upute ↓</a>
+    </div>
+    <div class="feature">
+      <video id="overview" controls playsinline preload="none" hidden data-label="demoVideoTitle"></video>
+      <div id="videoPlaceholder">
+        <p class="eyebrow" data-copy="demoVideoTitle">Kratki video vodič</p>
+        <p data-copy="demoVideoPending">Video još nije dostupan. Upute su dostupne odmah.</p>
+      </div>
+      <p class="caption" data-copy="demoFiction">Primjer koristi samo izmišljene podatke.</p>
+    </div>
+  </section>
+  <section id="upute" aria-labelledby="guide-title">
+    <p class="eyebrow" data-copy="demoSection">BRZI POČETAK</p>
+    <h2 id="guide-title" data-copy="demoWhat">Što radiš u svojoj ulozi?</h2>
+    <div class="grid">
+      <article><span class="num">01</span><h3 data-copy="demoWorker">Radnik</h3><ol>
+        <li data-copy="demoWorker1">Na mobitelu otvori Werkregie i provjeri koji ti je projekt dodijeljen.</li>
+        <li data-copy="demoWorker2">Stisni Start na početku smjene. Ručak evidentiraj gumbom za pauzu.</li>
+        <li data-copy="demoWorker3">Na kraju smjene stisni Stop. Svoje zapise provjeri u „Moje vrijeme”.</li>
+      </ol></article>
+      <article><span class="num">02</span><h3 data-copy="demoLeadRole">Voditelj</h3><ol>
+        <li data-copy="demoLead1">Na webu otvori svoj projekt i provjeri raspored ekipe.</li>
+        <li data-copy="demoLead2">U tjednom pregledu odaberi tjedan (KW) i provjeri sate po radniku.</li>
+        <li data-copy="demoLead3">Ako zapis nije točan, predloži ispravak s razlogom i pošalji na odobrenje.</li>
+      </ol></article>
+      <article><span class="num">03</span><h3 data-copy="demoDirector">Direktor</h3><ol>
+        <li data-copy="demoDirector1">Otvori projekt i odaberi razdoblje izvještaja.</li>
+        <li data-copy="demoDirector2">Pregledaj sate i potvrdi one koji čekaju završno odobrenje.</li>
+        <li data-copy="demoDirector3">Preuzmi tjedni ili mjesečni Excel izvještaj.</li>
+      </ol></article>
+    </div>
+  </section>
+</main>
+<footer class="wrap bottom"><a href="/" data-copy="demoBack">Otvori Werkregie →</a></footer>
+</body></html>

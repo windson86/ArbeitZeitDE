@@ -3,7 +3,7 @@ async function openUserManagement() {
     document.getElementById("userManagementModal").style.display = "flex";
 
     const userList = document.getElementById("userList");
-    userList.innerHTML = "Učitavam korisnike...";
+    localizeText(userList, "legacyUsersLoading");
 
     try {
         const response = await fetch(
@@ -19,7 +19,7 @@ async function openUserManagement() {
         userList.innerHTML = "";
 
         if (!data) {
-            userList.textContent = "Nema korisnika.";
+            localizeText(userList, "legacyUsersEmpty");
             return;
         }
 
@@ -38,7 +38,7 @@ async function openUserManagement() {
 
             const editButton = document.createElement("button");
 editButton.className = "user-edit-button";
-editButton.textContent = "EDIT";
+localizeText(editButton, "genericEditLabel");
 
 editButton.onclick = function() {
     openUserEdit(uid, user);
@@ -82,7 +82,7 @@ userList.appendChild(row);
 
     } catch (error) {
         console.error("Greška pri učitavanju korisnika:", error);
-        userList.textContent = "Greška pri učitavanju korisnika.";
+        localizeText(userList, "legacyUsersLoadError");
     }
 }
 
@@ -490,7 +490,7 @@ async function openNewUser() {
 
         const emptyOption = document.createElement("option");
         emptyOption.value = "";
-        emptyOption.textContent = "Odaberi poziciju";
+        localizeText(emptyOption, "legacyChoosePosition");
 
         positionSelect.appendChild(emptyOption);
 
@@ -596,7 +596,7 @@ async function saveNewUser() {
         !data.password ||
         !data.position
     ) {
-        alert("Popuni sva obavezna polja označena sa *.");
+        alert(t("legacyRequiredFields"));
         return;
     }
 
@@ -612,7 +612,7 @@ async function saveNewUser() {
     }
 
     if (!window.currentUser) {
-        alert("Niste prijavljeni.");
+        alert(t("workSignInRequired"));
         return;
     }
 
@@ -817,7 +817,7 @@ function addUserParameter() {
     );
 
     if (existing) {
-        alert("Taj podatak već postoji.");
+        alert(t("legacyDuplicateField"));
         return;
     }
 

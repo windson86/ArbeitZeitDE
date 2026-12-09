@@ -139,11 +139,37 @@
         const projectPick = labeledSelect(projectText, filters);
         const employeePick = labeledSelect(employeeText, filters);
         const monthLabel = node("label");
-        const monthPick = node("input");
-        monthPick.type = "month";
-        monthPick.value = data.sampleMonth;
+        const monthPick = node("select");
+        const yearPick = node("select");
+        const yearLabel = node("label");
         monthLabel.append(localizeText(node("span"), "managedReportMonth"), monthPick);
-        filters.append(monthLabel);
+        yearLabel.append(localizeText(node("span"), "reportYear"), yearPick);
+        filters.append(monthLabel, yearLabel);
+        const monthFormat = new Intl.DateTimeFormat(language, { month: "long", timeZone: "UTC" });
+        setOptions(monthPick, Array.from({ length: 12 }, (_, i) => [
+            String(i + 1).padStart(2, "0"), monthFormat.format(Date.UTC(2020, i, 1))
+        ]));
+        const getMonth = () => yearPick.value + "-" + monthPick.value;
+        function setMonth(value, company) {
+            const today = new Date();
+            const now = today.getFullYear();
+            const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(value || "") && Number(value.slice(0, 4)) >= 1900 &&
+                Number(value.slice(0, 4)) <= 2200;
+            const [year, month] = validMonth ? value.split("-") :
+                [String(now), String(today.getMonth() + 1).padStart(2, "0")];
+            const years = Object.values(company.worktime || {})
+                .flatMap(months => Object.keys(months || {}))
+                .filter(key => /^\d{4}-\d{2}$/.test(key))
+                .map(key => Number(key.slice(0, 4)));
+            const lower = Math.max(1900, Math.min(now - 5, Number(year), ...years));
+            const upper = Math.min(2200, Math.max(now + 3, Number(year), ...years));
+            setOptions(yearPick, Array.from({ length: upper - lower + 1 }, (_, i) => {
+                const value = String(upper - i);
+                return [value, value];
+            }));
+            yearPick.value = year;
+            monthPick.value = month;
+        }
         const viewPick = labeledSelect(t("demoViewLabel"), filters);
         setOptions(viewPick, [
             ["hours", t("demoHoursView")],
@@ -1003,7 +1029,7 @@
             const showsHours = viewPick.value === "hours";
             projectPick.parentElement.hidden = !showsHours;
             employeePick.parentElement.hidden = !showsHours;
-            monthLabel.hidden = !showsHours;
+            monthLabel.hidden = yearLabel.hidden = !showsHours;
 
             if (viewPick.value === "roles") {
                 window.renderDemoCompanyRoles(company, results, canEditDemo() ? window.currentUserRole : null, (employeeId, role) => {
@@ -1088,9 +1114,9 @@
             a.displayName.localeCompare(b.displayName, language) || idA.localeCompare(idB));
 
         function showEmployee() {
-            saveView({ projectId: projectPick.value, month: monthPick.value });
+            saveView({ projectId: projectPick.value, month: getMonth() });
             const company = data.companies[companyPick.value];
-            const monthValue = monthPick.value || data.sampleMonth;
+            const monthValue = getMonth();
             const projectId = projectPick.value;
             const assigned = projectId && company.projects[projectId] ? knownAssignments(company.projects[projectId]) : new Set();
             const roster = sortedEmployees(company).filter(([id]) => !projectId ||
@@ -1171,9 +1197,11 @@
             refreshProjectOptions(company);
             setOptions(employeePick, [["", allEmployees], ...sortedEmployees(company)
                 .map(([id, employee]) => [id, employeeLabel(company, id, employee)])]);
+            setMonth(/^\d{4}-\d{2}$/.test(remembered.month || "") && remembered.companyId === companyPick.value
+                ? remembered.month : data.sampleMonth, company);
             if (viewPick.value === "hours" && remembered.companyId === companyPick.value) {
                 if ([...projectPick.options].some(option => option.value === remembered.projectId)) projectPick.value = remembered.projectId;
-                if (/^\d{4}-\d{2}$/.test(remembered.month || "")) monthPick.value = remembered.month;
+                if ([...employeePick.options].some(option => option.value === remembered.employeeId)) employeePick.value = remembered.employeeId;
             }
             showView();
         }
@@ -1185,8 +1213,9 @@
         projectPick.addEventListener("change", showEmployee);
         employeePick.addEventListener("change", showEmployee);
         monthPick.addEventListener("change", showEmployee);
+        yearPick.addEventListener("change", showEmployee);
         viewPick.addEventListener("change", showView);
-        const remembered = preference(initialView);
+        const remembered = options.languageSelection || preference(initialView);
         const projectDraft = readProjectDraft();
         const hasCompany = id => [...companyPick.options].some(option => option.value === id);
         if (hasCompany(remembered.companyId)) companyPick.value = remembered.companyId;
@@ -1208,11 +1237,17 @@
                 showEmployeeProfile(company, remembered.entityId);
             }
         }
-        return view => {
-            const saved = preference(view);
-            viewPick.value = view;
-            if (hasCompany(saved.companyId)) companyPick.value = saved.companyId;
-            selectCompany(saved);
+        return {
+            show(view) {
+                const saved = preference(view);
+                viewPick.value = view;
+                if (hasCompany(saved.companyId)) companyPick.value = saved.companyId;
+                selectCompany(saved);
+            },
+            languageSelection() {
+                if (viewPick.value !== "hours") return null;
+                return { companyId: companyPick.value, projectId: projectPick.value, employeeId: employeePick.value, month: getMonth() };
+            }
         };
     }
 
@@ -1289,11 +1324,11 @@
         const uid = window.currentUser?.uid;
         if (activeDemoView && activeDemoView.uid === uid) {
             if (activeDemoView.language === window.currentLanguage) {
-                activeDemoView.show(initialView);
+                activeDemoView.controls.show(initialView);
             } else {
                 const { data, managedDirectory, changes } = activeDemoView;
                 activeDemoView.language = window.currentLanguage;
-                activeDemoView.show = render(data, content, initialView, managedDirectory, changes, options);
+                activeDemoView.controls = render(data, content, initialView, managedDirectory, changes, options);
             }
             return;
         }
@@ -1307,13 +1342,25 @@
             if (request !== demoRequest || window.currentUser?.uid !== uid || !canOpenDemo()) return;
             const managedDirectory = !session;
             const changes = new Map();
-            const show = render(data, content, initialView, managedDirectory, changes, options);
-            activeDemoView = { uid, language: window.currentLanguage, data, managedDirectory, changes, show };
+            const controls = render(data, content, initialView, managedDirectory, changes, options);
+            activeDemoView = { uid, language: window.currentLanguage, data, managedDirectory, changes, controls };
         } catch (error) {
             if (request !== demoRequest || window.currentUser?.uid !== uid || !canOpenDemo()) return;
             content.textContent = t("demoDataUnavailable");
             console.error("Load company data:", error);
         }
+    };
+
+    window.refreshDemoWorktimeLanguage = function () {
+        const view = activeDemoView;
+        const module = document.getElementById("demoModule");
+        if (!view || view.uid !== window.currentUser?.uid || view.language === window.currentLanguage ||
+            !module || module.hidden || module.style.display === "none" || !canOpenDemo()) return;
+        const selection = view.controls.languageSelection();
+        if (!selection) return; // Do not replace project or employee editors with unsaved fields.
+        view.controls = render(view.data, document.getElementById("demoWorktimeContent"), "hours",
+            view.managedDirectory, view.changes, { languageSelection: selection });
+        view.language = window.currentLanguage;
     };
 
     window.updateCachedCompanyAccessPolicy = function (companyId, role, capability, allowed) {

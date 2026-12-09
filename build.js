@@ -11,6 +11,11 @@ const sources = new Set(["index.html", ...Array.from(
 if (!sources.has("js/auth.js") || !sources.has("js/demo-worktime.js")) {
     throw new Error("Missing Werkregie entry points");
 }
+for (const name of ["demo/index.html", "demo/demo.css", "demo/demo.js", "demo/uvod.webm", "demo/uvod.mp4"]) {
+    if (!(name.endsWith(".webm") || name.endsWith(".mp4")) || fs.existsSync(path.join(__dirname, name))) {
+        sources.add(name);
+    }
+}
 const version = "1.ea." + execFileSync("git", ["rev-list", "--count", "HEAD"], { encoding: "utf8" }).trim();
 fs.mkdirSync(publish, { recursive: true });
 for (const name of sources) {
