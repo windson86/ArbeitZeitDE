@@ -109,12 +109,26 @@ function teamOf(project, patch, employees, archive) {
         byId.get(leadId)?.members.push(workerId);
     }
     for (const group of groups) group.members.sort();
-    return { manager: eligible(manager,'voditelj') ? manager : null,
+    const correctionMembers = new Set([
+        ...groups.flatMap(group=>group.members),
+        ...Object.keys(board?.workers || {}), ...Object.keys(board?.ungroupedWorkers || {}),
+        ...currentAssignments
+    ].filter(workerId=>own(employees,workerId) && eligible(workerId,own(employees,workerId).accessRoleId)));
+    return { correctionMembers, manager: eligible(manager,'voditelj') ? manager : null,
         supervisor: eligible(supervisor,'supervizor') ? supervisor : null, groups };
 }
 const visibleTo = (actor, team) => actor.role === 'grupovodja' ? team.groups.some(group => group.id === actor.employeeId) :
     actor.role === 'voditelj' ? team.manager === actor.employeeId :
     actor.role === 'supervizor' ? team.supervisor === actor.employeeId : higher(actor.role);
+const canDirectCorrect = (actor, scope, employeeId, employees, archive) => {
+    if (!actor.web || !visibleTo(actor,scope)) return false;
+    if (['moderator','direktor'].includes(actor.role)) return Boolean(activeEmployee(employees,archive,employeeId));
+    return actor.role==='voditelj' && employeeId!==actor.employeeId && scope.correctionMembers.has(employeeId) &&
+        ['radnik','grupovodja'].includes(activeEmployee(employees,archive,employeeId)?.accessRoleId);
+};
+const canRequestWorker = (actor,groupId,employeeId,employees,archive) =>
+    actor.role==='grupovodja' && actor.employeeId===groupId && employeeId!==actor.employeeId &&
+    activeEmployee(employees,archive,employeeId)?.accessRoleId==='radnik';
 const displayName = (profile, fallback) => String(profile?.displayName ||
     [profile?.firstName, profile?.lastName].filter(Boolean).join(' ') || fallback).slice(0,150);
 
@@ -164,7 +178,13 @@ function tracking(events, projectId) {
     const open=last?.projectId===projectId && ['START','ENDE_PAUSE','PAUSE','REISE_START'].includes(last.type);
     return { netMs, pauseMs, matched, open };
 }
-function materialize({ scope, schedules, state, days, projectId, actor, policy, allowedProjectIds }) {
+function correctionEvents(byDay,projectId) {
+    return byDay ? [...byDay].flatMap(([day,data])=>[...data.matched].filter(event =>
+        (event.projectId===projectId || event.type==='STOP') && typesForCorrection.has(event.type))
+        .map(event=>({day,id:event.id,source:event.source,type:event.type,time:event.time,timestamp:event.timestamp,
+            originalTimestamp:event.originalTimestamp,projectId:event.projectId}))) : [];
+}
+function materialize({ scope, schedules, state, days, projectId, actor, policy, allowedProjectIds, archive }) {
     const acceptedByEmployee = new Map();
     for (const value of Object.values(state.corrections || {})) {
         if (value.status !== 'approved') continue;
@@ -195,11 +215,8 @@ function materialize({ scope, schedules, state, days, projectId, actor, policy, 
             return {
                 id:workerId,
                 name:displayName(own(allowedProjectIds, workerId), workerId),
-                events:byDay ? [...byDay].flatMap(([day,data])=>[...data.matched].filter(event =>
-                    (event.projectId === projectId || event.type === 'STOP') && typesForCorrection.has(event.type))
-                    .map(event=>({day,id:event.id,source:event.source,type:event.type,time:event.time,timestamp:event.timestamp,
-                        originalTimestamp:event.originalTimestamp,projectId:event.projectId,
-                        ...(event.pauseKind === "paidLunch" ? {pauseKind:event.pauseKind} : {})}))) : [],
+                canRequestCorrection:canRequestWorker(actor,group.id,workerId,allowedProjectIds,archive),
+                events:correctionEvents(byDay,projectId),
                 days: byDay ? [...byDay].map(([day, value])=>({day, netMs:value.netMs, pauseMs:value.pauseMs, open:value.open})) : []
             };
         });
@@ -222,8 +239,7 @@ function materialize({ scope, schedules, state, days, projectId, actor, policy, 
             scope.manager && hasWork && !pending && !open && !['approved','submitted'].includes(status);
         const canReview = !group.direct && actor.role==='voditelj' && actor.employeeId===scope.manager &&
             status==='submitted' && current?.submittedBy!==actor.uid && policy?.approveHours!==false && !pending && !open;
-        const canRequest = (actor.role==='grupovodja' && actor.employeeId===group.id) ||
-            (actor.role==='voditelj' && actor.employeeId===scope.manager);
+        const canRequest = workers.some(worker=>worker.canRequestCorrection);
         const directReady = group.direct && hasWork && !pending && !open;
         const manager = actor.role==='voditelj' && actor.employeeId===scope.manager;
         const canDirectSubmit = directReady && manager && !['approved','submitted'].includes(status);
@@ -233,8 +249,8 @@ function materialize({ scope, schedules, state, days, projectId, actor, policy, 
         return { id:group.id,direct:group.direct===true,name:group.direct ? '' : displayName(own(allowedProjectIds,group.id),group.id),
             canDirectSubmit:Boolean(canDirectSubmit),canDirectApprove:Boolean(canDirectApprove),
             canDirectReview:Boolean(canDirectReview),status,workers,fingerprint,
+            canEditDirectly:actor.web && ['moderator','direktor'].includes(actor.role),
             pending,open,hasWork,hasRecords,canSubmit:Boolean(canSubmit),canReview:Boolean(canReview),canRequest,
-            canEditDirectly:higher(actor.role) && policy?.approveHours!==false,
             note:current?.note||'',submittedAt:current?.submittedAt||null,reviewedAt:current?.reviewedAt||null };
     });
     const finalFingerprint = digest([scope.manager,scope.supervisor,ungroupedCount,groupStates.map(g=>[
@@ -325,6 +341,7 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
     check(id(projectId),bad);
     const [project,patch]=await Promise.all([read(root+'/projects/'+projectId),read(root+'/edits/projects/'+projectId)]);
     check(project);
+    const scope=teamOf(project,patch,employees,archive);
     const days=daysOfWeek(weekStart);
     const stateRef=db.ref('projectTimeApprovalState/'+companyId+'/'+projectId+'/'+weekStart);
     const before=(await stateRef.get()).val() || {};
@@ -337,10 +354,12 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
                 ? {employeeId:v.employeeId,day:v.day,eventId:v.eventId,
                 source:v.source,originalTimestamp:v.originalTimestamp,timestamp:v.toTimestamp,time:v.toTime} : null;
         }));
-        return {overrides:overrides.filter(Boolean),canEditDirectly:higher(actor.role) && policy?.approveHours!==false &&
-            visibleTo(actor,teamOf(project,patch,employees,archive))};
+        const directEditEmployeeIds=actor.role==='voditelj' ? [...scope.correctionMembers]
+            .filter(employeeId=>canDirectCorrect(actor,scope,employeeId,employees,archive)) : null;
+        return {overrides:overrides.filter(Boolean),canEditDirectly:actor.web && visibleTo(actor,scope) &&
+            (['moderator','direktor'].includes(actor.role) || Boolean(directEditEmployeeIds?.length)),
+            ...(directEditEmployeeIds ? {directEditEmployeeIds} : {})};
     }
-    const scope=teamOf(project,patch,employees,archive);
     check(visibleTo(actor,scope));
     const visibleIds=new Set(actor.role==='grupovodja' ? [actor.employeeId] :
         canManageDirect(scope) ? [directId] : scope.groups.map(g=>g.id));
@@ -353,16 +372,31 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
             schedules.set(employeeId,new Map(days.map(day=>[day,dayEvents(own(portions[months.indexOf(day.slice(0,7))],day))])));
         }));
     }
-    const compute=state=>materialize({scope,schedules,state,days,projectId,actor,policy,allowedProjectIds:employees});
-    const canReviewCorrection=(v,live)=>v.status==='pending' && v.requestedBy!==actor.uid &&
+    const compute=state=>materialize({scope,schedules,state,days,projectId,actor,policy,allowedProjectIds:employees,archive});
+    const [managerWeb,supervisorWeb,moderatorWeb]=await Promise.all(
+        ['voditelj','supervizor','moderator'].map(role=>read(root+'/accessPolicy/'+role+'/web')));
+    const hasModerator=moderatorWeb!==false && Object.keys(employees).some(workerId=>
+        activeEmployee(employees,archive,workerId)?.accessRoleId==='moderator');
+    const reviewer=scope.manager && managerWeb!==false ? {role:'voditelj',employeeId:scope.manager} :
+        scope.supervisor && supervisorWeb!==false ? {role:'supervizor',employeeId:scope.supervisor} :
+        {role:hasModerator ? 'moderator' : 'direktor'};
+    const canReviewCorrection=(v,live)=>v.status==='pending' && v.requestedBy!==actor.uid && actor.web &&
         visibleIds.has(v.groupId) && live.groupStates.find(g=>g.id===v.groupId)?.workers.some(w=>w.id===v.employeeId) &&
-        policy?.approveHours!==false &&
-        (v.requestedRole==='grupovodja' ? actor.role==='voditelj' && scope.manager===actor.employeeId : higher(actor.role));
+        (v.requestedRole==='grupovodja'
+            ? actor.role===reviewer.role && (!reviewer.employeeId || actor.employeeId===reviewer.employeeId)
+            : higher(actor.role) && policy?.approveHours!==false);
     const present=(state, live=compute(state))=>{
         const groups=live.groupStates.filter(g=>visibleIds.has(g.id));
-        const corrections=Object.values(state.corrections||{}).filter(v=>visibleIds.has(v.groupId));
-        const revision=digest([state.version||0,groups.map(g=>[g.id,g.fingerprint]),live.finalStatus]);
-        return {revision,
+        const corrections=Object.values(state.corrections||{}).filter(v=>
+            (visibleIds.has(v.groupId) || v.groupId==='@ungrouped' && ['direktor','moderator','voditelj'].includes(actor.role)) &&
+            (v.requestedRole!=='grupovodja' || v.status!=='pending' || v.requestedBy===actor.uid || canReviewCorrection(v,live)));
+        const editableWorkers=[...live.byWorker].filter(([employeeId])=>canDirectCorrect(actor,scope,employeeId,employees,archive))
+            .map(([employeeId,byDay])=>({id:employeeId,groupId:live.groupStates.find(g=>g.workers.some(w=>w.id===employeeId))?.id || '@ungrouped',
+                events:correctionEvents(byDay,projectId)}));
+        const revision=digest([state.version||0,groups.map(g=>[g.id,g.fingerprint]),live.finalStatus,editableWorkers,
+            reviewer.role,reviewer.employeeId || null]);
+        return {revision,editableWorkers,
+            ...(actor.role==='grupovodja' ? {correctionReviewerRole:reviewer.role} : {}),
             groups:groups.map(({fingerprint,...group})=>({...group,revision})),
             corrections:corrections.sort((a,b)=>b.requestedAt-a.requestedAt).map(({requestedBy,reviewedBy,...v})=>({
                 ...v,canReview:canReviewCorrection({...v,requestedBy},live)
@@ -377,7 +411,7 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
     if(action==='get')return initial;
     check(data.revision===initial.revision,stale,'stale-revision');
     const group=live.groupStates.find(g=>g.id===data.groupId);
-    const groupId=group?.id;
+    let groupId=group?.id;
     const prior=own(before.groups,groupId);
     const ver=before.version||0;
     const stamp=now();
@@ -424,12 +458,17 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
         audit.groups=live.groupStates.filter(g=>g.hasRecords).map(g=>({id:g.id,fingerprint:g.fingerprint}));
     }else if(action==='requestCorrection' || action==='saveCorrection'){
         const direct=action==='saveCorrection';
-        check(direct ? group?.canEditDirectly && visibleIds.has(group.id) : group?.canRequest);
         const {day,employeeId,eventId,source,toTimestamp}=data;
+        const assignedGroup=live.groupStates.find(g=>g.workers.some(w=>w.id===employeeId));
+        if(direct){
+            check(canDirectCorrect(actor,scope,employeeId,employees,archive));
+            groupId=assignedGroup?.id || '@ungrouped';
+            check(groupId===data.groupId);
+        }else check(group?.workers.some(w=>w.id===employeeId) && canRequestWorker(actor,group.id,employeeId,employees,archive));
         const reason=noteText(data.reason,true);
         check(days.includes(day) && id(employeeId) && id(eventId) && sources.includes(source) &&
             Number.isSafeInteger(toTimestamp) && toTimestamp%minuteMs===0,bad);
-        const event=group.workers.find(w=>w.id===employeeId)?.events.find(v=>v.day===day && v.id===eventId && v.source===source);
+        const event=correctionEvents(live.byWorker.get(employeeId),projectId).find(v=>v.day===day && v.id===eventId && v.source===source);
         check(event,'not-found');
         const original=own(next.corrections,auditId);
         check(!original,'already-exists');
@@ -445,7 +484,7 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
             fromTime:event.time,toTime,reason,
             requestedBy:actor.uid,requestedRole:actor.role,requestedAt:stamp,
             ...(direct ? {reviewedBy:actor.uid,reviewedAt:stamp} : {}) };
-        Object.assign(audit,{groupId,correctionId:auditId});
+        Object.assign(audit,{groupId,correctionId:auditId,...(direct ? {} : {recipientRole:reviewer.role})});
     }else{
         check(id(data.correctionId),bad);
         const c=own(next.corrections,data.correctionId);

@@ -4,7 +4,7 @@
     const eligible = new Set(["grupovodja","voditelj","supervizor","moderator","direktor","admin","programer"]);
     const privateWorkerRoles = new Set(["direktor","moderator"]);
     const correctionRoles = new Set(["grupovodja","voditelj"]);
-    const directEditRoles = new Set(["supervizor","moderator","direktor","admin","programer"]);
+    const directEditRoles = new Set(["voditelj","moderator","direktor"]);
     const pilotCompany = "demo_firma_4";
     const approvalEnabled = companyId => Boolean(companyId && (window.WERKREGIE_LOCAL_HOURS || companyId === pilotCompany));
     const approvalUrl = window.WERKREGIE_LOCAL_HOURS
@@ -49,12 +49,13 @@
 
     function weekDate(day) { return new Date(day + "T00:00:00Z"); }
     function editableDayCell(cell,row,day,dateFormat,editDay,...content) {
-        if(!editDay){cell.append(...content);return;}
+        const permission=editDay?.(row,day);
+        if(!permission){cell.append(...content);return;}
         cell.classList.add("project-day-edit-cell");
         const edit=el("button",undefined,"project-day-edit");
         const label=[tx("EditDay"),row.name,dateFormat.format(weekDate(day)),formatMinutes(row.days[day].netMinutes)].join(" · ");
         edit.type="button";edit.title=label;edit.setAttribute("aria-label",label);edit.append(...content);
-        edit.addEventListener("click",()=>editDay(row,day));cell.append(edit);
+        edit.addEventListener("click",permission);cell.append(edit);
     }
     function renderWeekPreview(preview, model, language, openWorker,editDay) {
         const first = weekDate(model.days[0]), last = weekDate(model.days.at(-1));
@@ -68,7 +69,7 @@
         const title = el("h5",caption);
         preview.replaceChildren(title);
         if (!model.rows.length) return;
-        if(editDay) preview.append(el("p",tx("EditDayHint"),"project-hours-status"));
+        if(editDay && model.rows.some(row=>model.days.some(day=>row.days[day] && editDay(row,day)))) preview.append(el("p",tx("EditDayHint"),"project-hours-status"));
         const scroll = el("div",undefined,"project-week-scroll");
         scroll.tabIndex = 0;
         scroll.setAttribute("role","region");
@@ -114,7 +115,7 @@
         const caption = tx("MonthPreview") + " · " + monthFormat.format(weekDate(model.days[0]));
         preview.replaceChildren(el("h5",caption));
         if (!model.rows.length) return;
-        if (editDay) preview.append(el("p",tx("EditDayHint"),"project-hours-status"));
+        if(editDay && model.rows.some(row=>model.days.some(day=>row.days[day] && editDay(row,day)))) preview.append(el("p",tx("EditDayHint"),"project-hours-status"));
         const scroll = el("div",undefined,"project-week-scroll project-month-scroll");
         scroll.tabIndex = 0;
         scroll.setAttribute("role","region");
@@ -222,13 +223,18 @@
                     project:currentProject,projectId,overrides,language});
                 const openWorker=row=>{if(active())void openWorkerCard({companyId,projectId,
                     row,month:selectedValue.slice(0,7),language,isCurrent:active,renderEmployeeProfile});};
-                const canEdit=approvalEnabled(companyId) &&
-                    (correctionRoles.has(role) || directEditRoles.has(role) && reportWeeks.some(w=>w.canEditDirectly));
-                const editDay=canEdit || role==="programer"
-                    ? (row,day)=>{if(active())void openDayEdit({companyId,projectId,row,day,language,isCurrent:active,previewOnly:!canEdit,
+                const reportByWeek=new Map(weeks.map((week,i)=>[week,reportWeeks[i]]));
+                const editDay=approvalEnabled(companyId) || role==="programer" ? (row,day)=>{
+                    const info=reportByWeek.get(window.ProjectReportData.monday(day));
+                    const direct=directEditRoles.has(role) && info?.canEditDirectly &&
+                        (!info.directEditEmployeeIds || info.directEditEmployeeIds.includes(row.employeeId));
+                    const legacyRequest=role==="voditelj" && !Array.isArray(info?.directEditEmployeeIds);
+                    if(!direct && !legacyRequest && role!=="programer")return null;
+                    return ()=>{if(active())void openDayEdit({companyId,projectId,row,day,language,isCurrent:active,previewOnly:role==="programer",
                         onSave:()=>{const left=preview.querySelector(".project-week-scroll")?.scrollLeft || 0;
                             void display(false).then(()=>{const scroll=preview.querySelector(".project-week-scroll");if(scroll)scroll.scrollLeft=left;});
-                        }});} : null;
+                        }});};
+                } : null;
                 if (weekly) renderWeekPreview(preview,model,language,openWorker,editDay);
                 else renderMonthPreview(preview,model,language,editDay,openWorker);
                 if (download && model.rows.length) window.ProjectReportExport.download(model,language);
@@ -429,10 +435,13 @@
         try {
             const state=await request(companyId,"get",scope);
             if (!dialog.open || !isCurrent()) return;
-            const group=state.groups?.find(g=>(g.canRequest || g.canEditDirectly) && g.workers?.some(w=>w.id===row.employeeId));
-            if (!group) {status.textContent=tx("ApprovalDenied");return;}
-            const direct=group.canEditDirectly===true;
-            const worker=group.workers.find(w=>w.id===row.employeeId);
+            const editable=state.editableWorkers?.find(worker=>worker.id===row.employeeId);
+            const group=state.groups?.find(g=>g.workers?.some(w=>w.id===row.employeeId &&
+                ((w.canRequestCorrection ?? g.canRequest ?? false) || (!state.editableWorkers && g.canEditDirectly))));
+            const worker=editable || group?.workers.find(w=>w.id===row.employeeId);
+            if(!worker){status.textContent=tx("ApprovalDenied");return;}
+            const direct=Boolean(editable || !state.editableWorkers && group?.canEditDirectly);
+            const groupId=editable?.groupId || group.id;
             const recorded=(worker.events || []).filter(e=>e.day===day && editableEvent(e));
             const events=recorded.filter(e=>!state.corrections?.some(c=>c.status==="pending" && c.employeeId===worker.id &&
                 c.day===day && c.eventId===e.id && c.source===e.source));
@@ -442,7 +451,7 @@
                 if (sending || !dialog.open || !isCurrent()) return;
                 sending=true;closeButton.disabled=true;form.inert=true;status.textContent=tx("Loading");
                 try {
-                    await request(companyId,direct ? "saveCorrection" : "requestCorrection",{...scope,...values,groupId:group.id,
+                    await request(companyId,direct ? "saveCorrection" : "requestCorrection",{...scope,...values,groupId,
                         revision:state.revision,employeeId:worker.id});
                     if (dialog.open && isCurrent()) {
                         form.remove();
@@ -517,7 +526,9 @@
                 if (uid!==window.currentUser?.uid || !dialog.open) return;
                 state=next;
                 render(from);
-                status.textContent = tx(action==="get" ? "PeriodSelected" : "Saved") + (action==="get" ? " " + from.weekStart : "");
+                status.textContent = action==="requestCorrection" && next.correctionReviewerRole
+                    ? tx("CorrectionSent")+" "+t("demoRole_"+next.correctionReviewerRole)+"."
+                    : tx(action==="get" ? "PeriodSelected" : "Saved") + (action==="get" ? " " + from.weekStart : "");
             } catch (error) {status.textContent=errorLabel(error);}
             finally {working=false;locked(false);body.inert=false;}
         }
@@ -586,7 +597,7 @@
                     }
                     summary.textContent=worker.name+" ("+formatMinutes(weekly)+")";
                     row.append(list);
-                    if(group.canRequest && worker.events?.some(e=>["START","STOP"].includes(e.type))) {
+                    if((worker.canRequestCorrection ?? group.canRequest) && worker.events?.some(e=>["START","STOP"].includes(e.type))) {
                         row.append(btn("Correction",()=>correctionForm(row,group,worker,worker.events || [],scope)));
                     }
                     card.append(row);

@@ -132,7 +132,7 @@ test('approved correction overlays original START and invalidates only one alrea
     assert.equal(f.state().corrections[correctionId].reason,'Late clock-in');
 });
 
-test('manager corrections require higher role, raw changes invalidate revisions, and open shifts cannot be approved',async()=>{
+test('foreman corrections require independent approval, raw changes invalidate revisions, and open shifts cannot be approved',async()=>{
     const f=fixture();
     const before=await f.call('a','get');
     f.record('w',MON,'events','stop2','STOP','16:20');
@@ -141,11 +141,11 @@ test('manager corrections require higher role, raw changes invalidate revisions,
     assert.equal((await f.call('a','get')).groups[0].open,true);
     await assert.rejects(f.act('a','submit',{groupId:'a'}),{code:'failed-precondition'});
     const req={groupId:'a',employeeId:'w',day:MON,eventId:'start',source:'mobileEvents',toTimestamp:at(MON,'07:00'),reason:'On site'};
-    let view=await f.act('m','requestCorrection',req);
+    let view=await f.act('a','requestCorrection',req);
     const correctionId=view.corrections[0].id;
-    await assert.rejects(f.act('m','approveCorrection',{correctionId}),{code:'permission-denied'});
-    await assert.rejects(f.act('sup','returnCorrection',{correctionId}),{code:'invalid-argument'});
-    view=await f.act('sup','returnCorrection',{correctionId,note:'Need confirmation'});
+    await assert.rejects(f.act('a','approveCorrection',{correctionId}),{code:'permission-denied'});
+    await assert.rejects(f.act('m','returnCorrection',{correctionId}),{code:'invalid-argument'});
+    view=await f.act('m','returnCorrection',{correctionId,note:'Need confirmation'});
     assert.equal(view.corrections[0].status,'returned');
     assert.deepEqual((await f.call('m','report')).overrides,[]);
     f.root.employeeCredentials.uid_a.pending=true;
@@ -183,7 +183,7 @@ test('STOP correction accepts a same-project interval and rejects changing a for
 
 test('web report permission is separate from project approval scope',async()=>{
     const f=fixture();
-    assert.deepEqual(await f.call('stranger','report'),{overrides:[],canEditDirectly:false});
+    assert.deepEqual(await f.call('stranger','report'),{overrides:[],canEditDirectly:false,directEditEmployeeIds:[]});
     await assert.rejects(f.call('stranger','get'),{code:'permission-denied'});
     await assert.rejects(f.call('a','report'),{code:'permission-denied'});
     await assert.rejects(f.call('foreign','report'),{code:'permission-denied'});
@@ -237,7 +237,7 @@ test('manager can send week for independent approval, receive it back, and resub
     assert.equal(result.finalStatus,'approved');
     assert.equal(f.state().final.by,'uid_director');
 });
-test('direct pathway stays unavailable with a foreman, open shift, or pending correction',async()=>{
+test('weekly approval stays unavailable with a foreman or an open shift',async()=>{
     const grouped=fixture();
     assert.ok((await grouped.call('m','get')).groups.every(g=>!g.direct && !g.canDirectSubmit));
     const g=directFixture();
@@ -245,12 +245,7 @@ test('direct pathway stays unavailable with a foreman, open shift, or pending co
     g.record('w',TUE,'events','open','START','07:00');
     await assert.rejects(g.act('m','directSubmit',{groupId}),{code:'failed-precondition'});
     g.record('w',TUE,'events','close','STOP','15:00');
-    const pending=await g.act('m','requestCorrection',{groupId,day:MON,employeeId:'w',
-        source:'mobileEvents',eventId:'start',reason:'Forgot to start',toTimestamp:at(MON,'07:00')});
-    await assert.rejects(g.act('m','directApprove',{groupId}),{code:'failed-precondition'});
-    await g.act('sup','approveCorrection',{correctionId:pending.corrections[0].id});
     assert.ok((await g.call('m','get')).groups[0].canDirectApprove);
-    assert.equal((await g.call('m','report')).overrides[0].time,'07:00');
 });
 
 test("paid lunch is included in approval totals without hiding the pause",async()=>{
@@ -271,19 +266,30 @@ test('higher roles can save a scoped correction directly, preserving raw time an
         toTimestamp:at(MON,'07:00'),reason:'Site verification'};
     assert.equal((await f.call('director','report')).canEditDirectly,true);
     assert.equal((await f.call('stranger','report')).canEditDirectly,false);
-    await assert.rejects(f.act('m','saveCorrection',update),{code:'permission-denied'});
+    await assert.rejects(f.act('m','requestCorrection',update),{code:'permission-denied'});
+    assert.deepEqual((await f.call('m','report')).directEditEmployeeIds.sort(),['a','b','w','x']);
+    const managerSaved=await f.act('m','saveCorrection',{...update,toTimestamp:at(MON,'07:20')});
+    assert.equal(managerSaved.corrections[0].status,'approved');
+    f.record('m',MON,'events','selfStart','START','07:00');
+    f.record('m',MON,'events','selfStop','STOP','15:00');
+    await assert.rejects(f.act('m','saveCorrection',{...update,groupId:'@ungrouped',employeeId:'m',source:'events',eventId:'selfStart'}),{code:'permission-denied'});
     await assert.rejects(f.act('a','saveCorrection',update),{code:'permission-denied'});
     await assert.rejects(f.act('foreign','saveCorrection',update),{code:'permission-denied'});
-    await assert.rejects(f.act('sup','saveCorrection',{...update,toTimestamp:at(MON,'10:00')}),{code:'invalid-argument'});
+    await assert.rejects(f.act('director','saveCorrection',{...update,toTimestamp:at(MON,'10:00')}),{code:'invalid-argument'});
     f.set('managedCompanies/demo/accessPolicy/supervizor/approveHours',false);
     assert.equal((await f.call('sup','report')).canEditDirectly,false);
     await assert.rejects(f.act('sup','saveCorrection',update),{code:'permission-denied'});
-    const first=await f.act('director','saveCorrection',update);
-    assert.equal(first.corrections[0].status,'approved');
+    f.set('managedCompanies/demo/accessPolicy/direktor/approveHours',false);
+    f.set('managedCompanies/demo/employees/mod',{accessRoleId:'moderator',displayName:'Moderator'});
+    f.set('companyAccess/uid_stranger',{companyId:'demo',employeeId:'mod',role:'moderator'});
+    f.set('managedCompanies/demo/accessPolicy/moderator/approveHours',false);
+    assert.equal((await f.call('director','report')).canEditDirectly,true);
+    const first=await f.act('stranger','saveCorrection',update);
+    assert.equal(first.corrections.filter(x=>x.status==='approved').length,1);
     assert.equal((await f.call('m','report')).overrides[0].time,'07:00');
     await f.act('director','saveCorrection',{...update,toTimestamp:at(MON,'07:10')});
     assert.equal((await f.call('m','report')).overrides[0].time,'07:10');
-    assert.equal(Object.values(f.state().corrections).filter(x=>x.status==='superseded').length,1);
+    assert.equal(Object.values(f.state().corrections).filter(x=>x.status==='superseded').length,2);
     assert.equal(f.get('managedCompanies/demo/worktime/w/2026-11/'+MON+'/mobileEvents/start').time,'07:33');
     assert.equal(Object.values(f.state().audit)[0].action,'saveCorrection');
     assert.ok(f.writes.every(path=>path.startsWith('projectTimeApprovalState/')));
@@ -328,4 +334,24 @@ test('advances are company-wide by worker/month and unavailable to all other rol
     assert.deepEqual((await f.call('director','listWorkerNotes',key)).notes,[]);
     assert(!JSON.stringify(await f.call('director','report')).includes('12550'));
     assert(f.writes.every(path=>path==='workerMonthlyAdvances/demo/w/2026-11'));
+});
+
+test('foreman request routes to first available manager, supervisor, moderator or director',async()=>{
+ for(const expected of ['voditelj','supervizor','moderator','direktor']){
+    const f=fixture();
+    f.set('managedCompanies/demo/employees/mod',{accessRoleId:'moderator'});
+    f.set('companyAccess/uid_stranger',{companyId:'demo',employeeId:'mod',role:'moderator'});
+    if(expected!=='voditelj')f.set('managedCompanies/demo/projects/p/team/manager',null);
+    if(['moderator','direktor'].includes(expected))f.set('managedCompanies/demo/projects/p/team/supervisor',null);
+    if(expected==='direktor')f.set('managedCompanies/demo/employeeArchive/mod',true);
+    const req={groupId:'a',employeeId:'w',day:MON,eventId:'start',source:'mobileEvents',toTimestamp:at(MON,'07:00'),reason:'On site'};
+    await assert.rejects(f.act('a','requestCorrection',{...req,employeeId:'a'}),{code:'permission-denied'});
+    const pending=await f.act('a','requestCorrection',req);
+    assert.equal(Object.values(f.state().audit)[0].recipientRole,expected);
+    const correctionId=pending.corrections[0].id;
+    const users={voditelj:'m',supervizor:'sup',moderator:'stranger',direktor:'director'};
+    for(const [role,user] of Object.entries(users))if(role!==expected)
+       await assert.rejects(f.act(user,'approveCorrection',{correctionId}),{code:'permission-denied'});
+    assert.equal((await f.act(users[expected],'approveCorrection',{correctionId})).corrections[0].status,'approved');
+ }
 });
