@@ -192,7 +192,7 @@
               }
             },
             "schedule": {
-              ".validate": "newData.hasChild('enabled') && (newData.child('enabled').val() === true ? (newData.hasChildren(['workStart', 'workEnd']) && newData.child('workStart').val() < newData.child('workEnd').val()) : (newData.child('enabled').val() === false && !newData.hasChild('workStart') && !newData.hasChild('workEnd') && !newData.hasChild('breaks')))",
+              ".validate": "newData.hasChild('enabled') && (newData.child('enabled').val() === true ? (((!newData.hasChild('workDays') || newData.child('workDays/Mon').val() === true || newData.child('workDays/Tue').val() === true || newData.child('workDays/Wed').val() === true || newData.child('workDays/Thu').val() === true || newData.child('workDays/Fri').val() === true) ? (newData.hasChildren(['workStart', 'workEnd']) && newData.child('workStart').val() < newData.child('workEnd').val()) : (!newData.hasChild('workStart') && !newData.hasChild('workEnd') && !newData.hasChild('breaks'))) && (newData.hasChild('weekend/Sat') === (newData.child('workDays/Sat').val() === true)) && (newData.hasChild('weekend/Sun') === (newData.child('workDays/Sun').val() === true))) : (newData.child('enabled').val() === false && !newData.hasChild('workStart') && !newData.hasChild('workEnd') && !newData.hasChild('breaks') && !newData.hasChild('workDays') && !newData.hasChild('weekend')))",
               "enabled": {
                 ".validate": "newData.isBoolean()"
               },
@@ -342,6 +342,62 @@
               },
               "$other": {
                 ".validate": false
+              },
+              "workDays": {
+                ".validate": "newData.hasChildren()",
+                "Mon": {
+                  ".validate": "newData.val() === true"
+                },
+                "Tue": {
+                  ".validate": "newData.val() === true"
+                },
+                "Wed": {
+                  ".validate": "newData.val() === true"
+                },
+                "Thu": {
+                  ".validate": "newData.val() === true"
+                },
+                "Fri": {
+                  ".validate": "newData.val() === true"
+                },
+                "Sat": {
+                  ".validate": "newData.val() === true"
+                },
+                "Sun": {
+                  ".validate": "newData.val() === true"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "weekend": {
+                "Sat": {
+                  ".validate": "newData.hasChildren(['start', 'end']) && newData.child('start').val() < newData.child('end').val()",
+                  "start": {
+                    ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+                  },
+                  "end": {
+                    ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                },
+                "Sun": {
+                  ".validate": "newData.hasChildren(['start', 'end']) && newData.child('start').val() < newData.child('end').val()",
+                  "start": {
+                    ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+                  },
+                  "end": {
+                    ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                },
+                "$other": {
+                  ".validate": false
+                }
               }
             },
             "$other": {
@@ -430,7 +486,7 @@
               },
               "schedule": {
                 ".write": "auth != null && (root.child('companyPlatformAdmins').child(auth.uid).val() === true || (((((!root.child('companyAccess').child(auth.uid).child('credentialManaged').exists() && !root.child('employeeCredentials').child(auth.uid).exists()) || (root.child('companyAccess').child(auth.uid).child('companyId').isString() && root.child('companyAccess').child(auth.uid).child('employeeId').isString() && root.child('employeeCredentials').child(auth.uid).child('companyId').val() === root.child('companyAccess').child(auth.uid).child('companyId').val() && root.child('employeeCredentials').child(auth.uid).child('employeeId').val() === root.child('companyAccess').child(auth.uid).child('employeeId').val() && root.child('employeeCredentialOwners').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('uid').val() === auth.uid && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).exists() && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('employeeArchive').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).val() !== true && root.child('employeeCredentials').child(auth.uid).child('pending').val() === false && !root.child('employeeCredentials').child(auth.uid).child('lock').exists() && auth.token.auth_time >= root.child('employeeCredentials').child(auth.uid).child('minAuthTime').val() && auth.token.firebase.sign_in_provider === 'password' && auth.token.email === root.child('employeeCredentials').child(auth.uid).child('alias').val() && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('edits').child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('profile').child('email').val() === root.child('employeeCredentials').child(auth.uid).child('email').val() && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('edits').child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('profile').child('googleLogin').val() !== true && (root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('edits').child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('accessRoleId').exists() ? root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('edits').child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('accessRoleId').val() : root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('accessRoleId').val()) === root.child('companyAccess').child(auth.uid).child('role').val() && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('accessPolicy').child(root.child('companyAccess').child(auth.uid).child('role').val()).child('web').val() !== false)) ? root.child('companyAccess').child(auth.uid).child('companyId').val() : null) === $companyId && root.child('managedCompanies').child($companyId).child('accessPolicy').child((((!root.child('companyAccess').child(auth.uid).child('credentialManaged').exists() && !root.child('employeeCredentials').child(auth.uid).exists()) || (root.child('companyAccess').child(auth.uid).child('companyId').isString() && root.child('companyAccess').child(auth.uid).child('employeeId').isString() && root.child('employeeCredentials').child(auth.uid).child('companyId').val() === root.child('companyAccess').child(auth.uid).child('companyId').val() && root.child('employeeCredentials').child(auth.uid).child('employeeId').val() === root.child('companyAccess').child(auth.uid).child('employeeId').val() && root.child('employeeCredentialOwners').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('uid').val() === auth.uid && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).exists() && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('employeeArchive').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).val() !== true && root.child('employeeCredentials').child(auth.uid).child('pending').val() === false && !root.child('employeeCredentials').child(auth.uid).child('lock').exists() && auth.token.auth_time >= root.child('employeeCredentials').child(auth.uid).child('minAuthTime').val() && auth.token.firebase.sign_in_provider === 'password' && auth.token.email === root.child('employeeCredentials').child(auth.uid).child('alias').val() && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('edits').child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('profile').child('email').val() === root.child('employeeCredentials').child(auth.uid).child('email').val() && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('edits').child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('profile').child('googleLogin').val() !== true && (root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('edits').child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('accessRoleId').exists() ? root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('edits').child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('accessRoleId').val() : root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('accessRoleId').val()) === root.child('companyAccess').child(auth.uid).child('role').val() && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('accessPolicy').child(root.child('companyAccess').child(auth.uid).child('role').val()).child('web').val() !== false)) ? root.child('companyAccess').child(auth.uid).child('role').val() : null)).child('web').val() !== false) && (((!root.child('companyAccess').child(auth.uid).child('credentialManaged').exists() && !root.child('employeeCredentials').child(auth.uid).exists()) || (root.child('companyAccess').child(auth.uid).child('companyId').isString() && root.child('companyAccess').child(auth.uid).child('employeeId').isString() && root.child('employeeCredentials').child(auth.uid).child('companyId').val() === root.child('companyAccess').child(auth.uid).child('companyId').val() && root.child('employeeCredentials').child(auth.uid).child('employeeId').val() === root.child('companyAccess').child(auth.uid).child('employeeId').val() && root.child('employeeCredentialOwners').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('uid').val() === auth.uid && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).exists() && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('employeeArchive').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).val() !== true && root.child('employeeCredentials').child(auth.uid).child('pending').val() === false && !root.child('employeeCredentials').child(auth.uid).child('lock').exists() && auth.token.auth_time >= root.child('employeeCredentials').child(auth.uid).child('minAuthTime').val() && auth.token.firebase.sign_in_provider === 'password' && auth.token.email === root.child('employeeCredentials').child(auth.uid).child('alias').val() && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('edits').child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('profile').child('email').val() === root.child('employeeCredentials').child(auth.uid).child('email').val() && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('edits').child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('profile').child('googleLogin').val() !== true && (root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('edits').child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('accessRoleId').exists() ? root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('edits').child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('accessRoleId').val() : root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('employees').child(root.child('companyAccess').child(auth.uid).child('employeeId').val()).child('accessRoleId').val()) === root.child('companyAccess').child(auth.uid).child('role').val() && root.child('managedCompanies').child(root.child('companyAccess').child(auth.uid).child('companyId').val()).child('accessPolicy').child(root.child('companyAccess').child(auth.uid).child('role').val()).child('web').val() !== false)) ? root.child('companyAccess').child(auth.uid).child('role').val() : null).matches(/^(direktor|moderator|supervizor|voditelj)$/))) && root.child('managedCompanies').child($companyId).child('projects').child($projectId).exists()",
-                ".validate": "newData.hasChild('enabled') && (newData.child('enabled').val() === true ? (newData.hasChildren(['workStart', 'workEnd']) && newData.child('workStart').val() < newData.child('workEnd').val()) : (newData.child('enabled').val() === false && !newData.hasChild('workStart') && !newData.hasChild('workEnd') && !newData.hasChild('breaks')))",
+                ".validate": "newData.hasChild('enabled') && (newData.child('enabled').val() === true ? (((!newData.hasChild('workDays') || newData.child('workDays/Mon').val() === true || newData.child('workDays/Tue').val() === true || newData.child('workDays/Wed').val() === true || newData.child('workDays/Thu').val() === true || newData.child('workDays/Fri').val() === true) ? (newData.hasChildren(['workStart', 'workEnd']) && newData.child('workStart').val() < newData.child('workEnd').val()) : (!newData.hasChild('workStart') && !newData.hasChild('workEnd') && !newData.hasChild('breaks'))) && (newData.hasChild('weekend/Sat') === (newData.child('workDays/Sat').val() === true)) && (newData.hasChild('weekend/Sun') === (newData.child('workDays/Sun').val() === true))) : (newData.child('enabled').val() === false && !newData.hasChild('workStart') && !newData.hasChild('workEnd') && !newData.hasChild('breaks') && !newData.hasChild('workDays') && !newData.hasChild('weekend')))",
                 "enabled": {
                   ".validate": "newData.isBoolean()"
                 },
@@ -580,6 +636,62 @@
                 },
                 "$other": {
                   ".validate": false
+                },
+                "workDays": {
+                  ".validate": "newData.hasChildren()",
+                  "Mon": {
+                    ".validate": "newData.val() === true"
+                  },
+                  "Tue": {
+                    ".validate": "newData.val() === true"
+                  },
+                  "Wed": {
+                    ".validate": "newData.val() === true"
+                  },
+                  "Thu": {
+                    ".validate": "newData.val() === true"
+                  },
+                  "Fri": {
+                    ".validate": "newData.val() === true"
+                  },
+                  "Sat": {
+                    ".validate": "newData.val() === true"
+                  },
+                  "Sun": {
+                    ".validate": "newData.val() === true"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                },
+                "weekend": {
+                  "Sat": {
+                    ".validate": "newData.hasChildren(['start', 'end']) && newData.child('start').val() < newData.child('end').val()",
+                    "start": {
+                      ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+                    },
+                    "end": {
+                      ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  },
+                  "Sun": {
+                    ".validate": "newData.hasChildren(['start', 'end']) && newData.child('start').val() < newData.child('end').val()",
+                    "start": {
+                      ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+                    },
+                    "end": {
+                      ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
                 }
               },
               "board": {

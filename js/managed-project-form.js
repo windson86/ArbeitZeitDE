@@ -20,6 +20,12 @@
         return results;
     }
 
+    const weekdayKeys = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+    const weekendKeys = ["Sat", "Sun"];
+    const dayKeys = [...weekdayKeys, ...weekendKeys];
+    window.managedScheduleDays = value => value?.enabled ? dayKeys.filter(day =>
+        value.workDays ? value.workDays[day] === true : weekdayKeys.includes(day)) : [];
+
     const breakSlots = ["Morning", "Midday", "Afternoon"];
     const maxExtraBreaks = 8;
     const extraBreakKeys = Array.from({ length: maxExtraBreaks }, (_, index) => "Extra" + (index + 1));
@@ -42,6 +48,20 @@
         times.className = "managed-project-fields managed-schedule-times";
         fieldset.append(label("legend", editing ? "managedSchedule" : "managedScheduleOptional"), toggle, times);
 
+        const dayPicker = document.createElement("fieldset");
+        dayPicker.className = "managed-project-cooperation managed-schedule-days";
+        dayPicker.append(label("legend", "managedScheduleDays"));
+        const selected = Object.fromEntries(dayKeys.map(day => {
+            const box = document.createElement("input");
+            box.type = "checkbox";
+            box.checked = initial?.workDays ? initial.workDays[day] === true : weekdayKeys.includes(day);
+            const caption = document.createElement("label");
+            caption.append(box, label("span", "managedScheduleDay" + day));
+            dayPicker.append(caption);
+            return [day, box];
+        }));
+        times.append(dayPicker);
+        const wrappers = new Map();
         function time(container, key, value) {
             const wrapper = document.createElement("label");
             const input = document.createElement("input");
@@ -49,6 +69,7 @@
             input.value = value || "";
             wrapper.append(label("span", key), input);
             container.append(wrapper);
+            wrappers.set(input, wrapper);
             return input;
         }
 
@@ -100,6 +121,16 @@
             initial && slot === "Midday" ? undefined : defaults[index]));
         for (const period of window.managedScheduleExtraBreaks(initial)) extras.push(breakRow(null, period, null, true));
         times.append(add);
+        const weekends = Object.fromEntries(weekendKeys.map(day => {
+            const group = document.createElement("fieldset");
+            group.className = "managed-project-cooperation";
+            group.append(label("legend", "managedScheduleDay" + day));
+            const start = time(group, "managedScheduleWorkStart", initial?.weekend?.[day]?.start);
+            const end = time(group, "managedScheduleWorkEnd", initial?.weekend?.[day]?.end);
+            times.append(group);
+            return [day, { group, start, end }];
+        }));
+        const hasWeekday = () => weekdayKeys.some(day => selected[day].checked);
         add.addEventListener("click", () => {
             if (extras.length >= maxExtraBreaks) return;
             const row = breakRow(null, null, null, true);
@@ -110,23 +141,39 @@
 
         function sync() {
             times.hidden = !enabled.checked;
-            workStart.disabled = workEnd.disabled = !enabled.checked;
-            workStart.setCustomValidity("");
-            workEnd.setCustomValidity("");
-            for (const { start, end, active, remove } of [...breaks, ...extras]) {
-                if (active) active.disabled = !enabled.checked;
-                if (remove) remove.disabled = !enabled.checked;
-                start.disabled = end.disabled = !enabled.checked || active?.checked === false;
+            const weekdaysActive = enabled.checked && hasWeekday();
+            for (const box of Object.values(selected)) {
+                box.disabled = !enabled.checked;
+                box.setCustomValidity("");
+            }
+            workStart.disabled = workEnd.disabled = !weekdaysActive;
+            wrappers.get(workStart).hidden = wrappers.get(workEnd).hidden = !weekdaysActive;
+            for (const [day, { group, start, end }] of Object.entries(weekends)) {
+                group.hidden = start.disabled = end.disabled = !enabled.checked || !selected[day].checked;
                 start.setCustomValidity("");
                 end.setCustomValidity("");
             }
-            add.disabled = !enabled.checked || extras.length >= maxExtraBreaks;
+            workStart.setCustomValidity("");
+            workEnd.setCustomValidity("");
+            for (const { start, end, active, remove } of [...breaks, ...extras]) {
+                const group = wrappers.get(start).parentElement;
+                if (group) group.hidden = !weekdaysActive;
+                if (active) active.disabled = !weekdaysActive;
+                if (remove) remove.disabled = !weekdaysActive;
+                start.disabled = end.disabled = !weekdaysActive || active?.checked === false;
+                start.setCustomValidity("");
+                end.setCustomValidity("");
+            }
+            add.hidden = !weekdaysActive;
+            add.disabled = !weekdaysActive || extras.length >= maxExtraBreaks;
         }
         sync();
         fieldset.addEventListener("input", sync);
         function snapshot() {
             return {
                 enabled: enabled.checked, workStart: workStart.value, workEnd: workEnd.value,
+                workDays: Object.fromEntries(dayKeys.filter(day => selected[day].checked).map(day => [day, true])),
+                weekend: Object.fromEntries(weekendKeys.map(day => [day, {start: weekends[day].start.value, end: weekends[day].end.value}])),
                 breaks: Object.fromEntries([...breaks, ...extras].map(({ slot, start, end, active }, index) =>
                     [slot || extraBreakKeys[index - breakSlots.length], {
                         start: start.value, end: end.value, ...(active ? { active: active.checked } : {})
@@ -135,16 +182,30 @@
         }
         function read() {
             if (!enabled.checked) return { enabled: false };
-            const error = input => {
-                input.setCustomValidity(t("managedScheduleInvalid"));
+            const error = (input, message = "managedScheduleInvalid") => {
+                input.setCustomValidity(t(message));
                 input.reportValidity();
                 return null;
             };
+            const days = dayKeys.filter(day => selected[day].checked);
+            if (!days.length) return error(selected.Mon, "managedScheduleChooseDay");
+            const schedule = { enabled: true };
+            if (days.join(",") !== weekdayKeys.join(",")) {
+                schedule.workDays = Object.fromEntries(days.map(day => [day, true]));
+            }
+            for (const day of weekendKeys.filter(day => selected[day].checked)) {
+                const { start, end } = weekends[day];
+                if (!timeFormat.test(start.value)) return error(start);
+                if (!timeFormat.test(end.value) || end.value <= start.value) return error(end);
+                schedule.weekend ??= {};
+                schedule.weekend[day] = { start: start.value, end: end.value };
+            }
+            if (!hasWeekday()) return schedule;
             const startOfWork = workStart.value;
             const endOfWork = workEnd.value;
             if (!timeFormat.test(startOfWork)) return error(workStart);
             if (!timeFormat.test(endOfWork) || endOfWork <= startOfWork) return error(workEnd);
-            const schedule = { enabled: true, workStart: startOfWork, workEnd: endOfWork };
+            Object.assign(schedule, {workStart: startOfWork, workEnd: endOfWork});
             const activeExtras = [];
             let previousEnd = startOfWork;
             for (const { slot, start, end, active } of [...breaks, ...extras]) {
