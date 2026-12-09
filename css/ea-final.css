@@ -770,6 +770,19 @@ summary:focus-visible {
     margin: 0;
 }
 
+.managed-schedule-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+}
+.managed-schedule-days label {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+}
+.managed-schedule-times [hidden] {
+    display: none !important;
+}
 .managed-schedule-times[hidden] {
     display: none;
 }

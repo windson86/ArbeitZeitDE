@@ -880,7 +880,12 @@
                 ["managedProjectWorkers", project.requiredWorkers],
                 ["managedProjectHours", project.weeklyHours],
                 ["managedProjectCooperation", Object.keys(project.cooperation || {}).map(mode => t(`managedProjectMode_${mode}`)).join(", ")],
-                ["managedSchedule", schedule ? `${schedule.workStart} – ${schedule.workEnd}` : ""],
+                ["managedScheduleDays", (window.managedScheduleDays?.(schedule) || []).map(day => t("managedScheduleDay" + day)).join(", ")],
+                ...["Sat", "Sun"].map(day => {
+                    const period = schedule?.weekend?.[day];
+                    return ["managedScheduleDay" + day, period ? period.start + " - " + period.end : ""];
+                }),
+                ["managedScheduleWeekdayHours", schedule?.workStart && schedule?.workEnd ? `${schedule.workStart} – ${schedule.workEnd}` : ""],
                 ...["Morning", "Midday", "Afternoon"].map(slot => {
                     const period = schedule?.breaks?.[slot];
                     return [`managedSchedule${slot}`, period ? `${period.start} – ${period.end}` : ""];
@@ -959,7 +964,7 @@
             }
             if (canCreateProjects() || (window.demoCompanySession?.companyId === companyId &&
                 ["voditelj", "supervizor"].includes(window.currentUserRole))) {
-                const editSchedule = localizeText(node("button"), "managedSchedule");
+                const editSchedule = localizeText(node("button"), "managedScheduleEdit");
                 editSchedule.type = "button";
                 editSchedule.className = "demo-project-button";
                 editSchedule.addEventListener("click", () => {
