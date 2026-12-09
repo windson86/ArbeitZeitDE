@@ -183,7 +183,7 @@ test('STOP correction accepts a same-project interval and rejects changing a for
 
 test('web report permission is separate from project approval scope',async()=>{
     const f=fixture();
-    assert.deepEqual(await f.call('stranger','report'),{overrides:[]});
+    assert.deepEqual(await f.call('stranger','report'),{overrides:[],canEditDirectly:false});
     await assert.rejects(f.call('stranger','get'),{code:'permission-denied'});
     await assert.rejects(f.call('a','report'),{code:'permission-denied'});
     await assert.rejects(f.call('foreign','report'),{code:'permission-denied'});
@@ -251,4 +251,81 @@ test('direct pathway stays unavailable with a foreman, open shift, or pending co
     await g.act('sup','approveCorrection',{correctionId:pending.corrections[0].id});
     assert.ok((await g.call('m','get')).groups[0].canDirectApprove);
     assert.equal((await g.call('m','report')).overrides[0].time,'07:00');
+});
+
+test("paid lunch is included in approval totals without hiding the pause",async()=>{
+ const f=fixture();
+ const path="managedCompanies/demo/worktime/w/2026-11/"+MON+"/mobileEvents/pause";
+ f.set(path,{...f.get(path),pauseKind:"paidLunch"});
+ let v=await f.call("a","get");
+ let day=v.groups[0].workers.find(w=>w.id==="w").days[0];
+ assert.equal(day.netMs/60000,327); assert.equal(day.pauseMs/60000,30);
+ await f.act("a","submit",{groupId:"a"});
+ f.set(path,{...f.get(path),pauseKind:"cigarette"});
+ v=await f.call("a","get"); assert.equal(v.groups[0].status,"stale");
+});
+
+test('higher roles can save a scoped correction directly, preserving raw time and audit',async()=>{
+    const f=fixture();
+    const update={groupId:'a',employeeId:'w',day:MON,eventId:'start',source:'mobileEvents',
+        toTimestamp:at(MON,'07:00'),reason:'Site verification'};
+    assert.equal((await f.call('director','report')).canEditDirectly,true);
+    assert.equal((await f.call('stranger','report')).canEditDirectly,false);
+    await assert.rejects(f.act('m','saveCorrection',update),{code:'permission-denied'});
+    await assert.rejects(f.act('a','saveCorrection',update),{code:'permission-denied'});
+    await assert.rejects(f.act('foreign','saveCorrection',update),{code:'permission-denied'});
+    await assert.rejects(f.act('sup','saveCorrection',{...update,toTimestamp:at(MON,'10:00')}),{code:'invalid-argument'});
+    f.set('managedCompanies/demo/accessPolicy/supervizor/approveHours',false);
+    assert.equal((await f.call('sup','report')).canEditDirectly,false);
+    await assert.rejects(f.act('sup','saveCorrection',update),{code:'permission-denied'});
+    const first=await f.act('director','saveCorrection',update);
+    assert.equal(first.corrections[0].status,'approved');
+    assert.equal((await f.call('m','report')).overrides[0].time,'07:00');
+    await f.act('director','saveCorrection',{...update,toTimestamp:at(MON,'07:10')});
+    assert.equal((await f.call('m','report')).overrides[0].time,'07:10');
+    assert.equal(Object.values(f.state().corrections).filter(x=>x.status==='superseded').length,1);
+    assert.equal(f.get('managedCompanies/demo/worktime/w/2026-11/'+MON+'/mobileEvents/start').time,'07:33');
+    assert.equal(Object.values(f.state().audit)[0].action,'saveCorrection');
+    assert.ok(f.writes.every(path=>path.startsWith('projectTimeApprovalState/')));
+});
+
+test('employee notes are private, dated and independent of month/project',async()=>{
+    const f=fixture(), key={employeeId:'w'};
+    f.set('managedCompanies/demo/employees/mod',{accessRoleId:'moderator',displayName:'Moderator'});
+    f.set('companyAccess/uid_stranger',{companyId:'demo',employeeId:'mod',role:'moderator'});
+    assert.deepEqual((await f.call('director','listWorkerNotes',key)).notes,[]);
+    const written=await f.call('stranger','addWorkerNote',{...key,kind:'praise',text:'Good handover'});
+    assert.deepEqual(written.notes,[{text:'Good handover',kind:'praise',author:'Moderator',at:at(SAT,'20:00')}]);
+    assert.deepEqual((await f.call('director','listWorkerNotes',{...key,month:'2026-12',projectId:'hidden'})).notes,written.notes);
+    for(const user of ['m','sup','foreign','a']) {
+        await assert.rejects(f.call(user,'listWorkerNotes',key),{code:'permission-denied'});
+        await assert.rejects(f.call(user,'addWorkerNote',{...key,kind:'note',text:'Private'}),{code:'permission-denied'});
+    }
+    await assert.rejects(f.call('director','addWorkerNote',{...key,kind:'advance',text:'100 EUR'}),{code:'invalid-argument'});
+    await assert.rejects(f.call('director','addWorkerNote',{...key,kind:'note',text:'   '}),{code:'invalid-argument'});
+    assert.deepEqual(f.writes,['workerPrivateNotes/demo/w']);
+});
+
+test('advances are company-wide by worker/month and unavailable to all other roles',async()=>{
+    const f=fixture(), key={employeeId:'w',month:'2026-11'};
+    f.set('managedCompanies/demo/employees/mod',{accessRoleId:'moderator',displayName:'Moderator'});
+    f.set('companyAccess/uid_stranger',{companyId:'demo',employeeId:'mod',role:'moderator'});
+    f.set('companyPlatformAdmins/uid_b',true);
+    f.set('employeeCredentials/uid_b',null);
+    const entry={...key,amountCents:12550,operationId:'00000000-0000-4000-8000-000000000001'};
+    assert.deepEqual(await f.call('director','listWorkerAdvances',key),{advances:[],totalCents:0});
+    assert.equal((await f.call('stranger','addWorkerAdvance',entry)).totalCents,12550);
+    assert.equal((await f.call('stranger','addWorkerAdvance',entry)).totalCents,12550);
+    const view=await f.call('director','listWorkerAdvances',{...key,projectId:'hidden'});
+    assert.deepEqual(view.advances,[{amountCents:12550,at:at(SAT,'20:00'),author:'Moderator'}]);
+    assert.deepEqual(await f.call('director','listWorkerAdvances',{...key,month:'2026-12'}),{advances:[],totalCents:0});
+    for(const user of ['m','sup','a','b','foreign']){
+        await assert.rejects(f.call(user,'listWorkerAdvances',key),{code:'permission-denied'});
+        await assert.rejects(f.call(user,'addWorkerAdvance',entry),{code:'permission-denied'});
+    }
+    await assert.rejects(f.call('director','addWorkerAdvance',{...entry,amountCents:0}),{code:'invalid-argument'});
+    await assert.rejects(f.call('director','addWorkerAdvance',{...entry,amountCents:1.5}),{code:'invalid-argument'});
+    assert.deepEqual((await f.call('director','listWorkerNotes',key)).notes,[]);
+    assert(!JSON.stringify(await f.call('director','report')).includes('12550'));
+    assert(f.writes.every(path=>path==='workerMonthlyAdvances/demo/w/2026-11'));
 });

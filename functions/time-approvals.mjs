@@ -130,7 +130,7 @@ function dayEvents(raw) {
         const rawTime = hm(event.time) ? event.time : typeof event.dateTime === 'string' &&
             hm(event.dateTime.slice(-5)) ? event.dateTime.slice(-5) : null;
         events.push({ id: key, source, type: event.type, timestamp: event.timestamp, originalTimestamp: event.timestamp,
-            projectId: eventProject(event), time: rawTime });
+            projectId: eventProject(event), time: rawTime, pauseKind: event.pauseKind });
     }
     return events.sort(order);
 }
@@ -154,7 +154,10 @@ function tracking(events, projectId) {
         if(!['START','ENDE_PAUSE','PAUSE','REISE_START'].includes(a.type)) continue;
         matched.add(a); matched.add(b);
         if(a.type==='START' || a.type==='ENDE_PAUSE')netMs+=b.timestamp-a.timestamp;
-        if(a.type==='PAUSE')pauseMs+=b.timestamp-a.timestamp;
+        if(a.type==='PAUSE') {
+            pauseMs+=b.timestamp-a.timestamp;
+            if(a.pauseKind==='paidLunch')netMs+=b.timestamp-a.timestamp;
+        }
     }
     for (const event of events) if (event.projectId===projectId) matched.add(event);
     const last=events.at(-1);
@@ -195,13 +198,15 @@ function materialize({ scope, schedules, state, days, projectId, actor, policy, 
                 events:byDay ? [...byDay].flatMap(([day,data])=>[...data.matched].filter(event =>
                     (event.projectId === projectId || event.type === 'STOP') && typesForCorrection.has(event.type))
                     .map(event=>({day,id:event.id,source:event.source,type:event.type,time:event.time,timestamp:event.timestamp,
-                        originalTimestamp:event.originalTimestamp,projectId:event.projectId}))) : [],
+                        originalTimestamp:event.originalTimestamp,projectId:event.projectId,
+                        ...(event.pauseKind === "paidLunch" ? {pauseKind:event.pauseKind} : {})}))) : [],
                 days: byDay ? [...byDay].map(([day, value])=>({day, netMs:value.netMs, pauseMs:value.pauseMs, open:value.open})) : []
             };
         });
         // Include neighboring raw event boundaries too; edits affecting interval endpoints invalidate stale approvals.
         const fingerprints = group.members.map(workerId=>[workerId,[...(byWorker.get(workerId) || new Map())]
-            .map(([day,v])=>[day,[...v.matched].sort(order).map(e=>[e.id,e.source,e.type,e.timestamp,e.projectId,e.time])])]);
+            .map(([day,v])=>[day,[...v.matched].sort(order).map(e=>[e.id,e.source,e.type,e.timestamp,e.projectId,e.time,
+                ...(e.pauseKind === "paidLunch" ? [e.pauseKind] : [])])])]);
         const corrections = Object.values(state.corrections || {})
             .filter(value=>value.groupId===group.id && value.status==='approved').map(value=>value.id).sort();
         const fingerprint = digest(group.direct ? ['direct',scope.manager,scope.supervisor,fingerprints,corrections] :
@@ -229,6 +234,7 @@ function materialize({ scope, schedules, state, days, projectId, actor, policy, 
             canDirectSubmit:Boolean(canDirectSubmit),canDirectApprove:Boolean(canDirectApprove),
             canDirectReview:Boolean(canDirectReview),status,workers,fingerprint,
             pending,open,hasWork,hasRecords,canSubmit:Boolean(canSubmit),canReview:Boolean(canReview),canRequest,
+            canEditDirectly:higher(actor.role) && policy?.approveHours!==false,
             note:current?.note||'',submittedAt:current?.submittedAt||null,reviewedAt:current?.reviewedAt||null };
     });
     const finalFingerprint = digest([scope.manager,scope.supervisor,ungroupedCount,groupStates.map(g=>[
@@ -246,8 +252,8 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
     const read=async p=>(await db.ref(p).get()).val();
     const {action, companyId, projectId, weekStart} = data || {};
     const validActions=['projects','get','report','submit','approve','return','finalize',
-        'requestCorrection','approveCorrection','returnCorrection',
-        'directSubmit','directApprove','directAccept','directReturn'];
+        'requestCorrection','saveCorrection','approveCorrection','returnCorrection',
+        'directSubmit','directApprove','directAccept','directReturn','listWorkerNotes','addWorkerNote','listWorkerAdvances','addWorkerAdvance'];
     check(validActions.includes(action) && id(companyId),bad);
     const actor=await getActor(read,token,companyId);
     const root='managedCompanies/'+companyId;
@@ -267,10 +273,59 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
                 id:key,name:displayName({displayName:own(patches,key)?.details?.name || project.name},key)
             })).sort((a,b)=>a.name.localeCompare(b.name))};
     }
+    if (action==='listWorkerAdvances' || action==='addWorkerAdvance') {
+        check(actor.web && ['direktor','moderator'].includes(actor.role));
+        const {employeeId,month}=data;
+        check(id(employeeId) && typeof month==='string' && /^20\d\d-(0[1-9]|1[0-2])$/.test(month),bad);
+        check(activeEmployee(employees,archive,employeeId));
+        // Company-wide per employee/month; deliberately outside all client-readable and reporting paths.
+        const ref=db.ref('workerMonthlyAdvances/'+companyId+'/'+employeeId+'/'+month);
+        function presentAdvances(value) {
+            const advances=Object.values(value || {}).map(({amountCents,at,author})=>({amountCents,at,author}))
+                .sort((a,b)=>b.at-a.at);
+            return {advances,totalCents:advances.reduce((total,row)=>total+row.amountCents,0)};
+        }
+        if(action==='listWorkerAdvances')return presentAdvances((await ref.get()).val());
+        const {amountCents,operationId}=data;
+        check(Number.isSafeInteger(amountCents) && amountCents>0 && amountCents<=99999999 &&
+            typeof operationId==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(operationId),bad);
+        const entryId=operationId.toLowerCase();
+        const author=displayName(own(employees,actor.employeeId),actor.role);
+        const record={amountCents,at:now(),author,authorUid:actor.uid};
+        const saved=await ref.transaction(current=>{
+            const existing=own(current,entryId);
+            if(existing)return existing.authorUid===actor.uid && existing.amountCents===amountCents ? current : undefined;
+            if(Object.keys(current || {}).length>=50)return;
+            return {...current,[entryId]:record};
+        },undefined,false);
+        check(saved.committed,stale,'worker-advance-conflict');
+        return presentAdvances(saved.snapshot.val());
+    }
+    if (action==='listWorkerNotes' || action==='addWorkerNote') {
+        check(actor.web && ['direktor','moderator'].includes(actor.role));
+        const {employeeId}=data;
+        check(id(employeeId),bad);
+        check(activeEmployee(employees,archive,employeeId));
+        const ref=db.ref('workerPrivateNotes/'+companyId+'/'+employeeId);
+        const presentNotes = value => ({canAdd:true,notes:Object.values(value || {}).map(({kind,text,author,at})=>
+            ({kind,text,author,at})).sort((a,b)=>b.at-a.at)});
+        if(action==='listWorkerNotes') return presentNotes((await ref.get()).val());
+        check(['note','praise'].includes(data.kind),bad);
+        const text=noteText(data.text,true);
+        const entryId=generateId();
+        const author=displayName(own(employees,actor.employeeId),actor.role);
+        const record={kind:data.kind,text,at:now(),author,authorUid:actor.uid};
+        const saved=await ref.transaction(current=>{
+            if(Object.keys(current || {}).length>=50 || own(current,entryId))return;
+            return {...current,[entryId]:record};
+        },undefined,false);
+        check(saved.committed,stale,'worker-notes-limit');
+        return presentNotes(saved.snapshot.val());
+    }
     check(id(projectId),bad);
-    const days=daysOfWeek(weekStart);
     const [project,patch]=await Promise.all([read(root+'/projects/'+projectId),read(root+'/edits/projects/'+projectId)]);
     check(project);
+    const days=daysOfWeek(weekStart);
     const stateRef=db.ref('projectTimeApprovalState/'+companyId+'/'+projectId+'/'+weekStart);
     const before=(await stateRef.get()).val() || {};
     if(action==='report'){
@@ -282,7 +337,8 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
                 ? {employeeId:v.employeeId,day:v.day,eventId:v.eventId,
                 source:v.source,originalTimestamp:v.originalTimestamp,timestamp:v.toTimestamp,time:v.toTime} : null;
         }));
-        return {overrides:overrides.filter(Boolean)};
+        return {overrides:overrides.filter(Boolean),canEditDirectly:higher(actor.role) && policy?.approveHours!==false &&
+            visibleTo(actor,teamOf(project,patch,employees,archive))};
     }
     const scope=teamOf(project,patch,employees,archive);
     check(visibleTo(actor,scope));
@@ -366,8 +422,9 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
         check(live.canFinalize,stale,'project-not-ready');
         next.final={fingerprint:live.finalFingerprint,by:actor.uid,at:stamp};
         audit.groups=live.groupStates.filter(g=>g.hasRecords).map(g=>({id:g.id,fingerprint:g.fingerprint}));
-    }else if(action==='requestCorrection'){
-        check(group?.canRequest);
+    }else if(action==='requestCorrection' || action==='saveCorrection'){
+        const direct=action==='saveCorrection';
+        check(direct ? group?.canEditDirectly && visibleIds.has(group.id) : group?.canRequest);
         const {day,employeeId,eventId,source,toTimestamp}=data;
         const reason=noteText(data.reason,true);
         check(days.includes(day) && id(employeeId) && id(eventId) && sources.includes(source) &&
@@ -379,10 +436,15 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
         check(!Object.values(next.corrections).some(v=>v.employeeId===employeeId && v.day===day &&
             v.eventId===eventId && v.source===source && v.status==='pending'),stale,'correction-pending');
         const toTime=validCorrection(live,employeeId,day,event,toTimestamp,stamp,projectId);
-        next.corrections[auditId]={ id:auditId,groupId,employeeId,day,eventId,source,type:event.type,status:'pending',
+        if (direct) for (const other of Object.values(next.corrections)){
+            if(other.status==='approved' && other.employeeId===employeeId && other.day===day &&
+                other.eventId===eventId && other.source===source)other.status='superseded';
+        }
+        next.corrections[auditId]={ id:auditId,groupId,employeeId,day,eventId,source,type:event.type,status:direct?'approved':'pending',
             fromTimestamp:event.timestamp,toTimestamp,originalTimestamp:event.originalTimestamp,sourceProjectId:event.projectId,
             fromTime:event.time,toTime,reason,
-            requestedBy:actor.uid,requestedRole:actor.role,requestedAt:stamp };
+            requestedBy:actor.uid,requestedRole:actor.role,requestedAt:stamp,
+            ...(direct ? {reviewedBy:actor.uid,reviewedAt:stamp} : {}) };
         Object.assign(audit,{groupId,correctionId:auditId});
     }else{
         check(id(data.correctionId),bad);

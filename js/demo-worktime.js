@@ -90,6 +90,7 @@
             const duration = end.timestamp - start.timestamp;
             if (!kind || duration <= 0) continue;
             totals[kind] += duration;
+            if (kind === "pause" && start.pauseKind === "paidLunch") totals.work += duration;
             const from = start.fromProjectId;
             intervals.push({ kind, from, projectId: start.projectId, start: start.time, end: end.time });
         }
@@ -535,9 +536,12 @@
             firstName.focus();
         }
 
-        function showEmployeeProfile(company, employeeId, confirmation, selectedProjectId = "") {
-            saveView({ detail: "employee", entityId: employeeId });
+        function showEmployeeProfile(company, employeeId, confirmation, selectedProjectId = "", modal) {
+            const output=modal?.target || results;
+            const leave=()=>modal?.close();
+            if (!modal) saveView({ detail: "employee", entityId: employeeId });
             const employee = company.employees[employeeId];
+            if (!employee) return;
             const supervisorId = employee.foremanEmployeeId || employee.managerEmployeeId;
             const supervisor = company.employees[supervisorId]?.displayName || "—";
             const back = node("button", t("demoBackToEmployees"));
@@ -556,9 +560,11 @@
             for (const [label, value] of [
                 [t("demoEmployeeFirstName"), employee.firstName ?? givenName],
                 [t("demoEmployeeLastName"), (employee.lastName ?? familyName.join(" ")) || "—"],
-                [t("demoEmployeeBirthDate"), formattedBirthDate],
-                [t("demoEmployeeEmail"), employee.email || "—"],
-                [t("demoEmployeeGender"), genderLabels[employee.gender] ? t(genderLabels[employee.gender]) : "—"],
+                ...(["direktor","moderator"].includes(window.currentUserRole) ? [
+                    [t("demoEmployeeBirthDate"), formattedBirthDate],
+                    [t("demoEmployeeEmail"), employee.email || "-"],
+                    [t("demoEmployeeGender"), genderLabels[employee.gender] ? t(genderLabels[employee.gender]) : "-"]
+                ] : []),
                 [t("demoEmployeeCompany"), company.name],
                 [t("demoEmployeePosition"), employee.position || "—"],
                 [t("employeeCompanyRole"), t(`demoRole_${employee.accessRoleId}`)],
@@ -581,6 +587,7 @@
                     button.type = "button";
                     button.className = "demo-project-button";
                     button.addEventListener("click", () => {
+                        leave();
                         viewPick.value = "projects";
                         showView();
                         showProject(company, id);
@@ -595,19 +602,19 @@
                     if (recorded.has(id)) status.push(t("employeeProjectTimeRecorded"));
                     return [button, project.location?.city || "-", activities.join(", ") || "-", status.join(" · ")];
                 });
-            results.replaceChildren(back, title, details);
+            output.replaceChildren(...(modal ? [] : [back]),title,details);
             if (confirmation) {
                 const status = node("p", confirmation);
                 status.setAttribute("role", "status");
-                results.appendChild(status);
+                output.appendChild(status);
             }
             const edit = node("button", t("demoEditEmployee"));
             edit.type = "button";
             edit.className = "demo-project-button";
-            edit.addEventListener("click", () => editEmployeeProfile(company, employeeId));
+            edit.addEventListener("click", () => {leave();viewPick.value="employees";syncViewHeading(viewPick.value);editEmployeeProfile(company, employeeId);});
             if ((managedDirectory || window.demoCompanySession?.companyId)
                 ? (canManageEmployee(companyPick.value) && (window.currentUserRole !== "moderator" ||
-                    window.employeeRoleOptions?.().includes(employee.accessRoleId))) : canEditDemo()) results.appendChild(edit);
+                    window.employeeRoleOptions?.().includes(employee.accessRoleId))) : canEditDemo()) output.appendChild(edit);
             const actorRole=window.currentUserRole;
             if (employee.accessRoleId==="radnik" && company.employeeArchive?.[employeeId]!==true &&
                 (actorRole==="programer" || (window.demoCompanySession?.companyId===companyPick.value &&
@@ -641,18 +648,18 @@
                         const result=await window.changeWorkerOccupation({companyId,employeeId,position:input.value});
                         if (uid!==window.currentUser?.uid) return;
                         employee.position=result.position;
-                        if (results.contains(editor)) showEmployeeProfile(company,employeeId,t("workerOccupationSaved"),selectedProjectId);
+                        if (output.contains(editor)) showEmployeeProfile(company,employeeId,t("workerOccupationSaved"),selectedProjectId,modal);
                     }catch(error){jobStatus.textContent=t(error.message==="permission-denied"?"projectReportApprovalDenied":"managedProjectEditError");}
                     finally{save.disabled=false;}
                 });
-                results.append(changeJob,editor);
+                output.append(changeJob,editor);
             }
             if (employee.email && employee.googleLogin === false && window.canResetEmployeePassword?.(employee.accessRoleId) && company.employeeArchive?.[employeeId] !== true) {
                 const reset = localizeText(node("button"), "credentialResetTitle");
                 reset.type = "button";
                 reset.className = "demo-project-button";
-                reset.addEventListener("click", () => window.openEmployeePasswordReset(companyPick.value, employeeId, employee.email));
-                results.appendChild(reset);
+                reset.addEventListener("click", () => {leave();window.openEmployeePasswordReset(companyPick.value, employeeId, employee.email);});
+                output.appendChild(reset);
             }
             if (canEditDemo() && (managedDirectory || window.demoCompanySession?.companyId) &&
                 (window.currentUserRole === "programer" || !["direktor", "admin"].includes(employee.accessRoleId))) {
@@ -669,7 +676,7 @@
                         company.employeeArchive ??= {};
                         company.employeeArchive[employeeId] = saved;
                         for (const project of Object.values(company.projects)) window.invalidateDemoProjectBoard(project);
-                        if (results.contains(archive)) showEmployeeProfile(company, employeeId);
+                        if (output.contains(archive)) showEmployeeProfile(company, employeeId,undefined,selectedProjectId,modal);
                     } catch (error) {
                         localizeText(archiveStatus, "employeeSaveError");
                         console.error("Archive employee:", error);
@@ -677,8 +684,8 @@
                         archive.disabled = false;
                     }
                 });
-                if (archived) results.append(localizeText(node("p"), "employeeArchived"));
-                results.append(archive, archiveStatus);
+                if (archived) output.append(localizeText(node("p"), "employeeArchived"));
+                output.append(archive, archiveStatus);
             }
 
             if (recorded.size) {
@@ -686,15 +693,16 @@
                 times.type = "button";
                 times.className = "demo-project-button";
                 times.addEventListener("click", () => {
+                    leave();
                     viewPick.value = "hours";
                     projectPick.value = "";
                     employeePick.value = employeeId;
                     showView();
                 });
-                results.appendChild(times);
+                output.appendChild(times);
             }
 
-            results.appendChild(localizeText(node("h4"), "employeeProjectHistory"));
+            output.appendChild(localizeText(node("h4"), "employeeProjectHistory"));
             const companyProjects = Object.entries(company.projects)
                 .sort(([, a], [, b]) => a.name.localeCompare(b.name, language));
             if (companyProjects.length && canEditDemo() && company.employeeArchive?.[employeeId] !== true) {
@@ -736,15 +744,18 @@
                     window.invalidateDemoProjectBoard(project);
                     stage(`projects/${projectId}/inactiveEmployees/${employeeId}`, removing);
                     stageAssignmentHistory(company, projectId, [employeeId]);
+                    if(modal){leave();viewPick.value="employees";syncViewHeading(viewPick.value);}
                     showEmployeeProfile(company, employeeId,
                         t(removing ? "demoProjectMembershipRemoved" : "demoProjectMembershipAdded"), projectId);
                 });
                 actions.appendChild(toggle);
-                results.appendChild(actions);
+                output.appendChild(actions);
             }
-            results.appendChild(projectRows.length
+            output.appendChild(projectRows.length
                 ? directoryTable([projectText, t("demoLocationLabel"), t("demoActivitiesLabel"), t("employeeProjectConnection")], projectRows)
                 : localizeText(node("p"), "employeeProjectHistoryEmpty"));
+            window.ProjectHoursUI?.appendWorkerPrivateSections(output,{companyId:companyPick.value,employeeId,
+                month:modal?.month || window.ProjectReportData.currentDay().slice(0,7),language});
             title.tabIndex = -1;
             title.focus();
         }
@@ -883,12 +894,15 @@
                 ["managedScheduleDays", (window.managedScheduleDays?.(schedule) || []).map(day => t("managedScheduleDay" + day)).join(", ")],
                 ...["Sat", "Sun"].map(day => {
                     const period = schedule?.weekend?.[day];
-                    return ["managedScheduleDay" + day, period ? period.start + " - " + period.end : ""];
+                    if (!period) return ["managedScheduleDay" + day, ""];
+                    const breaks = (window.managedScheduleExtraBreaks?.(period) || []).map(p => p.start + " – " + p.end);
+                    const note = breaks.length ? " (" + t("managedScheduleExtra") + ": " + breaks.join(", ") + ")" : "";
+                    return ["managedScheduleDay" + day, period.start + " – " + period.end + note];
                 }),
                 ["managedScheduleWeekdayHours", schedule?.workStart && schedule?.workEnd ? `${schedule.workStart} – ${schedule.workEnd}` : ""],
                 ...["Morning", "Midday", "Afternoon"].map(slot => {
                     const period = schedule?.breaks?.[slot];
-                    return [`managedSchedule${slot}`, period ? `${period.start} – ${period.end}` : ""];
+                    return [`managedSchedule${slot}`, period ? `${period.start} – ${period.end}${slot === "Midday" && period.paid === true ? " (" + t("managedSchedulePaid") + ")" : ""}` : ""];
                 }),
                 ...(window.managedScheduleExtraBreaks?.(schedule) || []).map(period =>
                     ["managedScheduleExtra", `${period.start} - ${period.end}`])
@@ -985,7 +999,8 @@
                 scopedTeam.addEventListener("click",()=>renderDelegatedTeam(companyId,company,projectId,project,content));
                 results.appendChild(scopedTeam);
             }
-            if (window.ProjectHoursUI) results.append(window.ProjectHoursUI.reportControls({companyId,company,projectId,project}));
+            if (window.ProjectHoursUI) results.append(window.ProjectHoursUI.reportControls({companyId,company,projectId,project,
+                renderEmployeeProfile:(employeeId,target,close,month)=>showEmployeeProfile(company,employeeId,undefined,projectId,{target,close,month})}));
             results.appendChild(content);
             title.tabIndex = -1;
             title.focus();

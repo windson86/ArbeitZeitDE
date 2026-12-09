@@ -2086,6 +2086,54 @@ dialog.werkregie-notice h2 {
 .project-week-table tfoot th, .project-week-table tfoot td { font-weight: 700; }
 .project-week-table tbody tr:nth-child(even) { background: #f7f9fc; }
 .project-week-session { display: block; font-size: .83em; color: #43536b; }
+.project-month-table {
+    --month-worker-width: clamp(8rem, 27vw, 11rem);
+    border-collapse: separate; border-spacing: 0; width: max-content; min-width: max-content;
+}
+.project-month-table th, .project-month-table td { min-width: 46px; padding: 6px 8px; }
+.project-month-table tr > th:first-child {
+    box-sizing: border-box;
+    width: var(--month-worker-width);
+    min-width: var(--month-worker-width); max-width: var(--month-worker-width);
+    white-space: normal; overflow-wrap: anywhere;
+    position: sticky; left: 0; z-index: 2; background: #fff;
+    border-right: 1px solid #d6e0ed;
+}
+.project-month-table thead th:first-child { background: #eaf0f8; }
+.project-month-table tbody tr:nth-child(even) th:first-child { background: #f7f9fc; }
+.project-month-table .project-month-total {
+    position: sticky; left: var(--month-worker-width); z-index: 1;
+    background: #eef4fc; font-weight: 700;
+    border-right: 1px solid #d6e0ed; box-shadow: 2px 0 3px #10233d12;
+}
+.project-month-table thead .project-month-total { background: #e4edf9; }
+.project-month-table tbody tr:nth-child(even) .project-month-total { background: #e8f0fb; }
+.project-month-table .project-month-weekend { background: #e9f1fb75; }
+.project-week-table .project-day-edit-cell { padding: 0; }
+.project-day-edit {
+    display: block; width: 100%; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent;
+    color: #17528c; cursor: pointer; font: inherit; text-decoration: none;
+}
+.project-day-edit:hover, .project-day-edit:focus-visible { background: #dceafb; }
+.project-worker-open {
+    border: 0; border-radius: 4px; background: transparent; padding: 2px 3px;
+    font: inherit; color: #17528c; cursor: pointer; text-align: left;
+    text-decoration: none; overflow-wrap: anywhere;
+}
+.project-worker-open:hover, .project-worker-open:focus-visible { background: #dceafb; }
+.project-worker-notes { list-style: none; padding: 0; }
+.project-worker-notes li { background: #eef4fc; margin: 0 0 8px; padding: 10px 12px; border-radius: 8px; }
+.project-worker-notes p { margin: 5px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.project-worker-note-form { display: grid; gap: 8px; margin: 12px 0; justify-items: start; }
+.project-worker-note-form label { display: grid; gap: 4px; width: 100%; }
+.project-worker-note-form textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.project-worker-advances { margin: 16px 0; padding: 10px 12px; border: 1px solid #d6e0ed; border-radius: 8px; }
+.project-worker-advances h3 { margin: 0 0 8px; }
+.project-hours-dialog.project-worker-card { width: min(1120px, calc(100vw - 24px)); }
+.project-worker-private-notes { margin: 16px 0; }
+.project-worker-card .demo-employee-details { margin-bottom: 12px; }
+.project-worker-card .demo-employee-details dd { overflow-wrap: anywhere; }
+.project-worker-note-form[hidden] { display: none; }
 
 .account-context { flex-wrap: wrap; }
 .account-name { color: var(--text, #162033); font-weight: 700; }

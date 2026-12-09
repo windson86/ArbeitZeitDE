@@ -2,6 +2,9 @@
 (() => {
     "use strict";
     const eligible = new Set(["grupovodja","voditelj","supervizor","moderator","direktor","admin","programer"]);
+    const privateWorkerRoles = new Set(["direktor","moderator"]);
+    const correctionRoles = new Set(["grupovodja","voditelj"]);
+    const directEditRoles = new Set(["supervizor","moderator","direktor","admin","programer"]);
     const pilotCompany = "demo_firma_4";
     const approvalEnabled = companyId => Boolean(companyId && (window.WERKREGIE_LOCAL_HOURS || companyId === pilotCompany));
     const approvalUrl = window.WERKREGIE_LOCAL_HOURS
@@ -45,7 +48,15 @@
     }
 
     function weekDate(day) { return new Date(day + "T00:00:00Z"); }
-    function renderWeekPreview(preview, model, language) {
+    function editableDayCell(cell,row,day,dateFormat,editDay,...content) {
+        if(!editDay){cell.append(...content);return;}
+        cell.classList.add("project-day-edit-cell");
+        const edit=el("button",undefined,"project-day-edit");
+        const label=[tx("EditDay"),row.name,dateFormat.format(weekDate(day)),formatMinutes(row.days[day].netMinutes)].join(" · ");
+        edit.type="button";edit.title=label;edit.setAttribute("aria-label",label);edit.append(...content);
+        edit.addEventListener("click",()=>editDay(row,day));cell.append(edit);
+    }
+    function renderWeekPreview(preview, model, language, openWorker,editDay) {
         const first = weekDate(model.days[0]), last = weekDate(model.days.at(-1));
         const thursday = weekDate(model.days[3]);
         const year = thursday.getUTCFullYear();
@@ -57,6 +68,7 @@
         const title = el("h5",caption);
         preview.replaceChildren(title);
         if (!model.rows.length) return;
+        if(editDay) preview.append(el("p",tx("EditDayHint"),"project-hours-status"));
         const scroll = el("div",undefined,"project-week-scroll");
         scroll.tabIndex = 0;
         scroll.setAttribute("role","region");
@@ -73,15 +85,16 @@
         const daily = Object.fromEntries(model.days.map(day=>[day,0]));
         for (const row of model.rows) {
             const tr = body.insertRow(), name = el("th",row.name);
-            name.scope="row"; tr.append(name);
+            name.scope="row";
+            const open=el("button",row.name,"project-worker-open");
+            open.type="button";open.addEventListener("click",()=>openWorker(row));
+            name.replaceChildren(open);tr.append(name);
             for (const day of model.days) {
                 const cell=tr.insertCell(), data=row.days[day];
                 if (!data) { cell.textContent="—"; continue; }
                 daily[day]+=data.netMinutes;
-                for (const session of data.sessions) {
-                    cell.append(el("span",session.start+"–"+session.end,"project-week-session"));
-                }
-                cell.append(el("strong",formatMinutes(data.netMinutes)));
+                const sessions=data.sessions.map(session=>el("span",session.start+"-"+session.end,"project-week-session"));
+                editableDayCell(cell,row,day,weekday,editDay,...sessions,el("strong",formatMinutes(data.netMinutes)));
             }
             tr.insertCell().textContent=formatMinutes(row.pauseMinutes);
             tr.insertCell().textContent=formatMinutes(row.netMinutes);
@@ -95,7 +108,51 @@
         scroll.append(table);
         preview.append(scroll);
     }
-    function reportControls({companyId,company,projectId}) {
+    function renderMonthPreview(preview, model, language, editDay, openWorker) {
+        const dateFormat = new Intl.DateTimeFormat(language, {day:"numeric",month:"numeric",timeZone:"UTC"});
+        const monthFormat = new Intl.DateTimeFormat(language, {month:"long",year:"numeric",timeZone:"UTC"});
+        const caption = tx("MonthPreview") + " · " + monthFormat.format(weekDate(model.days[0]));
+        preview.replaceChildren(el("h5",caption));
+        if (!model.rows.length) return;
+        if (editDay) preview.append(el("p",tx("EditDayHint"),"project-hours-status"));
+        const scroll = el("div",undefined,"project-week-scroll project-month-scroll");
+        scroll.tabIndex = 0;
+        scroll.setAttribute("role","region");
+        scroll.setAttribute("aria-label",caption);
+        const table = el("table",undefined,"project-week-table project-month-table");
+        table.setAttribute("aria-label",caption);
+        const head = table.createTHead().insertRow();
+        const worker=el("th",tx("Worker"));
+        worker.scope="col";
+        const total=el("th",tx("Total"),"project-month-total");
+        total.scope="col"; head.append(worker,total);
+        for (const day of model.days) {
+            const date = weekDate(day), header = el("th",dateFormat.format(date));
+            header.scope="col";
+            if (date.getUTCDay() % 6 === 0) header.className="project-month-weekend";
+            head.append(header);
+        }
+        const body = table.createTBody();
+        for (const row of model.rows) {
+            const tr = body.insertRow(), name = el("th",row.name);
+            name.scope="row";
+            const open=el("button",row.name,"project-worker-open");
+            open.type="button";open.addEventListener("click",()=>openWorker(row));
+            name.replaceChildren(open);tr.append(name);
+            const total=tr.insertCell();
+            total.className="project-month-total";
+            total.textContent=formatMinutes(row.netMinutes);
+            for (const day of model.days) {
+                const cell=tr.insertCell(), data=row.days[day];
+                if (weekDate(day).getUTCDay() % 6 === 0) cell.className="project-month-weekend";
+                if (!data) continue;
+                editableDayCell(cell,row,day,dateFormat,editDay,el("span",formatMinutes(data.netMinutes)));
+            }
+        }
+        scroll.append(table); preview.append(scroll);
+    }
+
+    function reportControls({companyId,company,projectId,renderEmployeeProfile}) {
         const block = el("section", undefined, "project-report-panel");
         block.append(el("h4", tx("Reports")));
         const form = el("form", undefined, "project-hours-controls");
@@ -125,7 +182,7 @@
         if (approvalEnabled(companyId) && eligible.has(window.currentUserRole)) {
             form.append(btn("Approvals", () => openApprovals({
                 companyId, projectId, day:kind.value==="week"?when.value:when.value+"-01",
-                onClose: () => { if (block.isConnected && kind.value==="week") void display(false); }
+                onClose: () => { if (block.isConnected) void display(false); }
             })));
         }
         block.append(form,status,preview);
@@ -136,10 +193,10 @@
             const language=window.currentLanguage || "de";
             const active=()=>run===sequence && uid===window.currentUser?.uid && role===window.currentUserRole && block.isConnected;
             preview.replaceChildren();
-            preview.hidden=!weekly || !allowed;
+            preview.hidden=!allowed;
             status.textContent="";
             generate.disabled=false;
-            if (!allowed || !uid || (!weekly && !download)) return;
+            if (!allowed || !uid) return;
             const days = window.ProjectReportData.periodDays(selectedKind,selectedValue);
             if (!days.length) {
                 status.textContent=tx("ApprovalInvalid");
@@ -157,12 +214,23 @@
                 const edits = snapshot.edits?.companies?.[companyId];
                 const currentProject = {...current.projects[projectId],...edits?.projects?.[projectId]?.details};
                 const weeks = [...new Set(days.map(window.ProjectReportData.monday))];
-                const overrides = approvalEnabled(companyId) ? (await Promise.all(weeks.map(weekStart =>
-                    request(companyId,"report",{projectId,weekStart})))).flatMap(o=>o.overrides || []) : [];
+                const reportWeeks = approvalEnabled(companyId) ? await Promise.all(weeks.map(weekStart =>
+                    request(companyId,"report",{projectId,weekStart}))) : [];
+                const overrides=reportWeeks.flatMap(o=>o.overrides || []);
                 if (!active()) return;
                 const model = window.ProjectReportData.build({kind:selectedKind,value:selectedValue,company:{...current,edits},
                     project:currentProject,projectId,overrides,language});
-                if (weekly) renderWeekPreview(preview,model,language);
+                const openWorker=row=>{if(active())void openWorkerCard({companyId,projectId,
+                    row,month:selectedValue.slice(0,7),language,isCurrent:active,renderEmployeeProfile});};
+                const canEdit=approvalEnabled(companyId) &&
+                    (correctionRoles.has(role) || directEditRoles.has(role) && reportWeeks.some(w=>w.canEditDirectly));
+                const editDay=canEdit || role==="programer"
+                    ? (row,day)=>{if(active())void openDayEdit({companyId,projectId,row,day,language,isCurrent:active,previewOnly:!canEdit,
+                        onSave:()=>{const left=preview.querySelector(".project-week-scroll")?.scrollLeft || 0;
+                            void display(false).then(()=>{const scroll=preview.querySelector(".project-week-scroll");if(scroll)scroll.scrollLeft=left;});
+                        }});} : null;
+                if (weekly) renderWeekPreview(preview,model,language,openWorker,editDay);
+                else renderMonthPreview(preview,model,language,editDay,openWorker);
                 if (download && model.rows.length) window.ProjectReportExport.download(model,language);
                 status.textContent = model.incomplete ? tx("Incomplete") :
                     !model.rows.length ? tx("NoWork") : download ? tx("Downloaded") : "";
@@ -188,6 +256,231 @@
     const stateLabel = value => tx(statuses[value] || "Draft");
     let activeDialog;
     function close() { activeDialog?.close(); }
+    function openWorkerCard({companyId,row,month,language,isCurrent,renderEmployeeProfile}) {
+        close();
+        const dialog=el("dialog",undefined,"project-hours-dialog project-worker-card");
+        activeDialog=dialog;
+        dialog.setAttribute("aria-label",tx("WorkerCard")+" · "+row.name);
+        const section=el("div");
+        const done=btn("Close",()=>dialog.close());
+        dialog.append(section,done);
+        dialog.addEventListener("close",()=>{if(activeDialog===dialog)activeDialog=null;dialog.remove();});
+        document.body.append(dialog);dialog.showModal();
+        const active=()=>dialog.open && isCurrent();
+        if (renderEmployeeProfile) renderEmployeeProfile(row.employeeId,section,()=>dialog.close(),month);
+        else {
+            section.append(el("h2",row.name));
+            appendWorkerPrivateSections(section,{companyId,employeeId:row.employeeId,month,language,isCurrent:active});
+        }
+    }
+
+    function appendWorkerPrivateSections(target,{companyId,employeeId,month,language,isCurrent=()=>true}) {
+        if(!privateWorkerRoles.has(window.currentUserRole) || !employeeId || !approvalEnabled(companyId))return;
+        const uid=window.currentUser?.uid, role=window.currentUserRole;
+        const notes=el("section",undefined,"project-worker-private-notes");
+        const advances=el("section",undefined,"project-worker-advances");
+        const active=()=>target.isConnected && uid===window.currentUser?.uid && role===window.currentUserRole && isCurrent();
+        const advanceBody=el("div");
+        const monthField=labeled(advances,"Month",el("input"));
+        monthField.type="month";monthField.value=month;
+        advances.append(advanceBody);target.append(notes,advances);
+        void renderWorkerNotes(notes,companyId,{employeeId},language,()=>notes.isConnected && active());
+        const monthLabel=new Intl.DateTimeFormat(language,{month:"long",year:"numeric",timeZone:"UTC"});
+        let advanceVersion=0;
+        function loadAdvances(){
+            const seq=++advanceVersion,relevantMonth=monthField.value;
+            advanceBody.replaceChildren();
+            if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(relevantMonth))return;
+            void renderWorkerAdvances(advanceBody,companyId,{employeeId,month:relevantMonth},language,
+                 ()=>advances.isConnected && seq===advanceVersion && active(),monthLabel.format(weekDate(relevantMonth+"-01")));
+        }
+        monthField.addEventListener("change",loadAdvances);loadAdvances();
+    }
+
+    async function renderWorkerNotes(section,companyId,params,language,active) {
+        const status=el("p",tx("Loading"),"project-hours-status");
+        status.setAttribute("role","status");
+        const entries=el("div");
+        section.append(el("h3",tx("WorkerPrivateNotes")),status,entries);
+        const format=new Intl.DateTimeFormat(language,{dateStyle:"medium",timeZone:"Europe/Zagreb"});
+        function renderList(notes) {
+            const list=el("ul",undefined,"project-worker-notes");
+            if(!notes.length)list.append(el("li",tx("WorkerNoPrivateNotes")));
+            for(const note of notes){
+                const item=el("li");
+                item.append(el("strong",tx(note.kind==="praise"?"WorkerPraise":"WorkerNote")),el("p",note.text),
+                    el("small",format.format(new Date(note.at))+" · "+note.author));
+                list.append(item);
+            }
+            entries.replaceChildren(list);
+        }
+        try {
+            const state=await request(companyId,"listWorkerNotes",params);
+            if(!active())return;
+            renderList(state.notes);status.textContent="";
+            if (!state.canAdd) return;
+            const form=el("form",undefined,"project-worker-note-form");
+            form.hidden=true;
+            const kind=labeled(form,"WorkerNoteType",el("select"));
+            kind.append(new Option(tx("WorkerNote"),"note"),new Option(tx("WorkerPraise"),"praise"));
+            const body=labeled(form,"WorkerNoteText",el("textarea"));
+            body.maxLength=500;body.required=true;body.rows=3;
+            const add=btn("WorkerAddNote",()=>{form.hidden=false;add.hidden=true;body.focus();});
+            const hide=()=>{form.hidden=true;add.hidden=false;add.focus();};
+            const save=el("button",tx("Save"),"demo-project-button");
+            save.type="submit";form.append(save,btn("Cancel",hide));section.append(add,form);
+            let saving=false;
+            form.addEventListener("submit",async event=>{
+                event.preventDefault();
+                const text=body.value.trim();
+                if(!text || saving || !active())return;
+                saving=true;form.inert=true;status.textContent=tx("Loading");
+                try{
+                    const updated=await request(companyId,"addWorkerNote",{...params,kind:kind.value,text});
+                    if(!active())return;
+                    renderList(updated.notes);body.value="";hide();status.textContent=tx("Saved");
+                }catch(error){if(active())status.textContent=errorLabel(error);}
+                finally{saving=false;form.inert=false;}
+            });
+        } catch(error) {
+            if(active()) status.textContent=error.message==="INVALID_ARGUMENT" ? tx("WorkerNotesUnavailable") : errorLabel(error);
+        }
+    }
+
+    async function renderWorkerAdvances(section,companyId,params,language,active,period) {
+        const status=el("p",tx("Loading"),"project-hours-status");
+        status.setAttribute("role","status");
+        const list=el("div");
+        section.append(el("h3",tx("WorkerAdvances")+" · "+period),status,list);
+        const money=new Intl.NumberFormat(language,{style:"currency",currency:"EUR"});
+        const fmt=new Intl.DateTimeFormat(language,{dateStyle:"medium",timeZone:"Europe/Zagreb"});
+        function render({advances,totalCents}) {
+            const rows=el("ul",undefined,"project-worker-notes");
+            if(!advances.length)rows.append(el("li",tx("WorkerNoAdvances")));
+            for(const advance of advances) {
+                const item=el("li");
+                item.append(el("strong",money.format(advance.amountCents/100)),
+                    el("p",fmt.format(new Date(advance.at))+" · "+advance.author));
+                rows.append(item);
+            }
+            list.replaceChildren(rows,el("p",tx("Total")+": "+money.format(totalCents/100)));
+        }
+        try {
+            const state=await request(companyId,"listWorkerAdvances",params);
+            if(!active())return;
+            render(state);status.textContent="";
+            const form=el("form",undefined,"project-worker-note-form");
+            const amount=labeled(form,"WorkerAdvanceAmount",el("input"));
+            amount.inputMode="decimal";amount.required=true;amount.maxLength=10;
+            const save=el("button",tx("WorkerAdvanceAdd"),"demo-project-button");
+            save.type="submit";form.append(save);section.append(form);
+            let saving=false, previousCents=0, operationId;
+            form.addEventListener("submit",async event=>{
+                event.preventDefault();
+                if(saving || !active())return;
+                const text=amount.value.trim();
+                const match=/^(\d{1,6})(?:[,.](\d{1,2}))?$/.exec(text);
+                const cents=match ? Number(match[1])*100+Number((match[2]||"").padEnd(2,"0")) : 0;
+                if(cents<=0){status.textContent=tx("WorkerAdvanceInvalid");return;}
+                if(cents!==previousCents || !operationId)operationId=crypto.randomUUID();
+                previousCents=cents;
+                saving=true;form.inert=true;status.textContent=tx("Loading");
+                try{
+                    const updated=await request(companyId,"addWorkerAdvance",{...params,amountCents:cents,operationId});
+                    if(!active())return;
+                    render(updated);amount.value="";operationId=undefined;status.textContent=tx("Saved");
+                }catch(error){if(active())status.textContent=errorLabel(error);}
+                finally{saving=false;form.inert=false;}
+            });
+        }catch(error){
+            if(active())status.textContent=error.message==="INVALID_ARGUMENT" ? tx("WorkerNotesUnavailable") : errorLabel(error);
+        }
+    }
+
+    async function openDayEdit({companyId,projectId,row,day,language,isCurrent,onSave,previewOnly=false}) {
+        const role=window.currentUserRole;
+        if(!isCurrent() || (previewOnly ? role!=="programer" :
+            !approvalEnabled(companyId) || !(correctionRoles.has(role)||directEditRoles.has(role)))) return;
+        const scope={projectId,weekStart:window.ProjectReportData.monday(day)};
+        close();
+        const dialog=el("dialog",undefined,"project-hours-dialog");
+        activeDialog=dialog;
+        const date=new Intl.DateTimeFormat(language,{dateStyle:"medium",timeZone:"UTC"}).format(weekDate(day));
+        const title=tx("EditDay")+" · "+row.name+" · "+date;
+        dialog.setAttribute("aria-label",title);
+        const status=el("p",tx("Loading"),"project-hours-status");
+        status.setAttribute("role","status");
+        const area=el("div");
+        let sending=false;
+        const closeButton=btn("Close",()=>dialog.close());
+        dialog.append(el("h2",title),status,area,closeButton);
+        dialog.addEventListener("cancel",e=>{if(sending)e.preventDefault();});
+        dialog.addEventListener("close",()=>{if(activeDialog===dialog)activeDialog=null;dialog.remove();});
+        document.body.append(dialog);
+        dialog.showModal();
+        if(previewOnly){
+            const data=row.days[day], sessions=el("ul");
+            status.textContent=tx("DayReadOnly");
+            for(const item of data.sessions)sessions.append(el("li",item.start+" - "+item.end));
+            area.append(sessions,el("p",tx("Net")+": "+formatMinutes(data.netMinutes)),
+                el("p",tx("Pause")+": "+formatMinutes(data.pauseMinutes)));
+            return;
+        }
+        try {
+            const state=await request(companyId,"get",scope);
+            if (!dialog.open || !isCurrent()) return;
+            const group=state.groups?.find(g=>(g.canRequest || g.canEditDirectly) && g.workers?.some(w=>w.id===row.employeeId));
+            if (!group) {status.textContent=tx("ApprovalDenied");return;}
+            const direct=group.canEditDirectly===true;
+            const worker=group.workers.find(w=>w.id===row.employeeId);
+            const recorded=(worker.events || []).filter(e=>e.day===day && editableEvent(e));
+            const events=recorded.filter(e=>!state.corrections?.some(c=>c.status==="pending" && c.employeeId===worker.id &&
+                c.day===day && c.eventId===e.id && c.source===e.source));
+            if (!events.length) {status.textContent=tx(recorded.length ? "CorrectionPending" : "NoEditableEntries");return;}
+            status.textContent="";
+            area.append(buildCorrectionForm(events,async (values,form)=>{
+                if (sending || !dialog.open || !isCurrent()) return;
+                sending=true;closeButton.disabled=true;form.inert=true;status.textContent=tx("Loading");
+                try {
+                    await request(companyId,direct ? "saveCorrection" : "requestCorrection",{...scope,...values,groupId:group.id,
+                        revision:state.revision,employeeId:worker.id});
+                    if (dialog.open && isCurrent()) {
+                        form.remove();
+                        status.textContent=tx(direct ? "Saved" : "CorrectionSent");
+                        if(direct)onSave?.();
+                        closeButton.disabled=false;closeButton.focus();
+                    }
+                } catch (error) {
+                    if (dialog.open && isCurrent())status.textContent=errorLabel(error);
+                } finally {sending=false;closeButton.disabled=false;form.inert=false;}
+            },()=>dialog.close(),direct ? "Save" : "SendForApproval"));
+            area.querySelector("select")?.focus();
+        } catch (error) {
+            if (dialog.open && isCurrent())status.textContent=errorLabel(error);
+        }
+    }
+    const editableEvent=e=>["START","STOP"].includes(e.type) && Number.isFinite(e.timestamp);
+    function buildCorrectionForm(choices,onSend,onCancel,label="Send") {
+        const form=el("form",undefined,"project-hours-controls");
+        const event=labeled(form,"Event",el("select"));
+        choices.forEach((v,i)=>event.append(new Option(v.day+" "+tx(v.type==="START"?"Start":"End")+" "+eventClock(v),String(i))));
+        const time=labeled(form,"NewTime",el("input"));time.type="time";time.required=true;
+        const reason=labeled(form,"Reason",el("input"));reason.required=true;reason.maxLength=500;
+        const sync=()=>{time.value=eventClock(choices[Number(event.value)]);};
+        event.addEventListener("change",sync);sync();
+        const apply=el("button",tx(label),"demo-project-button");apply.type="submit";
+        form.append(apply,btn("Cancel",onCancel));
+        form.addEventListener("submit",e=>{
+            e.preventDefault();
+            const current=choices[Number(event.value)];
+            if (!current || !reason.value.trim() || !/^\d{2}:\d{2}$/.test(time.value) || time.value===eventClock(current)) return;
+            const minutes=s=>{const [h,m]=s.split(":").map(Number);return h*60+m;};
+            const toTimestamp=Math.floor(current.timestamp/60000)*60000+
+                (minutes(time.value)-minutes(eventClock(current)))*60000;
+            onSend({day:current.day,eventId:current.id,source:current.source,toTimestamp,reason:reason.value.trim()},form);
+        });
+        return form;
+    }
     async function openApprovals({companyId = companyIdNow(), projectId = "", day, onClose} = {}) {
         if (!approvalEnabled(companyId) || !eligible.has(window.currentUserRole)) return;
         close();
@@ -239,30 +532,14 @@
             parent.append(form);note.focus();
         }
         function correctionForm(parent, group, worker, events, scope) {
-            const choices=events.filter(e=>["START","STOP"].includes(e.type) && Number.isFinite(e.timestamp));
+            const choices=events.filter(editableEvent);
             if (!choices.length) return;
             const existing = parent.querySelector("form");
             if (existing) {existing.remove();return;}
-            const form=el("form",undefined,"project-hours-controls");
-            const event=labeled(form,"Event",el("select"));
-            choices.forEach((v,i)=>event.append(new Option(v.day+" "+tx(v.type==="START"?"Start":"End")+" "+eventClock(v),String(i))));
-            const time=labeled(form,"NewTime",el("input")); time.type="time";time.required=true;
-            const reason=labeled(form,"Reason",el("input"));reason.required=true;reason.maxLength=500;
-            const sync=()=>{time.value=eventClock(choices[Number(event.value)]);};
-            event.addEventListener("change",sync);sync();
-            const apply=el("button",tx("Send"),"demo-project-button"); apply.type="submit";
-            form.append(apply,btn("Cancel",()=>form.remove()));
-            form.addEventListener("submit",e=>{
-                e.preventDefault();
-                const current=choices[Number(event.value)];
-                if(!current||!reason.value.trim()||!/^\d{2}:\d{2}$/.test(time.value))return;
-                const minutes=s=>{const [h,m]=s.split(":").map(Number);return h*60+m;};
-                const newTime=Math.floor(current.timestamp/60000)*60000+
-                    (minutes(time.value)-minutes(eventClock(current)))*60000;
-                void send("requestCorrection",{groupId:group.id,revision:state.revision,employeeId:worker.id,
-                    day:current.day,eventId:current.id,source:current.source,toTimestamp:newTime,reason:reason.value.trim()},scope);
-            });
-            parent.append(form);event.focus();
+            const form=buildCorrectionForm(choices,values=>void send("requestCorrection",{
+                ...values,groupId:group.id,revision:state.revision,employeeId:worker.id
+            },scope),()=>form.remove());
+            parent.append(form);form.querySelector("select").focus();
         }
         function render(scope) {
             body.replaceChildren();
@@ -345,5 +622,5 @@
         if(button)button.hidden=!(approvalEnabled(companyIdNow()) && eligible.has(window.currentUserRole));
         if(!window.currentUser)close();
     }
-    window.ProjectHoursUI={reportControls,openApprovals,syncEntry};
+    window.ProjectHoursUI={reportControls,openApprovals,syncEntry,appendWorkerPrivateSections};
 })();
