@@ -35,3 +35,19 @@ test("month lengths and invalid dates",()=>{
  assert.deepEqual(r.periodDays("week","2026-02-31"),[]);
  assert.deepEqual(r.periodDays("month","2026-13"),[]);
 });
+
+test("only actual paid lunch counts in both paid working totals and visible pause totals",()=>{
+ const company=fixture();
+ const events=company.worktime.a["2026-11"][day].mobileEvents;
+ for (const [kind,value] of [["week",week],["month","2026-11"]]) {
+  const get=()=>r.build({kind,value,company,projectId:"p",project:{schedule:{enabled:true,breaks:{Midday:{paid:true}}}}}).rows[0].days[day];
+  assert.equal(get().netMinutes,372);
+  events.p1.pauseKind="cigarette"; assert.equal(get().netMinutes,372);
+  events.p1.pauseKind="paidLunch"; assert.equal(get().netMinutes,387);
+  assert.equal(get().pauseMinutes,15); delete events.p1.pauseKind;
+ }
+ assert.equal(r.lunchKind({enabled:true,breaks:{Midday:{paid:true}}},1),"paidLunch");
+ assert.equal(r.lunchKind({enabled:true,breaks:{Midday:{paid:true}}},6),"lunch");
+ assert.equal(r.lunchKind({enabled:true,workDays:{Tue:true},breaks:{Midday:{paid:true}}},1),"lunch");
+ assert.equal(r.lunchKind({enabled:false,breaks:{Midday:{paid:true}}},1),"lunch");
+});

@@ -132,6 +132,7 @@ async function loadAssignedProjectOptions(force = false) {
                 return [{
                     companyKey: mobile.companyId, projectKey, projectReference: projectKey,
                     projectName: project.name, location: project.location,
+                    schedule: edit?.schedule ?? project.schedule,
                     positionKey: "", positionName: window.currentUserData?.position || ""
                 }];
             }).sort((a, b) => a.projectName.localeCompare(b.projectName, window.currentLanguage));
@@ -187,8 +188,8 @@ function invalidateAssignedProjectOptions() {
 
 window.invalidateAssignedProjectOptions = invalidateAssignedProjectOptions;
 
-async function getActiveProjectSnapshot() {
-    const options = await loadAssignedProjectOptions();
+async function getActiveProjectSnapshot(force = false) {
+    const options = await loadAssignedProjectOptions(force);
     const activeReference = window.currentUserData?.activeProject || "";
     const activeCompany = window.currentUserData?.activeProjectCompanyKey || "";
 
@@ -874,6 +875,14 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
                 }
             }
 
+            let pauseKind = metadata?.pauseKind;
+            if (type === "PAUSE" && pauseKind === "lunch" && window.mobileCompanySession) {
+                const active = await getActiveProjectSnapshot(true);
+                projectKey = active?.projectKey || null;
+                projectReference = active?.projectReference || projectReference;
+                projectCompanyKey = active?.companyKey || projectCompanyKey;
+                pauseKind = window.ProjectReportData?.lunchKind(active?.schedule, now.getDay()) || "lunch";
+            }
             const timestamp = now.getTime();
 
 const record = {
@@ -888,7 +897,7 @@ const record = {
     projectKey,
     projectReference,
     projectCompanyKey,
-    ...(type === "PAUSE" && metadata?.pauseKind ? { pauseKind: metadata.pauseKind } : {})
+    ...(type === "PAUSE" && pauseKind ? { pauseKind } : {})
 };
 
 setStatus("Spremam na server...");
@@ -938,7 +947,7 @@ await saveWorktimeRecord(userId, record);
             } else if (type === "PAUSE") {
                 workActive = true;
                 pauseActive = true;
-                activePauseKind = metadata?.pauseKind || null;
+                activePauseKind = pauseKind || null;
             } else if (type === "ENDE_PAUSE") {
                 workActive = true;
                 pauseActive = false;
@@ -1096,7 +1105,7 @@ function togglePause() {
     addRecord(
         pauseActive
             ? "ENDE_PAUSE"
-            : "PAUSE"
+            : "PAUSE", null, pauseActive ? null : { pauseKind: "lunch" }
     );
 }
 

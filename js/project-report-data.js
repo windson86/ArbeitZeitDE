@@ -52,6 +52,11 @@
         return new Intl.DateTimeFormat("en-GB", {hour: "2-digit", minute: "2-digit", hourCycle: "h23",
             timeZone: "Europe/Zagreb"}).format(date);
     };
+    function lunchKind(schedule, weekday) {
+        const day = [null, "Mon", "Tue", "Wed", "Thu", "Fri", null][weekday];
+        return day && schedule?.enabled === true && (!schedule.workDays || schedule.workDays[day] === true) &&
+            schedule.breaks?.Midday?.paid === true ? "paidLunch" : "lunch";
+    }
     function summarizeDay(events, projectId, projectReference) {
         const matches = event => event.projectId === projectId ||
             (projectReference && event.projectId === projectReference);
@@ -69,7 +74,10 @@
                 continue;
             }
             if (kind === "work") work += elapsed;
-            else pause += elapsed;
+            else {
+                pause += elapsed;
+                if (s.pauseKind === "paidLunch") work += elapsed;
+            }
             if (!active) active = {start: fmtTime(s), end: ""};
             active.end = fmtTime(e);
             if (e.type === "STOP" || e.type === "REISE_START" ||
@@ -104,6 +112,7 @@
                 pauseMinutes += p;
             }
             if (Object.keys(entries).length) rows.push({
+                employeeId,
                 name: person.displayName || [person.firstName, person.lastName].filter(Boolean).join(" "),
                 days:entries, pauseMinutes, netMinutes
             });
@@ -120,7 +129,7 @@
                 address: typeof addr === "string" ? addr : ""
             }};
     }
-    const api = {periodDays, monday, currentDay, summarizeDay, build};
+    const api = {periodDays, monday, currentDay, lunchKind, summarizeDay, build};
     if (typeof module !== "undefined" && module.exports) module.exports = api;
     else root.ProjectReportData = api;
 })(typeof window !== "undefined" ? window : globalThis);

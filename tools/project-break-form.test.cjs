@@ -76,7 +76,7 @@ test("old schedules enable present slots; unchecking morning persists its remova
     const ui = harness(existing);
     assert.equal(ui.toggle(ui.morning).checked, true);
     assert.equal(ui.toggle(ui.aftern).checked, false);
-    assert.equal(ui.noon.find(el => el.type === "checkbox"), undefined);
+    assert.equal(ui.find("managedSchedulePaidLunch", ui.noon).parent.children[0].checked, false);
     const toggle = ui.toggle(ui.morning);
     toggle.checked = false;
     await ui.change(toggle);
@@ -176,4 +176,66 @@ test("weekend-only schedule needs no weekday hours and rejects invalid or missin
     assert.equal(await ui.submit(), undefined);
     weekendInput(ui,"Sat","managedScheduleWorkEnd").value="12:00";
     assert.deepEqual(await ui.submit(), {enabled:true,workDays:{Sat:true},weekend:{Sat:{start:"10:00",end:"12:00"}}});
+});
+
+
+const weekendGroup = (ui, day) => ui.form.find(el => el.tagName === "legend" && el.key === "managedScheduleDay" + day).parent;
+async function addWeekendBreak(ui, day, start, end) {
+    const group = weekendGroup(ui, day);
+    await ui.find("managedScheduleAddBreak", group).dispatchEvent({type:"click"});
+    const row = group.children.filter(el => el.children[0]?.key === "managedScheduleExtra").at(-1);
+    ui.getInput(row, "managedScheduleBreakStart").value = start;
+    ui.getInput(row, "managedScheduleBreakEnd").value = end;
+    await ui.change(row);
+    return row;
+}
+const withWeekend = {
+    ...existing, workDays:{Mon:true,Tue:true,Wed:true,Thu:true,Fri:true,Sat:true,Sun:true},
+    weekend:{Sat:{start:"07:00",end:"13:00"},Sun:{start:"09:00",end:"12:00"}}
+};
+test("weekend pauses are independent, reload correctly, and can be removed", async () => {
+    const ui = harness(withWeekend);
+    await addWeekendBreak(ui,"Sat","11:30","11:45");
+    await addWeekendBreak(ui,"Sat","09:00","09:15");
+    await addWeekendBreak(ui,"Sun","10:30","11:00");
+    const saved = await ui.submit();
+    assert.deepEqual(saved.breaks, existing.breaks);
+    assert.deepEqual(saved.weekend.Sat.breaks, {Extra1:{start:"09:00",end:"09:15"}, Extra2:{start:"11:30",end:"11:45"}});
+    assert.deepEqual(saved.weekend.Sun.breaks, {Extra1:{start:"10:30",end:"11:00"}});
+    const reopened = harness(saved);
+    const remove = reopened.find("managedScheduleRemoveBreak", weekendGroup(reopened,"Sat"));
+    await remove.dispatchEvent({type:"click"});
+    const sunday = dayCheckbox(reopened,"Sun");
+    sunday.checked = false;
+    await reopened.change(sunday);
+    assert.equal(reopened.find("managedScheduleAddBreak", weekendGroup(reopened,"Sun")).disabled, true);
+    const updated = await reopened.submit();
+    assert.equal(updated.weekend.Sun, undefined);
+    assert.deepEqual(updated.weekend.Sat.breaks, {Extra1:{start:"11:30",end:"11:45"}});
+});
+test("weekend pauses cannot overlap or fall outside that day's hours", async () => {
+    for (const [start,end] of [["08:59","09:15"], ["11:45","12:01"], ["","11:20"]]) {
+        const ui = harness(withWeekend);
+        await addWeekendBreak(ui,"Sun",start,end);
+        assert.equal(await ui.submit(), undefined);
+    }
+    const ui = harness(withWeekend);
+    await addWeekendBreak(ui,"Sat","09:00","09:30");
+    await addWeekendBreak(ui,"Sat","09:29","09:45");
+    assert.equal(await ui.submit(), undefined);
+});
+
+test("paid-lunch checkbox snapshots policy, reloads, and restores unpaid on deselection", async () => {
+    const lunchCheckbox = ui => ui.find("managedSchedulePaidLunch", ui.noon).parent.children[0];
+    const ui = harness(existing);
+    assert.equal(lunchCheckbox(ui).checked, false);
+    lunchCheckbox(ui).checked = true;
+    await ui.change(lunchCheckbox(ui));
+    const saved = await ui.submit();
+    assert.deepEqual(saved.breaks.Midday, {...existing.breaks.Midday, paid:true});
+    const reopened = harness(saved);
+    assert.equal(lunchCheckbox(reopened).checked, true);
+    lunchCheckbox(reopened).checked = false;
+    await reopened.change(lunchCheckbox(reopened));
+    assert.deepEqual((await reopened.submit()).breaks.Midday, existing.breaks.Midday);
 });

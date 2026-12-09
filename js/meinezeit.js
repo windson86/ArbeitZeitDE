@@ -85,6 +85,7 @@ function calculateWorkedMilliseconds(records, year, month, day) {
 
     let sessionStart = null;
     let pauseStart = null;
+    let paidPause = false;
     let pausedMilliseconds = 0;
     let totalMilliseconds = 0;
     let hasSession = false;
@@ -105,13 +106,14 @@ function calculateWorkedMilliseconds(records, year, month, day) {
         if (record.type === "PAUSE") {
             if (sessionStart !== null && pauseStart === null) {
                 pauseStart = timestamp;
+                paidPause = record.pauseKind === "paidLunch";
             }
             return;
         }
 
         if (record.type === "ENDE_PAUSE") {
             if (sessionStart !== null && pauseStart !== null) {
-                pausedMilliseconds += Math.max(0, timestamp - pauseStart);
+                if (!paidPause) pausedMilliseconds += Math.max(0, timestamp - pauseStart);
                 pauseStart = null;
             }
             return;
@@ -120,7 +122,7 @@ function calculateWorkedMilliseconds(records, year, month, day) {
         if (record.type === "STOP" && sessionStart !== null) {
             let sessionPaused = pausedMilliseconds;
 
-            if (pauseStart !== null) {
+            if (pauseStart !== null && !paidPause) {
                 sessionPaused += Math.max(0, timestamp - pauseStart);
             }
 
@@ -145,7 +147,7 @@ function calculateWorkedMilliseconds(records, year, month, day) {
     ) {
         let sessionPaused = pausedMilliseconds;
 
-        if (pauseStart !== null) {
+        if (pauseStart !== null && !paidPause) {
             sessionPaused += Math.max(0, Date.now() - pauseStart);
         }
 

@@ -82,7 +82,7 @@
         const extras = [];
         const changed = () => fieldset.dispatchEvent(new Event("input", { bubbles: true }));
 
-        function breakRow(slot, period, defaultTimes, isExtra = false) {
+        function breakRow(slot, period, defaultTimes, isExtra = false, collection = extras, container = times, anchor = add) {
             const group = document.createElement("fieldset");
             group.className = "managed-project-cooperation";
             group.append(label("legend", isExtra ? "managedScheduleExtra" : `managedSchedule${slot}`));
@@ -99,6 +99,16 @@
             const start = time(group, "managedScheduleBreakStart", period?.start ?? defaultTimes?.[0]);
             const end = time(group, "managedScheduleBreakEnd", period?.end ?? defaultTimes?.[1]);
             const row = { slot, start, end, active };
+            if (slot === "Midday") {
+                const paid = document.createElement("input");
+                paid.type = "checkbox";
+                paid.checked = period?.paid === true;
+                const caption = document.createElement("label");
+                caption.className = "managed-schedule-break-toggle";
+                caption.append(paid, label("span", "managedSchedulePaidLunch"));
+                group.append(caption);
+                row.paid = paid;
+            }
             if (isExtra) {
                 const remove = label("button", "managedScheduleRemoveBreak");
                 remove.type = "button";
@@ -106,14 +116,14 @@
                 group.append(remove);
                 row.remove = remove;
                 remove.addEventListener("click", () => {
-                    const index = extras.indexOf(row);
-                    extras.splice(index, 1);
+                    const index = collection.indexOf(row);
+                    collection.splice(index, 1);
                     group.remove();
                     changed();
-                    (extras[index]?.start || extras[index - 1]?.start || add).focus();
+                    (collection[index]?.start || collection[index - 1]?.start || anchor).focus();
                 });
             }
-            times.insertBefore(group, times.contains(add) ? add : null);
+            container.insertBefore(group, container.contains(anchor) ? anchor : null);
             return row;
         }
 
@@ -127,8 +137,25 @@
             group.append(label("legend", "managedScheduleDay" + day));
             const start = time(group, "managedScheduleWorkStart", initial?.weekend?.[day]?.start);
             const end = time(group, "managedScheduleWorkEnd", initial?.weekend?.[day]?.end);
+            const weekendBreaks = [];
+            const addBreak = label("button", "managedScheduleAddBreak");
+            addBreak.type = "button";
+            addBreak.className = "demo-project-button";
+            const appendBreak = period => {
+                const row = breakRow(null, period, null, true, weekendBreaks, group, addBreak);
+                weekendBreaks.push(row);
+                return row;
+            };
+            for (const period of window.managedScheduleExtraBreaks(initial?.weekend?.[day])) appendBreak(period);
+            group.append(addBreak);
+            addBreak.addEventListener("click", () => {
+                if (weekendBreaks.length >= maxExtraBreaks) return;
+                const row = appendBreak(null);
+                changed();
+                row.start.focus();
+            });
             times.append(group);
-            return [day, { group, start, end }];
+            return [day, { group, start, end, rows: weekendBreaks, addBreak }];
         }));
         const hasWeekday = () => weekdayKeys.some(day => selected[day].checked);
         add.addEventListener("click", () => {
@@ -148,17 +175,25 @@
             }
             workStart.disabled = workEnd.disabled = !weekdaysActive;
             wrappers.get(workStart).hidden = wrappers.get(workEnd).hidden = !weekdaysActive;
-            for (const [day, { group, start, end }] of Object.entries(weekends)) {
-                group.hidden = start.disabled = end.disabled = !enabled.checked || !selected[day].checked;
+            for (const [day, { group, start, end, rows, addBreak }] of Object.entries(weekends)) {
+                const inactive = !enabled.checked || !selected[day].checked;
+                group.hidden = start.disabled = end.disabled = inactive;
                 start.setCustomValidity("");
                 end.setCustomValidity("");
+                addBreak.disabled = inactive || rows.length >= maxExtraBreaks;
+                for (const row of rows) {
+                    row.start.disabled = row.end.disabled = row.remove.disabled = inactive;
+                    row.start.setCustomValidity("");
+                    row.end.setCustomValidity("");
+                }
             }
             workStart.setCustomValidity("");
             workEnd.setCustomValidity("");
-            for (const { start, end, active, remove } of [...breaks, ...extras]) {
+            for (const { start, end, active, remove, paid } of [...breaks, ...extras]) {
                 const group = wrappers.get(start).parentElement;
                 if (group) group.hidden = !weekdaysActive;
                 if (active) active.disabled = !weekdaysActive;
+                if (paid) paid.disabled = !weekdaysActive;
                 if (remove) remove.disabled = !weekdaysActive;
                 start.disabled = end.disabled = !weekdaysActive || active?.checked === false;
                 start.setCustomValidity("");
@@ -173,10 +208,14 @@
             return {
                 enabled: enabled.checked, workStart: workStart.value, workEnd: workEnd.value,
                 workDays: Object.fromEntries(dayKeys.filter(day => selected[day].checked).map(day => [day, true])),
-                weekend: Object.fromEntries(weekendKeys.map(day => [day, {start: weekends[day].start.value, end: weekends[day].end.value}])),
-                breaks: Object.fromEntries([...breaks, ...extras].map(({ slot, start, end, active }, index) =>
+                weekend: Object.fromEntries(weekendKeys.map(day => {
+                    const {start, end, rows} = weekends[day];
+                    const breaks = Object.fromEntries(rows.map((row, i) => [extraBreakKeys[i], { start: row.start.value, end: row.end.value }]));
+                    return [day, { start: start.value, end: end.value, ...(rows.length ? { breaks } : {}) }];
+                })),
+                breaks: Object.fromEntries([...breaks, ...extras].map(({ slot, start, end, active, paid }, index) =>
                     [slot || extraBreakKeys[index - breakSlots.length], {
-                        start: start.value, end: end.value, ...(active ? { active: active.checked } : {})
+                        start: start.value, end: end.value, ...(active ? { active: active.checked } : {}), ...(paid?.checked ? { paid: true } : {})
                     }]))
             };
         }
@@ -194,11 +233,21 @@
                 schedule.workDays = Object.fromEntries(days.map(day => [day, true]));
             }
             for (const day of weekendKeys.filter(day => selected[day].checked)) {
-                const { start, end } = weekends[day];
+                const { start, end, rows } = weekends[day];
                 if (!timeFormat.test(start.value)) return error(start);
                 if (!timeFormat.test(end.value) || end.value <= start.value) return error(end);
+                const period = {start: start.value, end: end.value};
+                let previousEnd = period.start;
+                const sortedRows = rows.slice().sort((a, b) => a.start.value.localeCompare(b.start.value));
+                for (const [i, row] of sortedRows.entries()) {
+                    if (!timeFormat.test(row.start.value) || row.start.value < previousEnd) return error(row.start);
+                    if (!timeFormat.test(row.end.value) || row.end.value <= row.start.value || row.end.value > period.end) return error(row.end);
+                    period.breaks ??= {};
+                    period.breaks[extraBreakKeys[i]] = {start: row.start.value, end: row.end.value};
+                    previousEnd = row.end.value;
+                }
                 schedule.weekend ??= {};
-                schedule.weekend[day] = { start: start.value, end: end.value };
+                schedule.weekend[day] = period;
             }
             if (!hasWeekday()) return schedule;
             const startOfWork = workStart.value;
@@ -208,13 +257,13 @@
             Object.assign(schedule, {workStart: startOfWork, workEnd: endOfWork});
             const activeExtras = [];
             let previousEnd = startOfWork;
-            for (const { slot, start, end, active } of [...breaks, ...extras]) {
+            for (const { slot, start, end, active, paid } of [...breaks, ...extras]) {
                 if (active?.checked === false || (slot === "Midday" && !start.value && !end.value)) continue;
                 if (!timeFormat.test(start.value) || start.value < (slot ? previousEnd : startOfWork)) return error(start);
                 if (!timeFormat.test(end.value) || end.value <= start.value || end.value > endOfWork) return error(end);
                 if (slot) {
                     schedule.breaks ??= {};
-                    schedule.breaks[slot] = { start: start.value, end: end.value };
+                    schedule.breaks[slot] = { start: start.value, end: end.value, ...(paid?.checked ? { paid: true } : {}) };
                     previousEnd = end.value;
                 } else {
                     activeExtras.push({ start, end });
