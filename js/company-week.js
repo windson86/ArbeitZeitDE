@@ -35,6 +35,11 @@
         (!project.plannedStart || project.plannedStart <= day) &&
         (!project.plannedEnd || project.plannedEnd >= day);
 
+    const assignmentRank = {supervizor:0,voditelj:1,grupovodja:2,warehouse:3,radnik:4};
+    const assignmentLabels = {
+        supervizor:"demoRole_supervizor",voditelj:"demoRole_voditelj",
+        grupovodja:"demoRole_grupovodja",warehouse:"demoWarehouseKeeper"
+    };
     function cityTeams(company, changes, day, language) {
         const cities = new Map();
         for (const [projectId, project] of Object.entries(company.projects || {})) {
@@ -61,12 +66,22 @@
                 const name = changes?.employees?.[id]?.profile?.displayName || employee?.displayName;
                 if (!employee || !name) continue;
                 if (!cities.has(key)) cities.set(key, { city, people: new Map() });
-                cities.get(key).people.set(id, name);
+                const profileRole = changes?.employees?.[id]?.accessRoleId || employee.accessRoleId;
+                const role = team ?
+                    team.supervisor === id ? "supervizor"
+                        : [team.manager, team.secondManager].includes(id) ? "voditelj"
+                        : team.leads?.[id] === true ? "grupovodja"
+                        : team.warehouseKeeper === id ? "warehouse"
+                        : "radnik"
+                    : Object.hasOwn(assignmentRank, profileRole) ? profileRole : "radnik";
+                const people = cities.get(key).people;
+                const existing = people.get(id);
+                if (!existing || assignmentRank[role] < assignmentRank[existing.role]) people.set(id, {name,role});
             }
         }
         const collator = new Intl.Collator(language, { sensitivity: "base" });
         return [...cities.values()].sort((a,b) => Number(!a.city) - Number(!b.city) || collator.compare(a.city,b.city))
-            .map(({ city, people }) => ({ city, people: [...people.values()].sort(collator.compare) }));
+            .map(({ city, people }) => ({ city, people: [...people.values()].sort((a,b) => assignmentRank[a.role] - assignmentRank[b.role] || collator.compare(a.name,b.name)) }));
     }
 
     function render(data, content) {
@@ -176,9 +191,18 @@
                         const caption = city ? create("h5", city) : localizeText(create("h5"), "companyWeekMissingCity");
                         const count = create("span", numberFormat.format(people.length), "company-week-count");
                         const list = create("ul", "", "company-week-people");
-                        for (const name of people) list.appendChild(create("li", name));
+                        const leaders = create("ul", "", "company-week-people company-week-leaders");
+                        for (const {name,role} of people) {
+                            if (!assignmentLabels[role]) { list.appendChild(create("li",name)); continue; }
+                            const person = create("li");
+                            const badge = localizeText(create("span","","company-week-role"),assignmentLabels[role]);
+                            person.append(create("strong",name),badge);
+                            leaders.append(person);
+                        }
                         head.append(caption, count);
-                        group.append(head, list);
+                        group.append(head);
+                        if (leaders.childElementCount) group.append(leaders);
+                        if (list.childElementCount) group.append(list);
                         cities.appendChild(group);
                     }
                     crews.appendChild(cities);

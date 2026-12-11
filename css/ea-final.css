@@ -965,6 +965,14 @@ summary:focus-visible {
     overflow-y: auto;
 }
 
+.demo-board-assigned-divider {
+    margin: .55rem .1rem .35rem;
+    padding: .4rem .1rem .1rem;
+    border-top: 1px dashed currentColor;
+    font-size: .75rem;
+    font-weight: 700;
+}
+
 :is(.demo-board, .demo-company-roles) :is(.demo-board-target, .demo-board-card) {
     display: block;
     width: 100%;

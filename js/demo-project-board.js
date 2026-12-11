@@ -340,11 +340,22 @@
             function filterPeople() {
                 const locale = window.currentLanguage || "de";
                 const term = query.trim().toLocaleLowerCase(locale);
+                const assignedHere = new Set([draft.supervisor, draft.manager, draft.secondManager, draft.warehouseKeeper,
+                    ...draft.leads, ...draft.workers.keys(), ...draft.ungroupedWorkers]);
+                const otherProjects = Object.entries(assignmentCompany.projects || {})
+                    .filter(([id, other]) => id !== projectId && isActive(other))
+                    .map(([, other]) => other);
+                const free = [], assigned = [];
                 const matches = Object.keys(employees)
                     .filter(id => isAvailable(id) && canManage(id) && employees[id].displayName.toLocaleLowerCase(locale).includes(term))
-                    .sort((a, b) => accessLevels.indexOf(roleOf(b)) - accessLevels.indexOf(roleOf(a)) ||
-                        employees[a].displayName.localeCompare(employees[b].displayName, locale));
-                people.replaceChildren(...matches.map(card));
+                    .sort((a, b) => employees[a].displayName.localeCompare(employees[b].displayName, locale, { sensitivity: "base" }) ||
+                        a.localeCompare(b));
+                for (const id of matches) {
+                    const hasProject = assignedHere.has(id) || otherProjects.some(other => isMember(other, id));
+                    (hasProject ? assigned : free).push(card(id));
+                }
+                const divider = localizeText(element("div", "", "demo-board-assigned-divider"), "demoBoardAlreadyAssigned");
+                people.replaceChildren(...free, ...(assigned.length ? [divider, ...assigned] : []));
             }
             search.addEventListener("input", () => { query = search.value; filterPeople(); });
             filterPeople();

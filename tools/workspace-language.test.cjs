@@ -67,6 +67,11 @@ function boot() {
     const context = vm.createContext({ window, document, console, sessionStorage: { getItem() { return null; } },
         Option: class extends Element { constructor(name, value) { super("option"); this.textContent = name; this.value = value; } } });
     vm.runInContext(read("languages.js"), context);
+    const auth = read("js/auth.js");
+    const start = auth.indexOf("window.isWerkregieProjectActive =");
+    const end = auth.indexOf("window.applyManagedProjectDetails =");
+    assert.ok(start >= 0 && end > start);
+    vm.runInContext(auth.slice(start, end), context);
     vm.runInContext(read("js/demo-worktime.js"), context);
     return { window, nodes, apply: lang => vm.runInContext("applyLanguage(" + JSON.stringify(lang) + ")", context), all };
 }

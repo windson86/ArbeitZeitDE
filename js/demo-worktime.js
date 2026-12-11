@@ -1179,9 +1179,13 @@
                 });
                 const rows = Object.entries(company.employees)
                     .filter(([id]) => showArchivedEmployees || company.employeeArchive?.[id] !== true)
-                    .sort(([, a], [, b]) =>
-                    a.displayName.localeCompare(b.displayName, language)
-                ).map(([id, employee]) => {
+                    .sort(([idA, a], [idB, b]) => {
+                        const rankA = roleOrder.indexOf(a.accessRoleId);
+                        const rankB = roleOrder.indexOf(b.accessRoleId);
+                        return (rankA < 0 ? roleOrder.length : rankA) - (rankB < 0 ? roleOrder.length : rankB)
+                            || a.displayName.localeCompare(b.displayName, language, { sensitivity: "base" })
+                            || idA.localeCompare(idB);
+                    }).map(([id, employee]) => {
                     const projects = Object.values(company.projects)
                         .filter(project => projectMemberIds(project).has(id));
                     const supervisorId = employee.foremanEmployeeId || employee.managerEmployeeId;
