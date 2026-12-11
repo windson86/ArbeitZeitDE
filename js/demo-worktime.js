@@ -1114,7 +1114,10 @@
                     archivedEmployeesCompany = companyPick.value;
                     showArchivedEmployees = false;
                 }
+                const toolbar = node("div");
+                toolbar.className = "employee-directory-toolbar";
                 const archiveLabel = node("label");
+                archiveLabel.className = "employee-directory-archive-filter";
                 const includeArchived = node("input");
                 includeArchived.type = "checkbox";
                 includeArchived.id = "showArchivedEmployees";
@@ -1148,7 +1151,8 @@
                         String(projects.length)
                     ];
                 });
-                results.replaceChildren(archiveLabel, rows.length
+                toolbar.append(archiveLabel);
+                results.replaceChildren(toolbar, rows.length
                     ? directoryTable([employeeText, t("workerOccupationDisplay"), t("demoSupervisorLabel"), t("demoProjectCount")], rows, true)
                     : localizeText(node("p"), showArchivedEmployees ? "employeeDirectoryEmpty" : "employeeDirectoryNoActive"));
                 if (window.canCreateCompanyEmployee?.(companyPick.value) && (managedDirectory || window.demoCompanySession?.companyId)) {
@@ -1156,7 +1160,7 @@
                     add.type = "button";
                     add.className = "demo-project-button managed-project-new";
                     add.addEventListener("click", () => editEmployeeProfile(company));
-                    results.prepend(add);
+                    toolbar.prepend(add);
                 }
                 return;
             }

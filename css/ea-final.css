@@ -2149,3 +2149,33 @@ dialog.werkregie-notice h2 {
     text-decoration: underline;
     text-underline-offset: .15em;
 }
+
+
+#demoModule .employee-directory-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+}
+
+#demoModule .employee-directory-toolbar .managed-project-new {
+    margin: 0;
+}
+
+#demoModule .employee-directory-archive-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 0 auto;
+    cursor: pointer;
+}
+
+#demoModule .employee-directory-archive-filter input[type="checkbox"] {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+}
