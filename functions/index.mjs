@@ -72,7 +72,7 @@ export const projectTimeApprovals = onCall({
         }
         // The pilot is tenant-scoped on the server, not just in the web interface.
         if (!(projectId === "demo-werkregie-hours" && process.env.FIREBASE_DATABASE_EMULATOR_HOST) &&
-            request.data?.companyId !== "demo_firma_4") throw new ApprovalError("permission-denied");
+            !["demo_firma_4","demo_firma_2"].includes(request.data?.companyId)) throw new ApprovalError("permission-denied");
         return await runTimeApprovalAction({ db, token, data: request.data });
     } catch (error) {
         if (error instanceof ApprovalError) throw new HttpsError(error.code, error.message);

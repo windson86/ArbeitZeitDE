@@ -1,12 +1,12 @@
-/* Project exports and the Fiktiva Energo approval pilot. */
+/* Project exports and demo-company approvals. */
 (() => {
     "use strict";
     const eligible = new Set(["grupovodja","voditelj","supervizor","moderator","direktor","admin","programer"]);
     const privateWorkerRoles = new Set(["direktor","moderator"]);
     const correctionRoles = new Set(["grupovodja","voditelj"]);
     const directEditRoles = new Set(["voditelj","moderator","direktor"]);
-    const pilotCompany = "demo_firma_4";
-    const approvalEnabled = companyId => Boolean(companyId && (window.WERKREGIE_LOCAL_HOURS || companyId === pilotCompany));
+    const pilotCompanies = new Set(["demo_firma_4","demo_firma_2"]);
+    const approvalEnabled = companyId => Boolean(companyId && (window.WERKREGIE_LOCAL_HOURS || pilotCompanies.has(companyId)));
     const approvalUrl = window.WERKREGIE_LOCAL_HOURS
         ? "http://127.0.0.1:5001/" + window.WERKREGIE_HOURS_TEST_PROJECT + "/europe-west1/projectTimeApprovals" : "https://europe-west1-arbeitzeitde.cloudfunctions.net/projectTimeApprovals";
     const tx = key => t("projectReport" + key);
@@ -510,13 +510,37 @@
         const body = el("div",undefined,"project-hours-body");
         dialog.append(title,top,status,body);
         document.body.append(dialog);
-        dialog.addEventListener("close",()=>{if(activeDialog===dialog)activeDialog=null;dialog.remove();onClose?.();});
+        const timer = window.setInterval(refreshIfChanged, 30000);
+        const onFocus = () => void refreshIfChanged();
+        window.addEventListener("focus", onFocus);
+        dialog.addEventListener("close",()=> {
+            window.clearInterval(timer);
+            window.removeEventListener("focus", onFocus);
+            if(activeDialog===dialog)activeDialog=null;
+            dialog.remove();
+            onClose?.();
+        });
         dialog.showModal();
-        let working = false, state;
+        let working = false, checking = false, state, loadedScope;
         const uid = window.currentUser.uid;
         function locked(disabled) { for(const control of top.querySelectorAll("button,input,select")) if(control!==closeButton) control.disabled=disabled; }
         function context() {
             return {projectId:picker.value,weekStart:window.ProjectReportData.monday(selectDay.value)};
+        }
+        const sameScope = (first,second) => first?.projectId === second?.projectId && first?.weekStart === second?.weekStart;
+        async function refreshIfChanged() {
+            if (working || checking || !dialog.open || document.hidden || !state ||
+                window.currentUserRole !== "voditelj" || !sameScope(loadedScope, context()) || body.querySelector("form")) return;
+            checking=true;
+            const requested=loadedScope;
+            try {
+                const latest=await request(companyId,"version",requested);
+                if (working || !dialog.open || !sameScope(requested, context()) || body.querySelector("form") ||
+                    latest.approvalVersion===state?.approvalVersion) return;
+                await send("get",{},requested);
+            } catch (_) {
+                // Leave the displayed report usable if a background refresh fails.
+            } finally { checking=false; }
         }
         async function send(action, values = {}, from = context()) {
             if (working || !from.projectId || !from.weekStart) return;
@@ -525,12 +549,22 @@
                 const next = await request(companyId,action,{...from,...values});
                 if (uid!==window.currentUser?.uid || !dialog.open) return;
                 state=next;
+                loadedScope=from;
                 render(from);
                 status.textContent = action==="requestCorrection" && next.correctionReviewerRole
                     ? tx("CorrectionSent")+" "+t("demoRole_"+next.correctionReviewerRole)+"."
                     : tx(action==="get" ? "PeriodSelected" : "Saved") + (action==="get" ? " " + from.weekStart : "");
-            } catch (error) {status.textContent=errorLabel(error);}
-            finally {working=false;locked(false);body.inert=false;}
+            } catch (error) {
+                status.textContent=errorLabel(error);
+                if (action!=="get" && ["FAILED_PRECONDITION","ABORTED"].includes(error.message)) {
+                    try {
+                        const latest=await request(companyId,"get",from);
+                        if(dialog.open && uid===window.currentUser?.uid && sameScope(from,context())){
+                            state=latest; loadedScope=from; render(from);
+                        }
+                    } catch (_) {}
+                }
+            } finally {working=false;locked(false);body.inert=false;}
         }
         function load() {body.replaceChildren();void send("get");}
         function withNote(parent,prompt,onSend,required=true) {
@@ -552,6 +586,14 @@
             },scope),()=>form.remove());
             parent.append(form);form.querySelector("select").focus();
         }
+        function appendReviewer(card,item) {
+            if (!item.reviewedByName || !Number.isFinite(item.reviewedAt)) return;
+            const formatted = new Intl.DateTimeFormat(window.currentLanguage || "de", {
+                dateStyle:"short", timeStyle:"short"
+            }).format(new Date(item.reviewedAt));
+            card.append(el("p",tx(item.status==="approved" || item.status==="superseded" ? "ApprovedBy" : "ReviewedBy")
+                .replace("{name}",()=>item.reviewedByName).replace("{time}",()=>formatted)));
+        }
         function render(scope) {
             body.replaceChildren();
             if (state.finalStatus) body.append(el("p",tx("ProjectStatus")+": "+stateLabel(state.finalStatus)));
@@ -563,6 +605,7 @@
             for(const group of state.groups || []) {
                 const card=el("section",undefined,"project-hours-card");
                 card.append(el("h3",group.direct ? tx("DirectTeam") : group.name),el("p",stateLabel(group.status)));
+                appendReviewer(card,group);
                 if(group.note)card.append(el("p",group.note));
                 const tools=el("div",undefined,"project-hours-controls");
                 const mutation={groupId:group.id,revision:group.revision ?? state.revision};
@@ -610,6 +653,7 @@
                 card.append(el("strong",(names.get(change.employeeId)||change.employeeName||tx("Worker"))+" "+change.day),
                     el("p",(change.fromTime || clock(change.fromTimestamp))+" → "+(change.toTime || clock(change.toTimestamp))+" / "+stateLabel(change.status)),
                     el("p",change.reason));
+                appendReviewer(card,change);
                 if(change.note)card.append(el("p",change.note));
                 const values={correctionId:change.id,revision:state.revision};
                 if(change.canReview)card.append(btn("Approve",()=>send("approveCorrection",values,scope)),

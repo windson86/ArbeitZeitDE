@@ -20,7 +20,7 @@
         if (project.assignments?.[id]?.active === false) return false;
         const team = project.demoBoard || project.team;
         if (!team) return window.isDemoProjectAssignmentActive(project.assignments?.[id]);
-        return [team.supervisor, team.manager, team.warehouseKeeper].includes(id)
+        return [team.supervisor, team.manager, team.secondManager, team.warehouseKeeper].includes(id)
             || [team.leads, team.workers, team.ungroupedWorkers].some(group => Object.hasOwn(group || {}, id));
     }
 
@@ -50,7 +50,8 @@
 
     function removeFromDraft(draft, person) {
         if (draft.supervisor === person) draft.supervisor = null;
-        if (draft.manager === person) draft.manager = null;
+        if (draft.manager === person) { draft.manager = draft.secondManager; draft.secondManager = null; }
+        else if (draft.secondManager === person) draft.secondManager = null;
         if (draft.warehouseKeeper === person) draft.warehouseKeeper = null;
         draft.workers.delete(person);
         draft.ungroupedWorkers.delete(person);
@@ -103,6 +104,7 @@
             const value = {
                 supervisor: saved.supervisor || null,
                 manager: saved.manager || null,
+                secondManager: saved.secondManager || null,
                 warehouseKeeper: saved.warehouseKeeper || null,
                 leads: new Set(Object.keys(saved.leads || {})),
                 workers: new Map(Object.entries(saved.workers || {}).map(([id, lead]) => [id, lead || null])),
@@ -124,7 +126,9 @@
             const workers = new Map(existing.filter(id => roleOf(id) === "radnik").map(id => [id, null]));
             const leads = new Set(existing.filter(id => roleOf(id) === "grupovodja"));
             const supervisor = existing.find(id => roleOf(id) === "supervizor") || null;
-            let manager = existing.find(id => roleOf(id) === "voditelj") || null;
+            const knownManagers = existing.filter(id => roleOf(id) === "voditelj");
+            let manager = knownManagers[0] || null;
+            const secondManager = knownManagers[1] || null;
             for (const id of workers.keys()) {
                 const lead = employees[id].foremanEmployeeId;
                 if (roleOf(lead) !== "grupovodja" || project.assignments?.[lead]?.active === false) continue;
@@ -138,7 +142,7 @@
             const warehouseKeeper = canUseWarehouse(project.warehouseKeeperEmployeeId)
                 ? project.warehouseKeeperEmployeeId
                 : null;
-            draft = { supervisor, manager, leads, workers, warehouseKeeper, ungroupedWorkers };
+            draft = { supervisor, manager, secondManager, leads, workers, warehouseKeeper, ungroupedWorkers };
             if (!scoped) drafts.set(project,draft);
         }
         if (draft.warehouseKeeper && !canUseWarehouse(draft.warehouseKeeper)) draft.warehouseKeeper = null;
@@ -154,6 +158,7 @@
             onChange({
                 supervisor: draft.supervisor || "",
                 manager: draft.manager || "",
+                secondManager: draft.secondManager || "",
                 warehouseKeeper: draft.warehouseKeeper || "",
                 leads: Object.fromEntries([...draft.leads].map(id => [id, true])),
                 workers: Object.fromEntries([...draft.workers].map(([id, lead]) => [id, lead || ""])),
@@ -163,17 +168,20 @@
 
         const canManage = person => Boolean(employees[person]) && isAvailable(person) && (!scoped || (scoped.canManage(person) && draft.warehouseKeeper!==person));
         const roleForTarget = {supervisor:"supervizor",manager:"voditelj",leads:"grupovodja",direct:"radnik"};
+        const managerSlots = () => [draft.manager, draft.secondManager];
+        const assignedManager = () => managerSlots().find(id => id && isAvailable(id));
+        const fullManagers = () => managerSlots().every(id => id && isAvailable(id));
         function canDrop(person,target) {
             if (person && (!canManage(person) || (draft.leads.has(target) && !isAvailable(target)))) return false;
+            if (target==="manager" && person && fullManagers() && !managerSlots().includes(person)) return false;
             if (!scoped) return true;
             if (saving || target==="warehouse" || target==="ungrouped") return false;
             if (!person) return (target==="pool" || target==="direct" || draft.leads.has(target) ||
                 Object.values(employees).some(employee=>employee.accessRoleId===roleForTarget[target])) &&
                 Object.keys(employees).some(id=>canManage(id) && canDrop(id,target));
             if (!canManage(person)) return false;
-            if (target==="pool") return [draft.supervisor,draft.manager].includes(person) ||
+            if (target==="pool") return [draft.supervisor,...managerSlots()].includes(person) ||
                 draft.leads.has(person) || draft.workers.has(person) || draft.ungroupedWorkers.has(person);
-            if (target==="manager" && draft.manager && draft.manager!==person) return false;
             if (target==="supervisor" && draft.supervisor && draft.supervisor!==person) return false;
             const targetRole = Object.hasOwn(roleForTarget,target) ? roleForTarget[target] :
                 draft.leads.has(target) && isAvailable(target) && roleOf(target)==="grupovodja" ? "radnik" : null;
@@ -217,12 +225,12 @@
             }
             if (scoped) { void scopedMove(person,target); return; }
             const eligible = target === "supervisor" ? hasAccessLevel(person, "supervizor")
-                : target === "manager" ? hasAccessLevel(person, "voditelj")
+                : target === "manager" ? roleOf(person) === "voditelj"
                 : target === "warehouse" ? canUseWarehouse(person)
                 : target === "leads" ? hasAccessLevel(person, "grupovodja")
                 : hasAccessLevel(person, "radnik") && (target === "ungrouped"
-                    || (target === "direct" && draft.manager) || draft.leads.has(target));
-            const alreadyOnBoard = [draft.supervisor, draft.manager, draft.warehouseKeeper].includes(person)
+                    || (target === "direct" && assignedManager()) || draft.leads.has(target));
+            const alreadyOnBoard = [draft.supervisor, ...managerSlots(), draft.warehouseKeeper].includes(person)
                 || draft.leads.has(person) || draft.workers.has(person) || draft.ungroupedWorkers.has(person);
             if (target !== "pool" && eligible && !alreadyOnBoard
                 && !window.confirmDemoProjectAssignment(assignmentCompany, projectId, person, assignmentDates())) {
@@ -233,8 +241,11 @@
                 removeFromDraft(draft, person);
             } else if (target === "supervisor" && hasAccessLevel(person, "supervizor")) {
                 draft.supervisor = person;
-            } else if (target === "manager" && hasAccessLevel(person, "voditelj")) {
-                draft.manager = person;
+            } else if (target === "manager" && roleOf(person) === "voditelj") {
+                if (!managerSlots().includes(person)) {
+                    if (!assignedManager() || !draft.manager || !isAvailable(draft.manager)) draft.manager = person;
+                    else draft.secondManager = person;
+                }
             } else if (target === "warehouse") {
                 if (!canUseWarehouse(person)) {
                     message.textContent = t("demoWarehouseDenied");
@@ -246,7 +257,7 @@
             } else if (target === "ungrouped" && hasAccessLevel(person, "radnik")) {
                 draft.workers.delete(person);
                 draft.ungroupedWorkers.add(person);
-            } else if (target === "direct" && hasAccessLevel(person, "radnik") && draft.manager) {
+            } else if (target === "direct" && hasAccessLevel(person, "radnik") && assignedManager()) {
                 draft.ungroupedWorkers.delete(person);
                 draft.workers.set(person, null);
             } else if (draft.leads.has(target) && hasAccessLevel(person, "radnik")) {
@@ -352,7 +363,7 @@
                 warehouse.appendChild(remove);
             }
             const supervisor = lane("supervisor", "demoRole_supervizor", draft.supervisor ? [draft.supervisor] : []);
-            const manager = lane("manager", "demoRole_voditelj", draft.manager ? [draft.manager] : []);
+            const manager = lane("manager", "projectTeamManagers", managerSlots().filter(Boolean));
             const leads = lane("leads", "demoBoardLeads", [...draft.leads]);
             const direct = [...draft.workers.keys()].filter(id => !draft.workers.get(id));
             const directlyAssigned = lane("direct", "demoBoardDirect", direct);

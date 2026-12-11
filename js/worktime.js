@@ -124,7 +124,7 @@ async function loadAssignedProjectOptions(force = false) {
                 const team = edit?.board || project.team;
                 const assignment = project.assignments?.[employeeId];
                 const inactive = edit?.inactiveEmployees?.[employeeId];
-                const assigned = team ? [team.supervisor, team.manager, team.warehouseKeeper].includes(employeeId) ||
+                const assigned = team ? [team.supervisor, team.manager, team.secondManager, team.warehouseKeeper].includes(employeeId) ||
                     [team.leads, team.workers, team.ungroupedWorkers].some(group => Object.hasOwn(group || {}, employeeId))
                     : assignment || inactive === false;
                 if (!assigned || (inactive === undefined ? assignment?.active === false : inactive !== false) ||

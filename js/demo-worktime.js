@@ -45,7 +45,7 @@
     function projectMemberIds(project) {
         const team = project.demoBoard || project.team;
         const ids = team
-            ? [team.supervisor, team.manager, team.warehouseKeeper, ...Object.keys(team.leads || {}),
+            ? [team.supervisor, team.manager, team.secondManager, team.warehouseKeeper, ...Object.keys(team.leads || {}),
                 ...Object.keys(team.workers || {}), ...Object.keys(team.ungroupedWorkers || {})]
             : Object.keys(project.assignments || {});
         return new Set(ids.filter(id => id && project.assignments?.[id]?.active !== false));
@@ -789,9 +789,9 @@
             if (role==="moderator" || role==="admin") return true;
             const team=project.demoBoard || project.team, id=session.employeeId;
             if(!id || company.employeeArchive?.[id]===true || project.assignments?.[id]?.active===false) return false;
-            return team ? team[role==="voditelj"?"manager":"supervisor"]===id :
-                [...projectMemberIds(project)].find(key=>company.employees[key]?.accessRoleId===role &&
-                    company.employeeArchive?.[key]!==true)===id;
+            return team ? (role==="voditelj" ? [team.manager,team.secondManager].includes(id) : team.supervisor===id) :
+                [...projectMemberIds(project)].filter(key=>company.employees[key]?.accessRoleId===role &&
+                    company.employeeArchive?.[key]!==true).slice(0,role==="voditelj"?2:1).includes(id);
         }
 
 
@@ -853,14 +853,16 @@
                 company.employees[id] && (!projectActive || company.employeeArchive?.[id] !== true)));
             const team = new Set(assigned);
             const savedTeam = project.demoBoard || project.team;
+            const coordinatingManager = [savedTeam?.manager,savedTeam?.secondManager].find(id =>
+                company.employees[id] && company.employeeArchive?.[id]!==true && project.assignments?.[id]?.active!==false);
             const supervisorOf = id => {
                 const employee = company.employees[id];
                 let supervisorId = project.assignments?.[id]?.addedFromProfile
                     ? null : employee.foremanEmployeeId || employee.managerEmployeeId;
                 if (savedTeam) {
-                    if (Object.hasOwn(savedTeam.workers || {}, id)) supervisorId = savedTeam.workers[id] || savedTeam.manager;
-                    else if (savedTeam.leads?.[id]) supervisorId = savedTeam.manager;
-                    else if (savedTeam.manager === id) supervisorId = savedTeam.supervisor;
+                    if (Object.hasOwn(savedTeam.workers || {}, id)) supervisorId = savedTeam.workers[id] || coordinatingManager;
+                    else if (savedTeam.leads?.[id]) supervisorId = coordinatingManager;
+                    else if ([savedTeam.manager,savedTeam.secondManager].includes(id)) supervisorId = savedTeam.supervisor;
                     else supervisorId = null;
                 }
                 const supervisor = company.employees[supervisorId];

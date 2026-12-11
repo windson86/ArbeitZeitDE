@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {updateProjectTeam,runProjectTeamAssignment} from './project-team-assignments.mjs';
 
 const roles={worker:'radnik', other:'radnik', lead:'grupovodja', nextLead:'grupovodja',
-    manager:'voditelj', peer:'voditelj', supervisor:'supervizor', moderator:'moderator'};
+    manager:'voditelj', peer:'voditelj', thirdManager:'voditelj', supervisor:'supervizor', moderator:'moderator'};
 const people=Object.fromEntries(Object.entries(roles).map(([id,accessRoleId])=>[id,{accessRoleId}]));
 const board={manager:'manager',supervisor:'supervisor',warehouseKeeper:'peer',leads:{lead:true},workers:{other:'lead'}};
 const edit={board,schedule:{keep:true},assignmentHistory:{former:true}};
@@ -45,14 +45,23 @@ test('guardrails reject a different manager, equal or higher roles, wrong group,
     expect({actor:{...actor,web:false}},'permission-denied');
     expect({project:{status:'closed'}},'permission-denied');
 });
-test('assigned supervisor can replace a lower manager explicitly, never themselves',()=>{
+test('assigned supervisor can add two managers without replacing either; the second can manage workers',()=>{
     const boss={employeeId:'supervisor',role:'supervizor',web:true};
-    assert.throws(()=>updateProjectTeam({...args,actor:boss,employeeId:'peer'}),{message:'seat-occupied'});
-    const removed=updateProjectTeam({...args,actor:boss,employeeId:'manager',operation:'remove'});
-    const assigned=updateProjectTeam({...args,edit:removed,actor:boss,employeeId:'peer'});
-    assert.equal(assigned.board.manager,'peer');
+    const assigned=updateProjectTeam({...args,actor:boss,employeeId:'peer'});
+    assert.equal(assigned.board.manager,'manager');
+    assert.equal(assigned.board.secondManager,'peer');
+    assert.throws(()=>updateProjectTeam({...args,actor:boss,edit:assigned,employeeId:'thirdManager'}),{message:'seat-occupied'});
+    const manager2={employeeId:'peer',role:'voditelj',web:true};
+    const team=updateProjectTeam({...args,actor:manager2,edit:assigned,employeeId:'worker'});
+    assert.equal(team.board.workers.worker,'');
+    assert.throws(()=>updateProjectTeam({...args,actor:manager2,edit:assigned,employeeId:'manager'}),{code:'permission-denied'});
+    const removed=updateProjectTeam({...args,actor:boss,edit:team,employeeId:'manager',operation:'remove'});
+    assert.equal(removed.board.manager,'peer');
+    assert.equal(removed.board.secondManager,'');
+    assert.equal(removed.assignmentHistory.manager,true);
     assert.throws(()=>updateProjectTeam({...args,actor:boss,employeeId:'supervisor',operation:'remove'}),{code:'permission-denied'});
 });
+
 test('stored company/project membership is rechecked and persistence only changes the selected project edit',async()=>{
     const root={companyAccess:{managerUid:{companyId:'demo',employeeId:'manager',role:'voditelj'}},
         managedCompanies:{demo:{employees:people,projects:{p:{team:board},other:{team:{manager:'peer'}}},

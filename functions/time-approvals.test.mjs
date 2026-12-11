@@ -8,7 +8,7 @@ const companyId='demo', projectId='p', weekStart=MON;
 function fixture(){
     let nextId=0;
     const employees={a:{accessRoleId:'grupovodja',displayName:'Foreman A'},b:{accessRoleId:'grupovodja'},
-        m:{accessRoleId:'voditelj'}, stranger:{accessRoleId:'voditelj'},sup:{accessRoleId:'supervizor'},director:{accessRoleId:'direktor'},
+        m:{accessRoleId:'voditelj',displayName:'Mason Carter'}, m2:{accessRoleId:'voditelj',displayName:'Ethan Brooks'}, stranger:{accessRoleId:'voditelj'},sup:{accessRoleId:'supervizor'},director:{accessRoleId:'direktor'},
         w:{accessRoleId:'radnik'},x:{accessRoleId:'radnik'}};
     const proj={name:'Test project',team:{manager:'m',supervisor:'sup',leads:{a:true,b:true},workers:{w:'a',x:'b'}}};
     const tokens={};
@@ -16,7 +16,7 @@ function fixture(){
         tokens[employeeId]={uid:'uid_'+employeeId};
         return ['uid_'+employeeId,{companyId:company,employeeId,role}];
     };
-    const companyAccess=Object.fromEntries([web('m','voditelj'),web('stranger','voditelj'),web('sup','supervizor'),
+    const companyAccess=Object.fromEntries([web('m','voditelj'),web('m2','voditelj'),web('stranger','voditelj'),web('sup','supervizor'),
         web('director','direktor'),web('foreign','direktor','other')]);
     const invites={},mobileAccess={},employeeCredentials={},owners={};
     for(const lead of ['a','b']){
@@ -354,4 +354,71 @@ test('foreman request routes to first available manager, supervisor, moderator o
        await assert.rejects(f.act(user,'approveCorrection',{correctionId}),{code:'permission-denied'});
     assert.equal((await f.act(users[expected],'approveCorrection',{correctionId})).corrections[0].status,'approved');
  }
+});
+
+
+test('both managers see one submission; simultaneous approvals store just one reviewer and time',async()=>{
+    const f=fixture();
+    f.set('managedCompanies/demo/projects/p/team/secondManager','m2');
+    assert.deepEqual((await f.call('m2','projects')).projects,[{id:'p',name:'Test project'}]);
+    assert.deepEqual(await f.call('m2','version'),{approvalVersion:0});
+    await f.act('a','submit',{groupId:'a'});
+    const views=await Promise.all(['m','m2'].map(u=>f.call(u,'get')));
+    assert.ok(views.every(v=>v.groups.find(g=>g.id==='a').canReview));
+    const results=await Promise.allSettled(['m','m2'].map((u,i)=>f.call(u,'approve',{groupId:'a',revision:views[i].revision})));
+    assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+    assert.equal(results.find(r=>r.status==='rejected').reason.code,'failed-precondition');
+    const idx=results.findIndex(r=>r.status==='fulfilled');
+    const expected=idx===0?'Mason Carter':'Ethan Brooks';
+    for (const u of ['m','m2','a']) {
+        const view=await f.call(u,'get');
+        const result=view.groups.find(g=>g.id==='a');
+        assert.equal(result.status,'approved');
+        assert.equal(result.canReview,false);
+        assert.equal(result.reviewedByName,expected);
+        assert.equal(result.reviewedAt,at(SAT,'20:00'));
+        assert.ok(!JSON.stringify(result).includes(idx===0?'uid_m':'uid_m2'));
+    }
+    assert.equal(Object.values(f.state().audit).filter(a=>a.action==='approve').length,1);
+    assert.deepEqual(await f.call('m','version'),{approvalVersion:2});
+    await assert.rejects(f.call('stranger','version'),{code:'permission-denied'});
+});
+
+test('both managers can review the same correction without widening authorization',async()=>{
+    const f=fixture();
+    f.set('managedCompanies/demo/projects/p/team/secondManager','m2');
+    const req={groupId:'a',employeeId:'w',day:MON,eventId:'start',source:'mobileEvents',toTimestamp:at(MON,'07:00'),reason:'Requested change'};
+    const requested=await f.act('a','requestCorrection',req);
+    const correctionId=requested.corrections[0].id;
+    const views=await Promise.all(['m','m2'].map(u=>f.call(u,'get')));
+    assert.ok(views.every(v=>v.corrections[0].canReview));
+    await assert.rejects(f.act('a','approveCorrection',{correctionId}),{code:'permission-denied'});
+    const result=await f.call('m2','approveCorrection',{correctionId,revision:views[1].revision});
+    assert.equal(result.corrections[0].reviewedByName,'Ethan Brooks');
+    await assert.rejects(f.call('m','approveCorrection',{correctionId,revision:views[0].revision}),{code:'failed-precondition'});
+    f.set('managedCompanies/demo/employeeArchive/m2',true);
+    await assert.rejects(f.call('m2','get'),{code:'permission-denied'});
+    assert.equal(f.state().corrections[correctionId].reviewedByName,'Ethan Brooks');
+    assert.equal(f.get('managedCompanies/demo/worktime/w/2026-11/'+MON+'/mobileEvents/start').time,'07:33');
+});
+
+test('adding a second manager does not reopen a previously approved week',async()=>{
+    const f=fixture();
+    await f.act('a','submit',{groupId:'a'});
+    await f.act('m','approve',{groupId:'a'});
+    f.set('managedCompanies/demo/projects/p/team/secondManager','m2');
+    assert.equal((await f.call('m2','get')).groups.find(g=>g.id==='a').status,'approved');
+});
+
+
+test('direct approval never includes the approving manager’s own recorded hours',async()=>{
+    const f=fixture();
+    f.set('managedCompanies/demo/projects/p/team',{manager:'m',secondManager:'m2',supervisor:'sup',workers:{w:''}});
+    f.record('m',MON,'events','start','START','07:00');
+    f.record('m',MON,'events','stop','STOP','08:00');
+    assert.equal((await f.call('m','get')).groups[0].canDirectApprove,false);
+    await assert.rejects(f.act('m','directApprove',{groupId:'@direct'}),{code:'failed-precondition'});
+    assert.equal((await f.call('m2','get')).groups[0].canDirectApprove,true);
+    const approved=await f.act('m2','directApprove',{groupId:'@direct'});
+    assert.equal(approved.groups[0].reviewedByName,'Ethan Brooks');
 });

@@ -42,7 +42,7 @@
             const edit = changes?.projects?.[projectId];
             const team = edit?.board || project.demoBoard || project.team;
             const ids = new Set(team
-                ? [team.supervisor, team.manager, team.warehouseKeeper, ...Object.keys(team.leads || {}),
+                ? [team.supervisor, team.manager, team.secondManager, team.warehouseKeeper, ...Object.keys(team.leads || {}),
                     ...Object.keys(team.workers || {}), ...Object.keys(team.ungroupedWorkers || {})]
                 : Object.keys(project.assignments || {}));
             for (const [id, assignment] of Object.entries(project.assignments || {})) {

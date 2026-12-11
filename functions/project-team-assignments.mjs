@@ -24,12 +24,13 @@ export function updateProjectTeam({project, edit={}, people, archive, actor, emp
     const board = {
         supervisor:saved?.supervisor || '',
         manager:saved?.manager || '',
+        secondManager:saved?.secondManager || '',
         warehouseKeeper:saved?.warehouseKeeper || (!saved ? project.warehouseKeeperEmployeeId || '' : ''),
         leads:mapOf(saved?.leads), workers:mapOf(saved?.workers), ungroupedWorkers:mapOf(saved?.ungroupedWorkers)
     };
     if (!saved) {
         board.supervisor = baseIds.find(id=>eligible(id,'supervizor')) || '';
-        board.manager = baseIds.find(id=>eligible(id,'voditelj')) || '';
+        [board.manager='',board.secondManager=''] = baseIds.filter(id=>eligible(id,'voditelj')).slice(0,2);
         for (const id of baseIds) {
             if (eligible(id,'grupovodja')) board.leads[id]=true;
             else if (eligible(id,'radnik')) {
@@ -38,15 +39,15 @@ export function updateProjectTeam({project, edit={}, people, archive, actor, emp
                     board.leads[lead]=true;
                     board.workers[id]=lead;
                 } else board.workers[id]='';
-            } else if (![board.manager,board.supervisor,board.warehouseKeeper].includes(id)) board.ungroupedWorkers[id]=true;
+            } else if (![board.manager,board.secondManager,board.supervisor,board.warehouseKeeper].includes(id)) board.ungroupedWorkers[id]=true;
         }
     }
-    check(actor.role!=='voditelj' || (board.manager===actor.employeeId && eligible(actor.employeeId,'voditelj')));
+    check(actor.role!=='voditelj' || ([board.manager,board.secondManager].includes(actor.employeeId) && eligible(actor.employeeId,'voditelj')));
     check(actor.role!=='supervizor' || (board.supervisor===actor.employeeId && eligible(actor.employeeId,'supervizor')));
     const role=roleOf(employeeId), slot=own(targets,role);
     check(slot && employeeId!==actor.employeeId && roles.indexOf(role)<roles.indexOf(actor.role) &&
         own(archive,employeeId)!==true);
-    const isMember = [board.manager,board.supervisor,board.warehouseKeeper].includes(employeeId) ||
+    const isMember = [board.manager,board.secondManager,board.supervisor,board.warehouseKeeper].includes(employeeId) ||
         [board.leads,board.workers,board.ungroupedWorkers].some(map=>Object.hasOwn(map,employeeId));
     check(operation==='assign' || operation==='remove','invalid-argument');
     check(!leadId || (operation==='assign' && role==='radnik' && own(board.leads,leadId)===true &&
@@ -54,14 +55,20 @@ export function updateProjectTeam({project, edit={}, people, archive, actor, emp
     // Keep an independent warehouse assignment intact. This editor is for project team roles.
     check(board.warehouseKeeper!==employeeId || operation!=='remove','failed-precondition','warehouse-assignment');
     if (operation==='remove') check(isMember && active(employeeId),'failed-precondition','assignment-not-found');
-    if (slot==='manager' || slot==='supervisor') {
+    const assignmentSlot = slot === 'manager' ?
+        (['manager','secondManager'].find(key=>board[key]===employeeId) ||
+            ['manager','secondManager'].find(key=>!eligible(board[key],role))) : slot;
+    if (slot==='manager') check(assignmentSlot, 'failed-precondition','seat-occupied');
+    if (slot==='manager' && operation==='remove') check(board[assignmentSlot]===employeeId,'failed-precondition','assignment-not-found');
+    if (slot==='supervisor') {
         if (operation==='assign') check(!board[slot] || board[slot]===employeeId || !eligible(board[slot],role),
             'failed-precondition','seat-occupied');
         else check(board[slot]===employeeId,'failed-precondition','assignment-not-found');
     }
     // Preserve all unrelated slots, settings and history. Only the selected person's assignment can change.
     if (operation==='remove') {
-        if (board.manager===employeeId) board.manager='';
+        if (board.manager===employeeId) { board.manager=board.secondManager; board.secondManager=''; }
+        else if (board.secondManager===employeeId) board.secondManager='';
         if (board.supervisor===employeeId) board.supervisor='';
         delete board.workers[employeeId];
         delete board.ungroupedWorkers[employeeId];
@@ -76,7 +83,7 @@ export function updateProjectTeam({project, edit={}, people, archive, actor, emp
         delete board.ungroupedWorkers[employeeId];
         if (slot==='leads') board.leads[employeeId]=true;
         else if (slot==='workers') board.workers[employeeId]=leadId;
-        else board[slot]=employeeId;
+        else board[assignmentSlot]=employeeId;
     }
     return {...edit,board,inactiveEmployees:{...(edit.inactiveEmployees || {}),[employeeId]:operation==='remove'},
         assignmentHistory:{...(edit.assignmentHistory || {}),[employeeId]:true}};
