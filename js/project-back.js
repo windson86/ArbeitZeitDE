@@ -1,4 +1,4 @@
-// Android's Back uses real same-document entries for the projects list and detail.
+// Keep browser history for mobile projects and employee profiles.
 (() => {
     const key = "werkregieProjectRoute";
     const routes = new Map();
@@ -31,7 +31,7 @@
 
     window.projectBack = {
         open(flow, list, home) {
-            if (!mobile() || !owner()) return;
+            if ((flow !== "employees" && !mobile()) || !owner()) return;
             let route = find(flow);
             if (!route && valid(current()) && current().flow === flow) {
                 route = { ...current(), list, home };

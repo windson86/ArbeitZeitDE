@@ -35,7 +35,7 @@
     }
 
     window.confirmDemoProjectAssignment = (company, projectId, employeeId, target = company.projects?.[projectId] || {}) => {
-        if (!company.employees?.[employeeId] || company.employeeArchive?.[employeeId] === true || !isActive(target)) return true;
+        if (!company.employees?.[employeeId] || company.employeeArchive?.[employeeId] === true || !isActive(target)) return false;
         const conflicts = Object.entries(company.projects || {}).filter(([id, project]) =>
             id !== projectId && isActive(project) && isMember(project, employeeId) && datesOverlap(target, project));
         if (!conflicts.length) return true;
@@ -86,7 +86,7 @@
     window.renderDemoProjectBoard = function (company, projectId, container, accessRoles = {}, onChange = () => {},
         { includeExampleLead = true, stacked = false, assignmentCompany = company, assignmentDates = () => company.projects[projectId], scoped = null } = {}) {
         const project = company.projects[projectId];
-        const isAvailable = id => company.employeeArchive?.[id] !== true;
+        const isAvailable = id => (assignmentCompany.employeeArchive || company.employeeArchive)?.[id] !== true;
         const employees = {
             ...company.employees,
             ...(includeExampleLead ? { [exampleLead]: { displayName: "Toni Ogledni", accessRoleId: "grupovodja" } } : {})
@@ -161,9 +161,10 @@
             });
         }
 
-        const canManage = person => !scoped || (scoped.canManage(person) && draft.warehouseKeeper!==person);
+        const canManage = person => Boolean(employees[person]) && isAvailable(person) && (!scoped || (scoped.canManage(person) && draft.warehouseKeeper!==person));
         const roleForTarget = {supervisor:"supervizor",manager:"voditelj",leads:"grupovodja",direct:"radnik"};
         function canDrop(person,target) {
+            if (person && (!canManage(person) || (draft.leads.has(target) && !isAvailable(target)))) return false;
             if (!scoped) return true;
             if (saving || target==="warehouse" || target==="ungrouped") return false;
             if (!person) return (target==="pool" || target==="direct" || draft.leads.has(target) ||
@@ -208,6 +209,12 @@
         }
 
         function move(person, target) {
+            if (!canDrop(person,target)) {
+                selected = null;
+                message.textContent = t("demoBoardInvalid");
+                render();
+                return;
+            }
             if (scoped) { void scopedMove(person,target); return; }
             const eligible = target === "supervisor" ? hasAccessLevel(person, "supervizor")
                 : target === "manager" ? hasAccessLevel(person, "voditelj")

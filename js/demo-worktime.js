@@ -539,15 +539,34 @@
         function showEmployeeProfile(company, employeeId, confirmation, selectedProjectId = "", modal) {
             const output=modal?.target || results;
             const leave=()=>modal?.close();
-            if (!modal) saveView({ detail: "employee", entityId: employeeId });
             const employee = company.employees[employeeId];
             if (!employee) return;
+            if (!modal) {
+                if (viewPick.value === "employees") {
+                    window.projectBack?.open("employees", restoreEmployeeList, () => {});
+                    window.projectBack?.detail("employees", () => {
+                        viewPick.value = "employees";
+                        companyPick.value = employeeCompany;
+                        syncViewHeading("employees");
+                        showEmployeeProfile(company, employeeId, undefined, selectedProjectId);
+                    }, restoreEmployeeList);
+                }
+                saveView({ detail: "employee", entityId: employeeId });
+            }
+            const employeeCompany = companyPick.value;
+            function restoreEmployeeList() {
+                viewPick.value = "employees";
+                companyPick.value = employeeCompany;
+                showView();
+            }
             const supervisorId = employee.foremanEmployeeId || employee.managerEmployeeId;
             const supervisor = company.employees[supervisorId]?.displayName || "—";
             const back = node("button", t("demoBackToEmployees"));
             back.type = "button";
             back.className = "demo-project-button";
-            back.addEventListener("click", showView);
+            back.addEventListener("click", () => {
+                if (!window.projectBack?.back("employees", 1)) restoreEmployeeList();
+            });
             const title = node("h3", employee.displayName);
             const details = node("dl");
             details.className = "demo-employee-details";
@@ -808,6 +827,24 @@
             });
         }
 
+        async function refreshEmployeeArchive(companyId, company) {
+            if (!window.firebaseFetch || !window.currentUser?.uid) return;
+            const cached = JSON.stringify(company.employeeArchive || {});
+            try {
+                const response = await window.firebaseFetch(FIREBASE_URL + "/managedCompanies/" +
+                    encodeURIComponent(companyId) + "/employeeArchive.json");
+                if (!response.ok) return;
+                const current = await response.json() || {};
+                if (JSON.stringify(company.employeeArchive || {}) !== cached) return;
+                company.employeeArchive = current;
+                if (JSON.stringify(current) !== cached) {
+                    for (const project of Object.values(company.projects || {})) window.invalidateDemoProjectBoard?.(project);
+                }
+            } catch (error) {
+                console.warn("Employee archive refresh failed.", error);
+            }
+        }
+
         function showProject(company, projectId, resumeEdit = false) {
             saveView({ detail: "project", entityId: projectId });
             const project = company.projects[projectId];
@@ -930,13 +967,17 @@
                     content.append(localizeText(node("h4"), "projectFormerTeam"), list);
                 }
             }
-            boardButton.addEventListener("click", () => window.renderDemoProjectBoard(company, projectId, content, data.accessRoles,
+            boardButton.addEventListener("click", async () => {
+                await refreshEmployeeArchive(companyId, company);
+                if (!results.contains(boardButton)) return;
+                window.renderDemoProjectBoard(company, projectId, content, data.accessRoles,
                 board => {
                     const before = projectMemberIds(project);
                     project.demoBoard = board;
                     stage(`projects/${projectId}/board`, board);
                     stageAssignmentHistory(company, projectId, [...before, ...projectMemberIds(project)]);
-                }, { includeExampleLead: false }));
+                }, { includeExampleLead: false });
+            });
             title.classList.add("project-color-title");
             if (window.isManagedProjectColor(project.backgroundColor) && project.backgroundColor !== "none") {
                 title.dataset.projectColor = project.backgroundColor;
@@ -985,7 +1026,9 @@
                 edit.type = "button";
                 edit.className = "demo-project-button";
                 editButton = edit;
-                edit.addEventListener("click", () => {
+                edit.addEventListener("click", async () => {
+                    await refreshEmployeeArchive(companyId, company);
+                    if (!results.contains(edit)) return;
                     saveView({ detail: "editProject", entityId: projectId });
                     const key = "arbeitzeit-edit-project:" + JSON.stringify([
                         window.currentUser.uid, window.currentUserRole, companyId, projectId
@@ -1043,7 +1086,10 @@
             else if (canDelegateTeam(companyId, company, project)) {
                 const scopedTeam=node("button",t("demoBoardOpen"));
                 scopedTeam.type="button"; scopedTeam.className="demo-project-button";
-                scopedTeam.addEventListener("click",()=>renderDelegatedTeam(companyId,company,projectId,project,content));
+                scopedTeam.addEventListener("click", async () => {
+                    await refreshEmployeeArchive(companyId, company);
+                    if (results.contains(scopedTeam)) renderDelegatedTeam(companyId,company,projectId,project,content);
+                });
                 results.appendChild(scopedTeam);
             }
             if (window.ProjectHoursUI) results.append(window.ProjectHoursUI.reportControls({companyId,company,projectId,project,
@@ -1205,7 +1251,11 @@
                     const add = node("button", t("managedProjectCreate"));
                     add.type = "button";
                     add.className = "demo-project-button managed-project-new";
-                    add.addEventListener("click", () => createProjectForm(companyPick.value));
+                    add.addEventListener("click", async () => {
+                        const id = companyPick.value;
+                        await refreshEmployeeArchive(id, company);
+                        if (results.contains(add) && companyPick.value === id) createProjectForm(id);
+                    });
                     results.prepend(add);
                 }
                 return;
