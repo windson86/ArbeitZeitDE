@@ -597,7 +597,7 @@
                         .map(([activity]) => t(`demoActivity_${activity}`));
                     const status = [];
                     if (knownAssignments(project).has(employeeId)) {
-                        status.push(t(projectMemberIds(project).has(employeeId) ? "employeeProjectAssigned" : "employeeProjectFormer"));
+                        status.push(t(window.isWerkregieProjectActive(project) && projectMemberIds(project).has(employeeId) ? "employeeProjectAssigned" : "employeeProjectFormer"));
                     }
                     if (recorded.has(id)) status.push(t("employeeProjectTimeRecorded"));
                     return [button, project.location?.city || "-", activities.join(", ") || "-", status.join(" · ")];
@@ -704,6 +704,7 @@
 
             output.appendChild(localizeText(node("h4"), "employeeProjectHistory"));
             const companyProjects = Object.entries(company.projects)
+                .filter(([, project]) => window.isWerkregieProjectActive(project))
                 .sort(([, a], [, b]) => a.name.localeCompare(b.name, language));
             if (companyProjects.length && canEditDemo() && company.employeeArchive?.[employeeId] !== true) {
                 const actions = node("div");
@@ -716,7 +717,7 @@
                 toggle.className = "demo-project-button";
                 function updateAction() {
                     const project = company.projects[selectedProject.value];
-                    toggle.disabled = !project;
+                    toggle.disabled = !window.isWerkregieProjectActive(project);
                     localizeText(toggle, project && projectMemberIds(project).has(employeeId)
                         ? "demoRemoveFromProject" : "demoAddToProject");
                 }
@@ -726,7 +727,7 @@
                     if (!canEditDemo()) return;
                     const projectId = selectedProject.value;
                     const project = company.projects[projectId];
-                    if (!project) return;
+                    if (!window.isWerkregieProjectActive(project)) return;
                     const removing = projectMemberIds(project).has(employeeId);
                     if (!removing && !window.confirmDemoProjectAssignment(company, projectId, employeeId)) return;
                     project.assignments ??= {};
@@ -765,7 +766,7 @@
             const role=window.currentUserRole;
             const session=window.demoCompanySession;
             if (session?.companyId!==companyId || !["voditelj","supervizor","moderator","admin"].includes(role) ||
-                project.active===false || ["closed","completed","archived"].includes(project.status)) return false;
+                !window.isWerkregieProjectActive(project)) return false;
             if (role==="moderator" || role==="admin") return true;
             const team=project.demoBoard || project.team, id=session.employeeId;
             if(!id || company.employeeArchive?.[id]===true || project.assignments?.[id]?.active===false) return false;
@@ -810,7 +811,9 @@
         function showProject(company, projectId, resumeEdit = false) {
             saveView({ detail: "project", entityId: projectId });
             const project = company.projects[projectId];
-            const assigned = new Set([...projectMemberIds(project)].filter(id => company.employees[id] && company.employeeArchive?.[id] !== true));
+            const projectActive = window.isWerkregieProjectActive(project);
+            const assigned = new Set([...projectMemberIds(project)].filter(id =>
+                company.employees[id] && (!projectActive || company.employeeArchive?.[id] !== true)));
             const team = new Set(assigned);
             const savedTeam = project.demoBoard || project.team;
             const supervisorOf = id => {
@@ -917,6 +920,16 @@
             boardButton.className = "demo-project-button";
             const content = node("div");
             content.append(node("h4", t("demoProjectHierarchy")), assigned.size ? hierarchy() : node("p", t("demoProjectEmpty")));
+            if (!projectActive) {
+                const former = Object.keys(company.employees).filter(id => !team.has(id) &&
+                    (knownAssignments(project).has(id) || recordedProjectIds(company, id).has(projectId)))
+                    .sort(byRoleAndName);
+                if (former.length) {
+                    const list = node("ul");
+                    for (const id of former) list.append(node("li", company.employees[id].displayName));
+                    content.append(localizeText(node("h4"), "projectFormerTeam"), list);
+                }
+            }
             boardButton.addEventListener("click", () => window.renderDemoProjectBoard(company, projectId, content, data.accessRoles,
                 board => {
                     const before = projectMemberIds(project);
@@ -931,9 +944,43 @@
             results.replaceChildren(back, title, location);
             if (details.childElementCount) results.appendChild(details);
             const companyId = companyPick.value;
+            if (!projectActive) results.append(localizeText(node("p"), "projectArchivedNotice"));
+            if (canCreateProjects()) {
+                const status = node("p");
+                status.setAttribute("role", "status");
+                const changeState = localizeText(node("button"), projectActive ? "projectArchive" : "projectRestore");
+                changeState.type = "button";
+                changeState.className = "demo-project-button";
+                changeState.addEventListener("click", async () => {
+                    if (saving || [...changes.keys()].some(path => path.startsWith(`companies/${companyId}/projects/${projectId}/`))) {
+                        status.textContent = t("projectSaveBeforeArchive");
+                        return;
+                    }
+                    if (!window.confirm(t(projectActive ? "projectArchiveConfirm" : "projectRestoreConfirm"))) return;
+                    changeState.disabled = true;
+                    status.textContent = "";
+                    try {
+                        const saved = await window.updateManagedCompanyProject(companyId, projectId, { projectActive: !projectActive });
+                        if (saved?.projectActive !== !projectActive) throw new Error("Project status was not saved.");
+                        window.applyManagedProjectStatus(project, saved);
+                        window.invalidateDemoProjectBoard(project);
+                        invalidateAssignedProjectOptions();
+                        if (results.contains(changeState)) {
+                            refreshProjectOptions(company);
+                            showProject(company, projectId);
+                        }
+                    } catch (error) {
+                        console.error(error);
+                        status.textContent = t("projectUpdateError");
+                    } finally {
+                        changeState.disabled = false;
+                    }
+                });
+                results.append(changeState, status);
+            }
             const closeEditor = () => showProject(company, projectId);
             let editButton;
-            if (canCreateProjects()) {
+            if (projectActive && canCreateProjects()) {
                 const edit = localizeText(node("button"), "managedProjectEdit");
                 edit.type = "button";
                 edit.className = "demo-project-button";
@@ -976,8 +1023,8 @@
                 });
                 results.append(edit);
             }
-            if (canCreateProjects() || (window.demoCompanySession?.companyId === companyId &&
-                ["voditelj", "supervizor"].includes(window.currentUserRole))) {
+            if (projectActive && (canCreateProjects() || (window.demoCompanySession?.companyId === companyId &&
+                ["voditelj", "supervizor"].includes(window.currentUserRole)))) {
                 const editSchedule = localizeText(node("button"), "managedScheduleEdit");
                 editSchedule.type = "button";
                 editSchedule.className = "demo-project-button";
@@ -992,7 +1039,7 @@
                 });
                 results.append(editSchedule);
             }
-            if (canEditDemo()) results.appendChild(boardButton);
+            if (projectActive && canEditDemo()) results.appendChild(boardButton);
             else if (canDelegateTeam(companyId, company, project)) {
                 const scopedTeam=node("button",t("demoBoardOpen"));
                 scopedTeam.type="button"; scopedTeam.className="demo-project-button";
@@ -1042,6 +1089,7 @@
             name.focus();
         }
 
+        let archiveExpanded = false;
         function showView() {
             syncViewHeading(viewPick.value);
             saveView({ detail: "", entityId: "" });
@@ -1093,28 +1141,40 @@
 
             if (viewPick.value === "projects") {
                 const projects = Object.entries(company.projects);
-                const rows = projects.map(([id, project]) => {
-                    const button = node("button", project.name);
-                    button.type = "button";
-                    button.className = "demo-project-button";
-                    button.addEventListener("click", () => {
-                        openManagedProjectRoute();
-                        window.projectBack?.detail("managed", () => showProject(company, id), () => window.openDemoWorktime("projects", { projectHistory: true }));
-                        showProject(company, id);
+                function projectTable(entries) {
+                    const rows = entries.map(([id, project]) => {
+                        const button = node("button", project.name);
+                        button.type = "button";
+                        button.className = "demo-project-button";
+                        button.addEventListener("click", () => {
+                            openManagedProjectRoute();
+                            window.projectBack?.detail("managed", () => showProject(company, id), () => window.openDemoWorktime("projects", { projectHistory: true }));
+                            showProject(company, id);
+                        });
+                        return [
+                            button,
+                            [project.location?.city, project.location?.region].filter(Boolean).join(" · "),
+                            String(projectMemberIds(project).size)
+                        ];
                     });
-                    return [
-                        button,
-                        [project.location?.city, project.location?.region].filter(Boolean).join(" · "),
-                        String(projectMemberIds(project).size)
-                    ];
-                });
-                const table = directoryTable([projectText, t("demoLocationLabel"), t("demoAssignedCount")], rows, true);
-                projects.forEach(([, project], index) => {
-                    if (window.isManagedProjectColor(project.backgroundColor) && project.backgroundColor !== "none") {
-                        table.tBodies[0].rows[index].dataset.projectColor = project.backgroundColor;
-                    }
-                });
-                results.replaceChildren(table);
+                    const table = directoryTable([projectText, t("demoLocationLabel"), t("demoAssignedCount")], rows, true);
+                    entries.forEach(([, project], index) => {
+                        if (window.isManagedProjectColor(project.backgroundColor) && project.backgroundColor !== "none") {
+                            table.tBodies[0].rows[index].dataset.projectColor = project.backgroundColor;
+                        }
+                    });
+                    return table;
+                }
+                const live = projects.filter(([, project]) => window.isWerkregieProjectActive(project));
+                const archived = projects.filter(([, project]) => !window.isWerkregieProjectActive(project));
+                results.replaceChildren(live.length ? projectTable(live) : localizeText(node("p"), "projectNoActive"));
+                const archive = node("details");
+                archive.open = archiveExpanded;
+                archive.addEventListener("toggle", () => { archiveExpanded = archive.open; });
+                const caption = node("summary");
+                caption.append(localizeText(node("span"), "projectArchiveList"), document.createTextNode(" (" + archived.length + ")"));
+                archive.append(caption, archived.length ? projectTable(archived) : localizeText(node("p"), "projectArchiveEmpty"));
+                results.append(archive);
                 if (canCreateProjects()) {
                     const add = node("button", t("managedProjectCreate"));
                     add.type = "button";
@@ -1209,7 +1269,7 @@
 
         function refreshProjectOptions(company) {
             setOptions(projectPick, [["", all], ...Object.entries(company.projects).map(([id, project]) =>
-                [id, project.name])]);
+                [id, window.isWerkregieProjectActive(project) ? project.name : project.name + " · " + t("projectArchivedLabel")])]);
         }
 
         function selectCompany(remembered = {}) {
@@ -1299,6 +1359,7 @@
                 const project = company.projects[id];
                 if (!project) continue;
                 if (edit.details) window.applyManagedProjectDetails?.(project, edit.details);
+                window.applyManagedProjectStatus(project, edit);
                 if (edit.schedule) project.schedule = edit.schedule;
                 rememberAssignments(project, projectMemberIds(project));
                 rememberAssignments(project, Object.keys(edit.assignmentHistory || {}).filter(id => edit.assignmentHistory[id] === true));

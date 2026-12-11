@@ -691,6 +691,18 @@ window.updateManagedCompanyProject = async function (companyId, projectId, chang
     });
 };
 
+// An explicit archive/restore decision takes precedence over legacy flags.
+window.isWerkregieProjectActive = function (project, edit) {
+    if (!project) return false;
+    const active = edit?.projectActive ?? project.projectActive;
+    if (typeof active === "boolean") return active;
+    return project.active !== false && !["inactive", "closed", "completed", "archived"].includes(project.status);
+};
+
+window.applyManagedProjectStatus = function (project, edit) {
+    if (typeof edit?.projectActive === "boolean") project.projectActive = edit.projectActive;
+};
+
 window.applyManagedProjectDetails = function (project, details) {
     if (!details) return;
     if (window.isManagedProjectColor?.(details.backgroundColor)) project.backgroundColor = details.backgroundColor;

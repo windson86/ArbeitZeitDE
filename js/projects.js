@@ -123,6 +123,11 @@ async function openCompanyProjects(companyKey, companyData, showBack = false) {
         if (!entries.length) {
             const empty = document.createElement("div"); empty.className = "project-empty-message"; empty.textContent = projectText("projectsEmpty", "No projects."); list.appendChild(empty);
         }
+        const archive = document.createElement("details");
+        const caption = document.createElement("summary");
+        const archivedCount = entries.filter(([, project]) => !window.isWerkregieProjectActive(project)).length;
+        caption.textContent = projectText("projectArchiveList") + " (" + archivedCount + ")";
+        archive.append(caption);
         entries.forEach(([projectKey, project]) => {
             const card = document.createElement("button"); card.type = "button"; card.className = "project-card project-card-button";
             const reference = project?.projectReference || `${companyData?.companyId || ""}.${project?.projectNumber || ""}`;
@@ -137,8 +142,9 @@ async function openCompanyProjects(companyKey, companyData, showBack = false) {
                     () => openCompanyProjects(companyKey, companyData, showBack));
                 openProjectDetails(projectKey, project);
             };
-            list.appendChild(card);
+            (window.isWerkregieProjectActive(project) ? list : archive).appendChild(card);
         });
+        if (archivedCount) list.appendChild(archive);
     } catch (error) { if (request === projectReadVersion) { console.error(error); showProjectError(projectText("projectLoadError", "Projects could not be loaded.")); } }
 }
 
@@ -186,11 +192,40 @@ async function renderProjectAdministration() {
         const users = await usersRes.json() || {};
         if (request !== projectReadVersion) return;
         selectedProjectData = project;
+        const projectActive = window.isWerkregieProjectActive(project);
         const projectPositions = project.positions || {};
         const assignments = project.assignments || {};
         const companyUsers = Object.entries(users).filter(([, user]) => sameCompany(user?.company, selectedProjectCompanyKey, selectedProjectCompanyData));
 
         list.innerHTML = "";
+        if (!projectActive) {
+            const info = document.createElement("p");
+            info.textContent = projectText("projectArchivedNotice");
+            list.append(info);
+        }
+        const state = document.createElement("button");
+        state.type = "button";
+        state.className = "project-secondary-action";
+        state.textContent = projectText(projectActive ? "projectArchive" : "projectRestore");
+        state.onclick = async () => {
+            if (!confirm(projectText(projectActive ? "projectArchiveConfirm" : "projectRestoreConfirm"))) return;
+            state.disabled = true;
+            const key = selectedProjectKey, company = selectedProjectCompanyKey;
+            try {
+                const patch = { active: !projectActive, updatedAt: Date.now(), updatedBy: window.currentUser?.uid || null };
+                if (!projectActive && ["inactive", "closed", "completed", "archived"].includes(project.status)) patch.status = null;
+                const response = await fetch(FIREBASE_URL + '/companies/' + encodeURIComponent(company) + '/projects/' + encodeURIComponent(key) + '.json', {
+                    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch)
+                });
+                if (!response.ok) throw new Error("Project status was not saved.");
+                invalidateAssignedProjectOptions();
+                if (selectedProjectKey === key && selectedProjectCompanyKey === company) await renderProjectAdministration();
+            } catch (error) {
+                console.error(error);
+                alert(projectText("projectUpdateError"));
+            } finally { state.disabled = false; }
+        };
+        list.append(state);
         const sectionTitle = document.createElement("div"); sectionTitle.className = "project-section-title";
         sectionTitle.textContent = projectText("projectPositionsTitle", "PROJECT POSITIONS"); list.appendChild(sectionTitle);
 
@@ -208,7 +243,9 @@ async function renderProjectAdministration() {
             const remove = document.createElement("button"); remove.type = "button"; remove.className = "project-mini-delete"; remove.textContent = "×";
             remove.title = projectText("removeProjectPosition", "Remove position");
             remove.onclick = () => removeProjectPosition(positionKey, positionName, assignments);
-            head.append(label, remove); block.appendChild(head);
+            head.append(label);
+            if (projectActive) head.append(remove);
+            block.appendChild(head);
 
             const workers = Object.entries(assignments).filter(([, a]) => a?.positionKey === positionKey);
             if (!workers.length) {
@@ -220,8 +257,8 @@ async function renderProjectAdministration() {
                     const edit = document.createElement("button"); edit.type = "button"; edit.className = "project-edit-assignment";
                     edit.textContent = projectText("editAssignmentButton", "EDIT");
                     edit.onclick = () => showAssignmentEditor(uid, assignment, companyPositions, projectPositions, companyUsers, users);
-                    row.append(worker, edit);
-                    window.bindRowOpen(row, edit);
+                    row.append(worker);
+                    if (projectActive) { row.append(edit); window.bindRowOpen(row, edit); }
                     block.appendChild(row);
                 });
             }
@@ -236,14 +273,15 @@ async function renderProjectAdministration() {
         addWorker.textContent = projectText("addProjectWorkerButton", "+ WORKER");
         addWorker.disabled = !positionEntries.length && !Object.keys(companyPositions).length;
         addWorker.onclick = () => showNewAssignmentEditor(companyPositions, projectPositions, companyUsers, assignments);
-        actions.append(addPosition, addWorker); list.appendChild(actions);
+        actions.append(addPosition, addWorker);
+        if (projectActive) list.appendChild(actions);
 
         const editProject = document.createElement("button");
         editProject.type = "button";
         editProject.className = "project-edit-project-button";
         editProject.textContent = projectText("editProjectButton", "✏️ EDIT PROJECT");
         editProject.onclick = showProjectEditor;
-        list.appendChild(editProject);
+        if (projectActive) list.appendChild(editProject);
     } catch (error) { if (request === projectReadVersion) { console.error(error); showProjectError(projectText("projectDetailsLoadError", "Project details could not be loaded.")); } }
 }
 
@@ -448,7 +486,7 @@ async function findAnotherUserProject(uid, excludedProjectKey = null) {
     const projects = await response.json() || {};
 
     for (const [projectKey, project] of Object.entries(projects)) {
-        if (projectKey === excludedProjectKey) continue;
+        if (projectKey === excludedProjectKey || !window.isWerkregieProjectActive(project)) continue;
 
         const assignment = project?.assignments?.[uid];
         if (!assignment) continue;

@@ -11,8 +11,8 @@ function check(ok, code='permission-denied', message=code) {
     if (!ok) throw new ApprovalError(code,message);
 }
 export function updateProjectTeam({project, edit={}, people, archive, actor, employeeId, operation, leadId=''}) {
-    check(project && (edit.details?.active ?? project.active)!==false &&
-        !['closed','completed','archived'].includes(edit.details?.status ?? project.status));
+    check(project && (edit.projectActive ?? ((edit.details?.active ?? project.active)!==false &&
+        !['inactive','closed','completed','archived'].includes(edit.details?.status ?? project.status))));
     check(actor.web && allowedRoles.includes(actor.role));
     const roleOf = id => own(people,id)?.accessRoleId;
     const active = id => own(edit.inactiveEmployees,id) !== true &&

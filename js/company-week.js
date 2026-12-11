@@ -31,8 +31,7 @@
 
     const cityName = project => typeof project?.location?.city === "string"
         ? project.location.city.trim().replace(/\s+/g, " ") : "";
-    const activeProject = (project, day) => project.active !== false &&
-        !["closed", "completed", "archived"].includes(project.status) &&
+    const activeProject = (project, day) => window.isWerkregieProjectActive(project) &&
         (!project.plannedStart || project.plannedStart <= day) &&
         (!project.plannedEnd || project.plannedEnd >= day);
 
@@ -74,7 +73,10 @@
         for (const [companyId, edits] of Object.entries(data.edits?.companies || {})) {
             for (const [projectId, edit] of Object.entries(edits.projects || {})) {
                 const project = data.companies[companyId]?.projects?.[projectId];
-                if (project) window.applyManagedProjectDetails(project, edit.details);
+                if (project) {
+                    window.applyManagedProjectDetails(project, edit.details);
+                    window.applyManagedProjectStatus(project, edit);
+                }
             }
         }
         const week = currentWeek();

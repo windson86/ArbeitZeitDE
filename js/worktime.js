@@ -1,6 +1,7 @@
 let pauseActive = false;
 let activePauseKind = null;
 let workActive = false;
+let openMobileShift = null;
 let workActionPending = false;
 let reisezeitActive = false;
 let reisezeitActionPending = false;
@@ -127,7 +128,7 @@ async function loadAssignedProjectOptions(force = false) {
                     [team.leads, team.workers, team.ungroupedWorkers].some(group => Object.hasOwn(group || {}, employeeId))
                     : assignment || inactive === false;
                 if (!assigned || (inactive === undefined ? assignment?.active === false : inactive !== false) ||
-                    project.active === false || ["closed", "completed", "archived"].includes(project.status)) return [];
+                    !window.isWerkregieProjectActive(project, edit)) return [];
                 window.applyManagedProjectDetails(project, edit?.details);
                 return [{
                     companyKey: mobile.companyId, projectKey, projectReference: projectKey,
@@ -147,7 +148,7 @@ async function loadAssignedProjectOptions(force = false) {
         const uid = window.currentUser.uid;
 
         return Object.entries(projects)
-            .filter(([, project]) => project?.assignments?.[uid])
+            .filter(([, project]) => window.isWerkregieProjectActive(project) && project?.assignments?.[uid])
             .map(([projectKey, project]) => {
                 const assignment = project.assignments[uid] || {};
                 return {
@@ -187,6 +188,20 @@ function invalidateAssignedProjectOptions() {
 }
 
 window.invalidateAssignedProjectOptions = invalidateAssignedProjectOptions;
+
+async function getOpenMobileProjectSchedule(projectKey) {
+    const mobile = window.mobileCompanySession;
+    if (!mobile || !projectKey) return null;
+    const project = encodeURIComponent(projectKey);
+    const paths = [`edits/projects/${project}/schedule`, `projects/${project}/schedule`];
+    for (const path of paths) {
+        const response = await window.firebaseFetch(FIREBASE_URL + "/" + mobile.companyPath + "/" + path + ".json");
+        if (!response.ok) continue;
+        const schedule = await response.json();
+        if (schedule) return schedule;
+    }
+    return null;
+}
 
 async function getActiveProjectSnapshot(force = false) {
     const options = await loadAssignedProjectOptions(force);
@@ -503,6 +518,7 @@ async function syncStateFromServer(userId) {
     ) || null;
 
     workActive = !!lastWork && isActiveWorkType(lastWork.type);
+    openMobileShift = workActive && window.mobileCompanySession ? latestSession(records).start : null;
     pauseActive = !!lastWork && lastWork.type === "PAUSE";
     activePauseKind = pauseActive ? (lastWork.pauseKind || null) : null;
 
@@ -795,9 +811,15 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
 
     try {
         await processing(processingText, async () => {
-            if (type === "START" && window.mobileCompanySession && !(await getActiveProjectSnapshot())) {
-                setStatus(t("mobileNoProjects"), true);
-                return;
+            let startProject = null;
+            if (type === "START" && window.mobileCompanySession) {
+                const previousProject = window.currentUserData?.activeProject;
+                startProject = await getActiveProjectSnapshot(true);
+                if (!startProject || (previousProject && startProject.projectKey !== previousProject)) {
+                    updateUserStateText(currentWorkStateType);
+                    setStatus(t(startProject ? "projectChooseActive" : "mobileNoProjects"), true);
+                    return;
+                }
             }
             const now = new Date();
 
@@ -814,9 +836,10 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
             let location = null;
             let address = null;
             let locationSource = null;
-            let projectKey = null;
-            let projectReference = window.currentUserData?.activeProject || null;
-            let projectCompanyKey = window.currentUserData?.activeProjectCompanyKey || null;
+            const shift = window.mobileCompanySession && (type === "START" ? startProject : openMobileShift);
+            let projectKey = shift?.projectKey || shift?.projectId || null;
+            let projectReference = shift?.projectReference || projectKey || window.currentUserData?.activeProject || null;
+            let projectCompanyKey = shift?.companyKey || shift?.projectCompanyKey || window.currentUserData?.activeProjectCompanyKey || null;
 
             if (type === "START" || type === "STOP") {
                 if (useGpsForCurrentUser()) {
@@ -858,13 +881,15 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
                     }
                 } else {
                     locationSource = "project";
-                    const project = await getActiveProjectSnapshot();
-                    projectKey = project?.projectKey || null;
-                    projectReference = project?.projectReference || projectReference;
-                    projectCompanyKey = project?.companyKey || projectCompanyKey;
-                    address = project?.location || null;
+                    const project = startProject || await getActiveProjectSnapshot();
+                    projectKey ||= project?.projectKey || null;
+                    projectReference ||= project?.projectReference || null;
+                    projectCompanyKey ||= project?.companyKey || null;
+                    address = type === "STOP" && shift
+                        ? shift.address || (project?.projectKey === projectKey ? project.location : null)
+                        : project?.location || null;
 
-                    if (!address) {
+                    if (!address && !(type === "STOP" && window.mobileCompanySession && projectKey)) {
                         const message = typeof t === "function"
                             ? t("projectAddressMissingForWork")
                             : "Active project has no address.";
@@ -878,10 +903,11 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
             let pauseKind = metadata?.pauseKind;
             if (type === "PAUSE" && pauseKind === "lunch" && window.mobileCompanySession) {
                 const active = await getActiveProjectSnapshot(true);
-                projectKey = active?.projectKey || null;
-                projectReference = active?.projectReference || projectReference;
-                projectCompanyKey = active?.companyKey || projectCompanyKey;
-                pauseKind = window.ProjectReportData?.lunchKind(active?.schedule, now.getDay()) || "lunch";
+                projectKey ||= active?.projectKey || null;
+                projectReference ||= active?.projectReference || null;
+                projectCompanyKey ||= active?.companyKey || null;
+                const schedule = active?.projectKey === projectKey ? active.schedule : (shift?.schedule ?? await getOpenMobileProjectSchedule(projectKey));
+                pauseKind = window.ProjectReportData?.lunchKind(schedule, now.getDay()) || "lunch";
             }
             const timestamp = now.getTime();
 
@@ -936,10 +962,12 @@ await saveWorktimeRecord(userId, record);
 
             // Tek nakon potvrđenog spremanja mijenjamo lokalno stanje.
             if (type === "START") {
+                if (window.mobileCompanySession) openMobileShift = { ...record, schedule: startProject?.schedule };
                 workActive = true;
                 pauseActive = false;
                 activePauseKind = null;
             } else if (type === "STOP") {
+                openMobileShift = null;
                 workActive = false;
                 pauseActive = false;
                 activePauseKind = null;

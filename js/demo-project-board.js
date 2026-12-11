@@ -25,7 +25,7 @@
     }
 
     function isActive(project) {
-        return project.active !== false && !["closed", "completed", "archived"].includes(project.status);
+        return window.isWerkregieProjectActive(project);
     }
 
     function datesOverlap(first, second) {
