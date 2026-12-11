@@ -1090,6 +1090,8 @@
         }
 
         let archiveExpanded = false;
+        let archivedEmployeesCompany = "";
+        let showArchivedEmployees = false;
         function showView() {
             syncViewHeading(viewPick.value);
             saveView({ detail: "", entityId: "" });
@@ -1108,7 +1110,25 @@
             }
 
             if (viewPick.value === "employees") {
-                const rows = Object.entries(company.employees).sort(([, a], [, b]) =>
+                if (archivedEmployeesCompany !== companyPick.value) {
+                    archivedEmployeesCompany = companyPick.value;
+                    showArchivedEmployees = false;
+                }
+                const archiveLabel = node("label");
+                const includeArchived = node("input");
+                includeArchived.type = "checkbox";
+                includeArchived.id = "showArchivedEmployees";
+                includeArchived.checked = showArchivedEmployees;
+                archiveLabel.append(includeArchived, document.createTextNode(" "),
+                    localizeText(node("span"), "employeeShowArchived"));
+                includeArchived.addEventListener("change", () => {
+                    showArchivedEmployees = includeArchived.checked;
+                    showView();
+                    results.querySelector("#showArchivedEmployees")?.focus();
+                });
+                const rows = Object.entries(company.employees)
+                    .filter(([id]) => showArchivedEmployees || company.employeeArchive?.[id] !== true)
+                    .sort(([, a], [, b]) =>
                     a.displayName.localeCompare(b.displayName, language)
                 ).map(([id, employee]) => {
                     const projects = Object.values(company.projects)
@@ -1128,7 +1148,9 @@
                         String(projects.length)
                     ];
                 });
-                results.replaceChildren(directoryTable([employeeText, t("workerOccupationDisplay"), t("demoSupervisorLabel"), t("demoProjectCount")], rows, true));
+                results.replaceChildren(archiveLabel, rows.length
+                    ? directoryTable([employeeText, t("workerOccupationDisplay"), t("demoSupervisorLabel"), t("demoProjectCount")], rows, true)
+                    : localizeText(node("p"), showArchivedEmployees ? "employeeDirectoryEmpty" : "employeeDirectoryNoActive"));
                 if (window.canCreateCompanyEmployee?.(companyPick.value) && (managedDirectory || window.demoCompanySession?.companyId)) {
                     const add = localizeText(node("button"), "employeeCreate");
                     add.type = "button";
