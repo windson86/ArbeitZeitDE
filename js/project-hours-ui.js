@@ -403,38 +403,46 @@
         }
     }
 
+    const formatAuditTime = stamp => Number.isFinite(stamp)
+        ? new Intl.DateTimeFormat(window.currentLanguage || "de",{dateStyle:"medium",timeStyle:"short"}).format(new Date(stamp))
+        : "—";
+    const eventLocation = event => {
+        const lat = Number(event.latitude ?? event.lat ?? event.location?.latitude ?? event.location?.lat);
+        const lon = Number(event.longitude ?? event.lng ?? event.location?.longitude ?? event.location?.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return tx("LocationNotRecorded");
+        return lat.toFixed(6)+", "+lon.toFixed(6);
+    };
     async function openDayEdit({companyId,projectId,row,day,language,isCurrent,onSave,previewOnly=false}) {
         const role=window.currentUserRole;
         if(!isCurrent() || (previewOnly ? role!=="programer" :
             !approvalEnabled(companyId) || !(correctionRoles.has(role)||directEditRoles.has(role)))) return;
         const scope={projectId,weekStart:window.ProjectReportData.monday(day)};
         close();
-        const dialog=el("dialog",undefined,"project-hours-dialog");
+        const dialog=el("dialog",undefined,"project-hours-dialog project-hours-audit-dialog");
         activeDialog=dialog;
-        const date=new Intl.DateTimeFormat(language,{dateStyle:"medium",timeZone:"UTC"}).format(weekDate(day));
+        const date=new Intl.DateTimeFormat(language,{dateStyle:"full",timeZone:"UTC"}).format(weekDate(day));
         const title=tx("EditDay")+" · "+row.name+" · "+date;
         dialog.setAttribute("aria-label",title);
         const status=el("p",tx("Loading"),"project-hours-status");
         status.setAttribute("role","status");
-        const area=el("div");
+        const area=el("div",undefined,"project-hours-body");
         let sending=false;
         const closeButton=btn("Close",()=>dialog.close());
         dialog.append(el("h2",title),status,area,closeButton);
         dialog.addEventListener("cancel",e=>{if(sending)e.preventDefault();});
         dialog.addEventListener("close",()=>{if(activeDialog===dialog)activeDialog=null;dialog.remove();});
-        document.body.append(dialog);
-        dialog.showModal();
+        document.body.append(dialog);dialog.showModal();
+        const active=()=>dialog.open && isCurrent();
         if(previewOnly){
-            const data=row.days[day], sessions=el("ul");
-            status.textContent=tx("DayReadOnly");
-            for(const item of data.sessions)sessions.append(el("li",item.start+" - "+item.end));
-            area.append(sessions,el("p",tx("Net")+": "+formatMinutes(data.netMinutes)),
-                el("p",tx("Pause")+": "+formatMinutes(data.pauseMinutes)));
+            const data=row.days[day];
+            area.append(el("h3",tx("OriginalRecords")));
+            for(const session of data.sessions) area.append(el("p",session.start+" – "+session.end));
+            area.append(el("p",tx("Net")+": "+formatMinutes(data.netMinutes)),el("p",tx("Pause")+": "+formatMinutes(data.pauseMinutes)));
             return;
         }
         try {
             const state=await request(companyId,"get",scope);
-            if (!dialog.open || !isCurrent()) return;
+            if (!active()) return;
             const editable=state.editableWorkers?.find(worker=>worker.id===row.employeeId);
             const group=state.groups?.find(g=>g.workers?.some(w=>w.id===row.employeeId &&
                 ((w.canRequestCorrection ?? g.canRequest ?? false) || (!state.editableWorkers && g.canEditDirectly))));
@@ -443,30 +451,48 @@
             const direct=Boolean(editable || !state.editableWorkers && group?.canEditDirectly);
             const groupId=editable?.groupId || group.id;
             const recorded=(worker.events || []).filter(e=>e.day===day && editableEvent(e));
-            const events=recorded.filter(e=>!state.corrections?.some(c=>c.status==="pending" && c.employeeId===worker.id &&
-                c.day===day && c.eventId===e.id && c.source===e.source));
-            if (!events.length) {status.textContent=tx(recorded.length ? "CorrectionPending" : "NoEditableEntries");return;}
+            const corrections=(state.corrections||[]).filter(c=>c.employeeId===worker.id&&c.day===day)
+                .sort((a,b)=>(a.requestedAt||0)-(b.requestedAt||0));
+            area.append(el("h3",tx("OriginalRecords")));
+            if(!recorded.length) area.append(el("p",tx("NoEditableEntries")));
+            for(const event of recorded){
+                const card=el("section",undefined,"project-hours-card");
+                const original=Number.isFinite(event.originalTimestamp)?event.originalTimestamp:event.timestamp;
+                card.append(el("strong",tx(event.type==="START"?"Start":"End")+" · "+eventClock(event)),
+                    el("p",tx("OriginalTime")+": "+clock(original)),
+                    el("p",tx("Location")+": "+eventLocation(event)),
+                    el("p",tx("RecordedAt")+": "+formatAuditTime(event.timestamp)));
+                const history=corrections.filter(c=>c.eventId===event.id&&c.source===event.source);
+                for(const change of history){
+                    const item=el("div",undefined,"project-hours-audit-entry");
+                    item.append(el("p",tx("ChangedTime")+": "+(change.fromTime||clock(change.fromTimestamp))+" → "+(change.toTime||clock(change.toTimestamp))),
+                        el("p",tx("Reason")+": "+(change.reason||"—")),
+                        el("p",tx("ChangedBy")+": "+(change.requestedByName||"—")+" · "+formatAuditTime(change.requestedAt)),
+                        el("p",tx("Status")+": "+stateLabel(change.status)));
+                    if(change.reviewedByName)item.append(el("p",tx("ReviewedBy")+": "+change.reviewedByName+" · "+formatAuditTime(change.reviewedAt)));
+                    if(change.note)item.append(el("p",tx("ReviewNote")+": "+change.note));
+                    card.append(item);
+                }
+                area.append(card);
+            }
+            const pendingIds=new Set(corrections.filter(c=>c.status==="pending").map(c=>c.eventId+"|"+c.source));
+            const choices=recorded.filter(e=>!pendingIds.has(e.id+"|"+e.source));
+            if(choices.length){
+                area.append(el("h3",tx("NewCorrection")));
+                area.append(buildCorrectionForm(choices,async(values,form)=>{
+                    if(sending||!active())return;
+                    sending=true;closeButton.disabled=true;form.inert=true;status.textContent=tx("Loading");
+                    try{
+                        await request(companyId,direct?"saveCorrection":"requestCorrection",{...scope,...values,groupId,
+                            revision:state.revision,employeeId:worker.id});
+                        if(active()){status.textContent=tx(direct?"Saved":"CorrectionSent");onSave?.();dialog.close();}
+                    }catch(error){if(active())status.textContent=errorLabel(error);}
+                    finally{sending=false;closeButton.disabled=false;form.inert=false;}
+                },()=>dialog.close(),direct?"Save":"SendForApproval"));
+            } else if(recorded.length) area.append(el("p",tx("CorrectionPending")));
+            if(!corrections.length) area.append(el("p",tx("NoCorrectionHistory")));
             status.textContent="";
-            area.append(buildCorrectionForm(events,async (values,form)=>{
-                if (sending || !dialog.open || !isCurrent()) return;
-                sending=true;closeButton.disabled=true;form.inert=true;status.textContent=tx("Loading");
-                try {
-                    await request(companyId,direct ? "saveCorrection" : "requestCorrection",{...scope,...values,groupId,
-                        revision:state.revision,employeeId:worker.id});
-                    if (dialog.open && isCurrent()) {
-                        form.remove();
-                        status.textContent=tx(direct ? "Saved" : "CorrectionSent");
-                        if(direct)onSave?.();
-                        closeButton.disabled=false;closeButton.focus();
-                    }
-                } catch (error) {
-                    if (dialog.open && isCurrent())status.textContent=errorLabel(error);
-                } finally {sending=false;closeButton.disabled=false;form.inert=false;}
-            },()=>dialog.close(),direct ? "Save" : "SendForApproval"));
-            area.querySelector("select")?.focus();
-        } catch (error) {
-            if (dialog.open && isCurrent())status.textContent=errorLabel(error);
-        }
+        }catch(error){if(active())status.textContent=errorLabel(error);}
     }
     const editableEvent=e=>["START","STOP"].includes(e.type) && Number.isFinite(e.timestamp);
     function buildCorrectionForm(choices,onSend,onCancel,label="Send") {
