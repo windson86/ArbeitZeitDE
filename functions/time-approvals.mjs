@@ -494,7 +494,7 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
         next.corrections[auditId]={ id:auditId,groupId,employeeId,day,eventId,source,type:event.type,status:direct?'approved':'pending',
             fromTimestamp:event.timestamp,toTimestamp,originalTimestamp:event.originalTimestamp,sourceProjectId:event.projectId,
             fromTime:event.time,toTime,reason,
-            requestedBy:actor.uid,requestedRole:actor.role,requestedAt:stamp,
+            requestedBy:actor.uid,requestedByName:actorName,requestedRole:actor.role,requestedAt:stamp,
             ...(direct ? {reviewedBy:actor.uid,reviewedByName:actorName,reviewedAt:stamp} : {}) };
         Object.assign(audit,{groupId,correctionId:auditId,...(direct ? {} : {recipientRole:reviewer.role})});
     }else{
