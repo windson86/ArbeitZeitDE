@@ -407,9 +407,13 @@
         ? new Intl.DateTimeFormat(window.currentLanguage || "de",{dateStyle:"medium",timeStyle:"short"}).format(new Date(stamp))
         : "—";
     const eventLocation = event => {
-        const lat = Number(event.latitude ?? event.lat ?? event.location?.latitude ?? event.location?.lat);
-        const lon = Number(event.longitude ?? event.lng ?? event.location?.longitude ?? event.location?.lng);
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return tx("LocationNotRecorded");
+        const rawLat = event.latitude ?? event.lat ?? event.location?.latitude ?? event.location?.lat;
+        const rawLon = event.longitude ?? event.lng ?? event.location?.longitude ?? event.location?.lng;
+        if (rawLat === null || rawLat === undefined || rawLon === null || rawLon === undefined || rawLat === "" || rawLon === "")
+            return tx("LocationNotRecorded");
+        const lat = Number(rawLat), lon = Number(rawLon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat)>90 || Math.abs(lon)>180)
+            return tx("LocationNotRecorded");
         return lat.toFixed(6)+", "+lon.toFixed(6);
     };
     async function openDayEdit({companyId,projectId,row,day,language,isCurrent,onSave,previewOnly=false}) {
