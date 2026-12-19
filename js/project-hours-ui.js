@@ -48,6 +48,11 @@
     }
 
     function weekDate(day) { return new Date(day + "T00:00:00Z"); }
+    function durationMinutes(minutes, signed=false) {
+        const n=Math.abs(Math.trunc(minutes)), h=Math.floor(n/60), m=n%60;
+        const sign=minutes<0?"−":signed && minutes>0?"+":"";
+        return sign+(h?h+" h ":"")+m+" min";
+    }
     function approvalText(approved) {
         const labels={hr:["Na odobrenju","Odobreno"],de:["Wartet auf Freigabe","Freigegeben"],en:["Awaiting approval","Approved"]};
         return (labels[window.currentLanguage] || labels.en)[approved?1:0];
@@ -55,7 +60,7 @@
     function editableDayCell(cell,row,day,dateFormat,editDay,...content) {
         const late=row.days[day].lateness;
         if(late?.offset>0){
-            const badge=el("span","+"+late.offset+" min","project-hour-offset project-hour-badge");
+            const badge=el("span",durationMinutes(late.offset,true),"project-hour-offset project-hour-badge");
             badge.dataset.level=late.level;content.push(badge);
             if(late.level==="red"){
                 const data=row.days[day], a=data.allocation;
@@ -294,8 +299,8 @@
         const totals=el("div");
         const update=()=>{
             const t=window.ProjectReportData.monthlyLateness(company,row.employeeId,pick.value);
-            const yellow=el("p",labels[1]+": "+t.yellowMinutes+" min · "+t.yellowDays+" "+labels[3],"project-hour-offset");yellow.dataset.level="yellow";
-            const red=el("p",labels[2]+": "+t.redMinutes+" min · "+t.redDays+" "+labels[3],"project-hour-offset");red.dataset.level="red";
+            const yellow=el("p",labels[1]+": "+durationMinutes(t.yellowMinutes)+" · "+t.yellowDays+" "+labels[3],"project-hour-offset");yellow.dataset.level="yellow";
+            const red=el("p",labels[2]+": "+durationMinutes(t.redMinutes)+" · "+t.redDays+" "+labels[3],"project-hour-offset");red.dataset.level="red";
             totals.replaceChildren(yellow,red);
         };
         pick.addEventListener("change",update);stats.append(pick,totals);update();
@@ -465,7 +470,7 @@
         const minutes=t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t || "") ? Number(t.slice(0,2))*60+Number(t.slice(3)) : null;
         const actual=minutes(data.actualStart), planned=minutes(scheduled);
         const offset=actual===null || planned===null ? null : actual-planned;
-        const badge=el("p",w[3]+": "+(offset===null?"—":(offset>0?"+":"")+offset+" min"),"project-hour-offset");
+        const badge=el("p",w[3]+": "+(offset===null?"—":durationMinutes(offset,true)),"project-hour-offset");
         badge.dataset.level=offset===null || offset<=0?"neutral":offset>=15?"red":"yellow";
         dialog.append(badge);
         const offsets=Object.values(row.days).map(d=>minutes(d.actualStart)).filter(n=>n!==null && planned!==null).map(n=>n-planned);
@@ -792,7 +797,7 @@
                 for(const late of state.lateArrivals){
                     const card=el("section",undefined,"project-hours-card");
                     card.append(el("strong",(names.get(late.employeeId)||late.employeeId)+" · "+late.day),
-                        el("p",late.actualStart+" / "+late.scheduledStart+" · +"+late.offset+" min","project-hour-offset project-hour-badge"));
+                        el("p",late.actualStart+" / "+late.scheduledStart+" · "+durationMinutes(late.offset,true),"project-hour-offset project-hour-badge"));
                     card.lastChild.dataset.level="red";
                     if(late.canApprove)card.append(btn("Approve",()=>withNote(card,"Reason",async reason=>{
                         try{
@@ -809,7 +814,7 @@
                 for(const late of state.approvedLateness){
                     const card=el("section",undefined,"project-hours-card");
                     card.append(el("strong",(names.get(late.employeeId)||late.employeeId)+" · "+late.day),
-                        el("p",late.actualStart+" / "+late.scheduledStart+" · +"+late.offset+" min"),
+                        el("p",late.actualStart+" / "+late.scheduledStart+" · "+durationMinutes(late.offset,true)),
                         el("p",approvalText(true)+" · "+(late.approvedByName || "")+" · "+formatAuditTime(late.approvedAt)));
                     body.append(card);
                 }
