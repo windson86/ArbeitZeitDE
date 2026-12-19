@@ -345,7 +345,7 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
 
     async function writeEvent(type) {
         const user = window.currentUser;
-        if (!user?.uid || window.currentUserRole !== "programer" ||
+        if (!user?.uid || !window.currentUserRole || window.currentUserRole === "programer" ||
             window.mobileCompanySession?.preview || typeof window.firebaseFetch !== "function") return;
 
         const parts = usageParts();
@@ -372,7 +372,8 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
 
     async function logSession() {
         const uid = window.currentUser?.uid;
-        if (!uid) return;
+        if (!uid || !window.currentUserRole || window.currentUserRole === "programer" ||
+            window.mobileCompanySession?.preview) return;
 
         const key = `arbeitzeit_usage_session_${uid}`;
         if (sessionStorage.getItem(key) === "1") return;
@@ -402,6 +403,7 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
             Object.entries(users || {}).forEach(([uid, userEvents]) => {
                 Object.values(userEvents || {}).forEach(event => {
                     if (!event || typeof event !== "object") return;
+                    if (event.role === "programer") return;
                     events.push({ ...event, day, uid });
                 });
             });
@@ -589,6 +591,7 @@ function showAuthenticatedApp() {
     if (loader) loader.style.display = "none";
     if (loginScreen) loginScreen.style.display = "none";
     if (appScreen) appScreen.style.display = "block";
+    void window.UsageTracker?.logSession();
 }
 
 function showLoginScreen() {
@@ -1236,6 +1239,8 @@ async function showProgrammerAccount(user) {
     applyLanguage(profile?.preferredLanguage || "de");
     const preview = new URLSearchParams(location.search).get("view") === "mobile";
     hideAdminButtons();
+    const usageButton = document.getElementById("usageButton");
+    if (usageButton) usageButton.style.display = preview ? "none" : "block";
     updateWebView("programer");
     localizeText(document.getElementById("accountRole"), "demoRole_programer");
     if (preview) {
