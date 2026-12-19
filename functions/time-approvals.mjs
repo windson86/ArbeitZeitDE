@@ -414,6 +414,11 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
         const groups=live.groupStates.filter(g=>visibleIds.has(g.id));
         const lateArrivals=[];
         const visibleWorkers=new Set(groups.flatMap(g=>g.workers.map(w=>w.id)));
+        const approvedLateness=Object.values(state.hourAllocations || {}).filter(a=>
+            visibleWorkers.has(a.employeeId) && days.includes(a.day) && Number.isFinite(a.approvedAt))
+            .map(a=>({employeeId:a.employeeId,day:a.day,offset:a.offset,actualStart:a.actualStart,
+                scheduledStart:a.scheduledStart,approvedAt:a.approvedAt,
+                approvedByName:a.approvedByName || Object.values(a.history || {}).find(h=>h.action==='approveProjectHours')?.requestedByName || ''}));
         for(const [employeeId,byDay] of live.byWorker){
             if(!visibleWorkers.has(employeeId)) continue;
             for(const [day,value] of byDay){
@@ -437,7 +442,7 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
                 events:correctionEvents(byDay,projectId)}));
         const revision=digest([state.version||0,groups.map(g=>[g.id,g.fingerprint]),live.finalStatus,editableWorkers,
             reviewer.role,reviewer.employeeIds || reviewer.employeeId || null]);
-        return {revision,editableWorkers,lateArrivals,approvalVersion:state.version||0,
+        return {revision,editableWorkers,lateArrivals,approvedLateness,approvalVersion:state.version||0,
             ...(actor.role==='grupovodja' ? {correctionReviewerRole:reviewer.role} : {}),
             groups:groups.map(({fingerprint,...group})=>({...group,revision})),
             corrections:corrections.sort((a,b)=>b.requestedAt-a.requestedAt).map(({requestedBy,reviewedBy,...v})=>({
@@ -476,7 +481,7 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
                     (value.id && (value.id!==allocationId || value.requestedBy===actor.uid))) return;
                 const updated={...value,id:value.id || entryId,employeeId,day,minutes:value.minutes??minutes,
                     offset,actualStart:actual,scheduledStart:scheduled,status:'approved',approvedMinutes:value.minutes??minutes,
-                    approvedBy:actor.uid,approvedAt:stamp,
+                    approvedBy:actor.uid,approvedAt:stamp,approvedByName:displayName(own(employees,actor.employeeId),actor.role),
                     history:{...history,[entryId]:{action,at:stamp,by:actor.uid,
                         requestedByName:displayName(own(employees,actor.employeeId),actor.role),reason,allocationId}}};
                 return {...state,version:(state.version||0)+1,hourAllocations:{...state.hourAllocations,[key]:updated}};
@@ -485,7 +490,7 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
             const status=offset!==null && offset>=15 && !alreadyApproved?'pending':'approved';
             const record={id:entryId,employeeId,day,minutes,offset,actualStart:actual,scheduledStart:hm(scheduled)?scheduled:null,
                 status,approvedMinutes:minutes,
-                ...(alreadyApproved?{approvedAt:value.approvedAt,approvedBy:value.approvedBy}:{}),
+                ...(alreadyApproved?{approvedAt:value.approvedAt,approvedBy:value.approvedBy,approvedByName:value.approvedByName || ''}:{}),
                 requestedBy:actor.uid,requestedByName:displayName(own(employees,actor.employeeId),actor.role),
                 requestedAt:stamp,reason};
             const updated={...record,history:{...history,[entryId]:{...record,at:stamp,previousMinutes:value.minutes??null}}};

@@ -78,7 +78,9 @@ test('red lateness is listed automatically and can be approved without changing 
     assert.equal(late.minutes,297); // Multiple projects share the day.
     const result=await f.call('director','approveProjectHours',{employeeId:'w',day:MON,minutes:297,reason:'Reviewed'});
     assert.equal(result.allocation.approvedMinutes,297);
-    assert.ok(!(await f.call('director','get')).lateArrivals.some(v=>v.employeeId==='w' && v.day===MON));
+    const refreshed=await f.call('director','get');
+    assert.ok(!refreshed.lateArrivals.some(v=>v.employeeId==='w' && v.day===MON));
+    assert.ok(refreshed.approvedLateness.some(v=>v.employeeId==='w' && v.day===MON && v.approvedAt));
 });
 
 test('late project hours remain pending until approved and preserve raw attendance',async()=>{

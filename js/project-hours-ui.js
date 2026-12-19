@@ -48,11 +48,20 @@
     }
 
     function weekDate(day) { return new Date(day + "T00:00:00Z"); }
+    function approvalText(approved) {
+        const labels={hr:["Na odobrenju","Odobreno"],de:["Wartet auf Freigabe","Freigegeben"],en:["Awaiting approval","Approved"]};
+        return (labels[window.currentLanguage] || labels.en)[approved?1:0];
+    }
     function editableDayCell(cell,row,day,dateFormat,editDay,...content) {
         const late=row.days[day].lateness;
         if(late?.offset>0){
             const badge=el("span","+"+late.offset+" min","project-hour-offset project-hour-badge");
             badge.dataset.level=late.level;content.push(badge);
+            if(late.level==="red"){
+                const data=row.days[day], a=data.allocation;
+                const approved=Boolean(a?.approvedAt && a.actualStart===data.actualStart && a.scheduledStart===data.scheduledStart);
+                content.push(el("small",approvalText(approved),"project-approval-indicator"));
+            }
         }
         const permission=editDay?.(row,day);
         if(!permission){cell.append(...content);return;}
@@ -484,6 +493,9 @@
         const save=el("button",w[5],"demo-project-button");save.type="submit";save.disabled=!canSave;form.append(save);
         const status=el("p",canSave?"":w[14],"project-hours-status");status.setAttribute("role","status");
         if(offset>=15 && !allocation?.approvedAt) dialog.append(el("p",w[8],"project-hour-offset project-hour-warning"));
+        if(offset>=15 && allocation?.approvedAt){
+            dialog.append(el("p",approvalText(true)+" · "+(allocation.approvedByName || "")+" · "+formatAuditTime(allocation.approvedAt),"project-hours-status"));
+        }
         dialog.append(form,status);
         let sending=false;
         const send=async action=>{
@@ -792,6 +804,16 @@
                             await send("get",{},scope);
                         }catch(error){status.textContent=errorLabel(error);}
                     })));
+                    body.append(card);
+                }
+            }
+            if(state.approvedLateness?.length){
+                body.append(el("h3",{hr:"Odobrena kašnjenja",de:"Freigegebene Verspätungen",en:"Approved lateness"}[window.currentLanguage] || "Approved lateness"));
+                for(const late of state.approvedLateness){
+                    const card=el("section",undefined,"project-hours-card");
+                    card.append(el("strong",(names.get(late.employeeId)||late.employeeId)+" · "+late.day),
+                        el("p",late.actualStart+" / "+late.scheduledStart+" · +"+late.offset+" min"),
+                        el("p",approvalText(true)+" · "+(late.approvedByName || "")+" · "+formatAuditTime(late.approvedAt)));
                     body.append(card);
                 }
             }
