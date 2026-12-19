@@ -67,7 +67,7 @@
         if (days.length < (week?7:28) || days.length > (week?7:31) ||
             days.some(d => typeof d !== "string" || !/^\d{4}-\d\d-\d\d$/.test(d) || !Number.isFinite(Date.parse(d)))) throw new Error("Invalid report period");
         const rows = Array.isArray(report.rows) ? report.rows : [];
-        const width = week ? 3*days.length+3 : days.length+1;
+        const width = 3*days.length+2;
         const lastCol = col(width);
         const merge = [];
         const lines = [];
@@ -84,8 +84,8 @@
         const weekday = new Intl.DateTimeFormat(locale,{weekday:"short",timeZone:"UTC"});
         const monthFormat = new Intl.DateTimeFormat(locale,{month:"long",year:"numeric",timeZone:"UTC"});
         const company = report.company || {};
-        const labelCol = width - (week?8:11);
-        const valueCol = width - (week?4:6);
+        const labelCol = width - 8;
+        const valueCol = width - 4;
         const projectName = typeof report.projectName==="string" ? report.projectName : "";
         const companyStreet = company.street || (typeof company.address === "string" ? company.address : company.address?.street) || "";
         const street = [companyStreet, company.houseNumber || company.address?.houseNumber].filter(Boolean).join(" ");
@@ -102,54 +102,45 @@
             ],i===0?29:i===1?22:21);
         }
         row(4,[],8);
-        let current;
-        if(week){
-            merge.push("A5:A6");
-            const top = [e(5,1,text.Worker,3)], bottom = [e(6,1,null,3)];
-            days.forEach((day,i)=>{
-                const c=i*3+2;
-                top.push(...span(5,c,c+2,weekday.format(d(day))+" "+shortDate.format(d(day)),i>=5?14:3));
-                bottom.push(e(6,c,text.Start,4),e(6,c+1,text.End,4),e(6,c+2,text.Pause,4));
-            });
-            top.push(...span(5,width-1,width,text.Total,3));
-            bottom.push(e(6,width-1,text.Pause,4),e(6,width,text.Net,4));
-            row(5,top,21);row(6,bottom,18);current=7;
-        }else{
-            row(5,days.map((day,i)=>e(5,i+1,Number(day.slice(-2)),[0,6].includes(d(day).getUTCDay())?14:3)).concat(e(5,width,text.Worker,3)),21);
-            current=6;
-        }
+        merge.push("A5:A6");
+        const top = [e(5,1,text.Worker,3)], bottom = [e(6,1,null,3)];
+        days.forEach((day,i)=>{
+            const c=i*3+2;
+            top.push(...span(5,c,c+2,weekday.format(d(day))+" "+shortDate.format(d(day)),[0,6].includes(d(day).getUTCDay())?14:3));
+            bottom.push(e(6,c,text.Start,4),e(6,c+1,text.End,4),e(6,c+2,text.Net,4));
+        });
+        top.push(e(5,width,text.Total,3));
+        bottom.push(e(6,width,text.Net,4));
+        row(5,top,21);row(6,bottom,18);
+        let current=7;
         for(const [idx,item] of rows.entries()){
             const n=current++;
             const light=idx%2===1;
             const band=light?6:5;
             const wrappedNameHeight=String(item.name || "").length > (week?27:33) ? 30 : 18;
-            if(week){
+            {
                 const cells=[e(n,1,item.name,light?12:11)];
                 let maxLines=1;
                 days.forEach((day,i)=>{
                     const info=getDay(item,day);
-                    const sessions=Array.isArray(info?.sessions) && info.sessions.length>1 ? info.sessions : null;
-                    const start=sessions ? sessions.map(s=>s.start || "—").join("\n") : info?.start || null;
-                    const end=sessions ? sessions.map(s=>s.end || "—").join("\n") : info?.end || null;
+                    const recorded=info?.rawSessions?.length ? info.rawSessions : info?.sessions;
+                    const sessions=Array.isArray(recorded) && recorded.length>1 ? recorded : null;
+                    const start=sessions ? sessions.map(s=>s.start || "—").join("\n") : recorded?.[0]?.start || info?.start || null;
+                    const end=sessions ? sessions.map(s=>s.end || "—").join("\n") : recorded?.[0]?.end || info?.end || null;
                     if(sessions) maxLines=Math.max(maxLines,sessions.length);
                     const c=i*3+2;
-                    cells.push(e(n,c,start,band),e(n,c+1,end,band),e(n,c+2,timeFraction(info?.pauseMinutes),light?8:7));
+                    cells.push(e(n,c,start,band),e(n,c+1,end,band),e(n,c+2,timeFraction(info?.netMinutes),light?8:7));
                 });
-                cells.push(e(n,width-1,timeFraction(item.pauseMinutes),9),e(n,width,timeFraction(item.netMinutes),9));
+                cells.push(e(n,width,timeFraction(item.netMinutes),9));
                 row(n,cells,Math.max(wrappedNameHeight,Math.min(390,maxLines*14+4)));
-            }else{
-                row(n,days.map((day,i)=>{
-                    const m=getDay(item,day)?.netMinutes;
-                    return e(n,i+1,typeof m==="number"&&Number.isFinite(m)?m/60:null,light?16:15);
-                }).concat(e(n,width,item.name,light?12:11)),wrappedNameHeight);
             }
         }
-        if(week && rows.length) {
+        if(rows.length) {
             const n=current++;
             function sum(key){const numbers=rows.map(r=>r[key]).filter(Number.isFinite);return numbers.length?numbers.reduce((a,b)=>a+b,0)/1440:null;}
-            row(n,[...span(n,1,width-2,text.Total,10),e(n,width-1,sum("pauseMinutes"),9),e(n,width,sum("netMinutes"),9)],22);
+            row(n,[...span(n,1,width-1,text.Total,10),e(n,width,sum("netMinutes"),9)],22);
         }
-        const widths=week ? [26,...days.flatMap(()=>[7.5,7.5,8]),12,12] : [...days.map(()=>5.2),33];
+        const widths=[26,...days.flatMap(()=>[7.5,7.5,10]),12];
         const cols=widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("");
         const area="'"+title.replace(/'/g,"''")+"'!$A$1:$"+lastCol+"$"+(current-1);
         const ws=header+'<worksheet xmlns="'+ns+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'+lastCol+(current-1)+'"/>'+
