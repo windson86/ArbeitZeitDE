@@ -14,9 +14,26 @@ function fixture() {
  c:{"2026-12":{[day2]:{events:{in1:ev(day2,"07:00","START")}}}}}};
 }
 const build=(kind,value,overrides=[])=>r.build({kind,value,company:fixture(),projectId:"p",project:{name:"München"},overrides});
+test("billing contains only finally approved project time; status contains unapproved actual time",()=>{
+ const model={rows:[{employeeId:"a",name:"Ana",days:{
+  "2026-12-01":{scheduledStart:"07:00",scheduledEnd:"17:00",start:"07:04",end:"16:55",netMinutes:600,actualMinutes:591},
+  "2026-12-02":{scheduledStart:"07:00",scheduledEnd:"17:00",start:"07:30",end:"17:00",netMinutes:600,actualMinutes:570}
+ }}]};
+ const weeks=[{finalStatus:"approved",groups:[{status:"approved",workers:[{id:"a",days:[
+  {day:"2026-12-01"},{day:"2026-12-02"}
+ ]}]}],lateArrivals:[{employeeId:"a",day:"2026-12-02"}]}];
+ const billing=r.prepareExport(model,weeks,"billing"), status=r.prepareExport(model,weeks,"status");
+ assert.deepEqual(Object.keys(billing.rows[0].days),["2026-12-01"]);
+ assert.equal(billing.rows[0].days["2026-12-01"].start,"07:00");
+ assert.equal(billing.rows[0].netMinutes,600);
+ assert.deepEqual(Object.keys(status.rows[0].days),["2026-12-02"]);
+ assert.equal(status.rows[0].days["2026-12-02"].start,"07:30");
+ assert.equal(status.rows[0].netMinutes,570);
+ assert.equal(r.prepareExport(model,[],"billing").rows.length,0);
+});
 test("scheduled hours and monthly yellow/red lateness remain independent",()=>{
  const schedule={enabled:true,workStart:"07:00",workEnd:"17:00",breaks:{Midday:{start:"12:00",end:"12:30",paid:true}}};
- assert.deepEqual(r.scheduledDay(schedule,"2026-12-01"),{start:"07:00",minutes:600});
+ assert.deepEqual(r.scheduledDay(schedule,"2026-12-01"),{start:"07:00",end:"17:00",minutes:600});
  assert.deepEqual(r.lateness("07:14","07:00"),{offset:14,level:"yellow"});
  assert.deepEqual(r.lateness("07:15","07:00"),{offset:15,level:"red"});
  const company={employees:{a:{displayName:"Ana"}},projects:{p:{schedule}},worktime:{a:{"2026-12":{

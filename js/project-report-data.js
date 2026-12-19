@@ -73,7 +73,7 @@
             const a=clockMinutes(pause?.start), b=clockMinutes(pause?.end);
             if (pause?.paid !== true && a !== null && b !== null && a >= start && b <= end && b > a) net -= b-a;
         }
-        return {start:period.start, minutes:Math.max(0,net)};
+        return {start:period.start, end:period.end, minutes:Math.max(0,net)};
     }
     function lateness(actual, planned) {
         const a=clockMinutes(actual), p=clockMinutes(planned);
@@ -158,7 +158,8 @@
                     e.type === "START" && (e.projectId === projectId || e.projectId === project.reference));
                 entries[day] = { start:s.sessions[0].start, end:s.sessions.at(-1).end, sessions:s.sessions,
                     rawSessions:rawSummary.sessions, actualStart:rawStart ? fmtTime(rawStart) : null,
-                    scheduledStart:planned?.start || null, lateness:lateness(rawStart ? fmtTime(rawStart) : null,planned?.start),
+                    scheduledStart:planned?.start || null, scheduledEnd:planned?.end || null,
+                    lateness:lateness(rawStart ? fmtTime(rawStart) : null,planned?.start),
                     actualMinutes:rawSummary.sessions.length ? Math.round(rawSummary.work/60000) : m,
                     netMinutes:counted, pauseMinutes:p, allocation };
                 netMinutes += counted;
@@ -182,7 +183,37 @@
                 address: typeof addr === "string" ? addr : ""
             }};
     }
-    const api = {periodDays, monday, currentDay, lunchKind, scheduledDay, lateness, monthlyLateness, summarizeDay, build};
+    function prepareExport(model, weeks, mode) {
+        const approved=new Set(), pendingLate=new Set();
+        const key=(employeeId,day)=>JSON.stringify([employeeId,day]);
+        for(const week of weeks || []) {
+            for(const late of week.lateArrivals || []) pendingLate.add(key(late.employeeId,late.day));
+            for(const group of week.groups || []) if(group.status==="approved" && (group.direct || week.finalStatus==="approved")) {
+                for(const worker of group.workers || []) for(const day of worker.days || []) {
+                    if(!day.open) approved.add(key(worker.id,day.day));
+                }
+            }
+        }
+        const rows=[];
+        for(const row of model.rows) {
+            const days={};
+            let netMinutes=0;
+            for(const [day,data] of Object.entries(row.days)) {
+                const id=key(row.employeeId,day);
+                const isApproved=approved.has(id) && !pendingLate.has(id);
+                if(mode==="billing" && (!isApproved || !data.scheduledStart || !data.scheduledEnd)) continue;
+                if(mode==="status" && isApproved) continue;
+                const start=mode==="billing"?data.scheduledStart:(data.rawSessions?.[0]?.start || data.start);
+                const end=mode==="billing"?data.scheduledEnd:(data.rawSessions?.at(-1)?.end || data.end);
+                const minutes=mode==="billing"?data.netMinutes:data.actualMinutes;
+                days[day]={...data,start,end,sessions:[{start,end}],rawSessions:[],netMinutes:minutes};
+                netMinutes+=minutes;
+            }
+            if(Object.keys(days).length) rows.push({...row,days,netMinutes});
+        }
+        return {...model,rows,exportMode:mode};
+    }
+    const api = {periodDays, monday, currentDay, lunchKind, scheduledDay, lateness, monthlyLateness, summarizeDay, build, prepareExport};
     if (typeof module !== "undefined" && module.exports) module.exports = api;
     else root.ProjectReportData = api;
 })(typeof window !== "undefined" ? window : globalThis);

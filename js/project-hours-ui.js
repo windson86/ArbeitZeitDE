@@ -189,12 +189,17 @@
                 (previous.length === 7 ? previous + "-01" : (previous || today));
         }
         updateDate();
-        const generate = el("button",tx("Download"),"demo-project-button");
+        const exportLabels={hr:["Excel za naplatu","Excel · Trenutačno stanje","Nema sati za odabrani izvještaj."],
+            de:["Excel zur Abrechnung","Excel · Aktueller Stand","Keine Stunden für diesen Bericht."],
+            en:["Excel for billing","Excel · Current status","No hours for this report."]}[window.currentLanguage] ||
+            ["Excel for billing","Excel · Current status","No hours for this report."];
+        const generate = el("button",exportLabels[0],"demo-project-button");
         generate.type = "submit";
+        const currentStatus=el("button",exportLabels[1],"demo-project-button");currentStatus.type="button";
         const mayExport = policy => window.currentUserRole === "programer" ||
             Boolean(window.companyAccessAllows?.(policy,window.currentUserRole,"printReports"));
         const allowed = mayExport(company?.accessPolicy);
-        if (allowed) form.append(generate);
+        if (allowed) form.append(generate,currentStatus);
         else form.append(el("p",tx("ApprovalDenied")));
         const status = el("p",undefined,"project-hours-status");
         status.setAttribute("role","status");
@@ -217,14 +222,17 @@
             preview.hidden=!allowed;
             status.textContent="";
             generate.disabled=false;
+            currentStatus.disabled=false;
             if (!allowed || !uid) return;
             const days = window.ProjectReportData.periodDays(selectedKind,selectedValue);
             if (!days.length) {
                 status.textContent=tx("ApprovalInvalid");
                 generate.disabled=true;
+                currentStatus.disabled=true;
                 return;
             }
             generate.disabled=true;
+            currentStatus.disabled=true;
             status.textContent=tx("Loading");
             try {
                 const snapshot = await window.loadCompanyWeekData();
@@ -260,19 +268,27 @@
                 } : null;
                 if (weekly) renderWeekPreview(preview,model,language,openWorker,editDay);
                 else renderMonthPreview(preview,model,language,editDay,openWorker);
-                if (download && model.rows.length) window.ProjectReportExport.download(model,language);
+                if(download) {
+                    const approvals=approvalEnabled(companyId) ? await Promise.all(weeks.map(weekStart=>
+                        request(companyId,"get",{projectId,weekStart}))) : [];
+                    if(!active())return;
+                    const exportModel=window.ProjectReportData.prepareExport(model,approvals,download);
+                    if(!exportModel.rows.length){status.textContent=exportLabels[2];return;}
+                    window.ProjectReportExport.download(exportModel,language);
+                }
                 status.textContent = model.incomplete ? tx("Incomplete") :
                     !model.rows.length ? tx("NoWork") : download ? tx("Downloaded") : "";
             } catch (error) {
                 if (active()) status.textContent = errorLabel(error);
-            } finally { if (active()) generate.disabled=false; }
+            } finally { if (active()) {generate.disabled=false;currentStatus.disabled=false;} }
         }
         kind.addEventListener("change",()=>{updateDate();void display(false);});
         when.addEventListener("change",()=>void display(false));
         form.addEventListener("submit",event=>{
             event.preventDefault();
-            if (!generate.disabled) void display(true);
+            if (!generate.disabled) void display("billing");
         });
+        currentStatus.addEventListener("click",()=>{if(!currentStatus.disabled)void display("status");});
         if (allowed) queueMicrotask(()=>{if(block.isConnected)void display(false);});
         return block;
     }

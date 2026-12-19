@@ -91,7 +91,9 @@
         const street = [companyStreet, company.houseNumber || company.address?.houseNumber].filter(Boolean).join(" ");
         const place = [company.postalCode || company.address?.postalCode,company.city || company.address?.city].filter(Boolean).join(" ");
         const companyInfo = [[text.Company, company.name || ""],[text.Street,street],[text.PostcodeCity,place]];
-        const title = week ? text.Week : text.Month;
+        const titles={hr:{billing:"Naplata",status:"Trenutačno stanje"},de:{billing:"Abrechnung",status:"Aktueller Stand"},
+            en:{billing:"Billing",status:"Current status"}};
+        const title = titles[lang][report.exportMode] || (week ? text.Week : text.Month);
         for(let i=0;i<3;i++){
             const start = i===0 ? projectName || text.Project : i===1 ? title :
                 week ? dateFormat.format(d(days[0]))+" – "+dateFormat.format(d(days.at(-1))) : monthFormat.format(d(days[0]));
@@ -201,7 +203,7 @@
         const link=document.createElement("a");
         link.href=href;
         const project=String(report.projectName || "Werkregie").replace(/[<>:"/\\|?*\x00-\x1f]/g,"_").slice(0,85);
-        link.download=project+"_"+report.days[0]+"_"+report.kind+".xlsx";
+        link.download=project+"_"+report.days[0]+"_"+report.kind+(report.exportMode?"_"+report.exportMode:"")+".xlsx";
         document.body.appendChild(link);
         try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(href),30000);}
     }
