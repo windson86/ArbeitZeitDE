@@ -172,7 +172,7 @@ select {
 }
 
 .app .company-director-only,
-.ea-web-view .app .admin-grid button:not(.company-director-only),
+.ea-web-view .app .admin-grid button:not(.company-director-only):not(#usageButton),
 .ea-web-view .web-overview > button,
 .ea-web-view #openMobileView {
     display: none !important;
