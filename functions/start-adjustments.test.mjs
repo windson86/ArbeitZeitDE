@@ -37,18 +37,18 @@ test('late within the window is stored as auto, counted at the scheduled start',
     assert.equal(r.status, 'auto'); assert.equal(r.countedTime, '07:00'); assert.equal(r.actualTime, '07:08');
     assert.equal(r.deltaMinutes, 8); assert.equal(r.approval, null); assert.equal(r.scheduledStart, '07:00');
 });
-test('over the window needs approval and is counted at the real time', async () => {
+test('late arrival needs approval while project time stays scheduled', async () => {
     const f = fixture(); await run(f, start('07:21'));
-    assert.equal(stored(f).status, 'needs-approval'); assert.equal(stored(f).countedTime, '07:21'); assert.equal(stored(f).deltaMinutes, 21);
+    assert.equal(stored(f).status, 'needs-approval'); assert.equal(stored(f).countedTime, '07:00'); assert.equal(stored(f).deltaMinutes, 21);
 });
 test('early within the window snaps, project can be found by internal number', async () => {
     const f = fixture(); await run(f, start('06:52', { projectId: 'demo.A7' }));
     assert.equal(stored(f).status, 'auto'); assert.equal(stored(f).deltaMinutes, -8); assert.equal(stored(f).projectId, 'p1');
 });
-test('a schedule edit overrides the base schedule, company policy changes the window', async () => {
+test('a schedule edit overrides the base schedule and the lateness threshold is 15 minutes', async () => {
     const f = fixture({ patch: { schedule: { enabled: true, workStart: '08:00' } }, policy: { windowMinutes: 5 } });
     await run(f, start('08:09'));
-    assert.equal(stored(f).scheduledStart, '08:00'); assert.equal(stored(f).status, 'needs-approval'); assert.equal(stored(f).windowMinutes, 5);
+    assert.equal(stored(f).scheduledStart, '08:00'); assert.equal(stored(f).status, 'auto'); assert.equal(stored(f).windowMinutes, 15);
 });
 test('only the first START of the day on the project is compared', async () => {
     const f = fixture({ extra: { e0: start('06:58') } });

@@ -34,8 +34,7 @@ export async function recordStartAdjustment({ db, params, event, now = Date.now 
     const root = 'managedCompanies/' + companyId;
     const policy = await read(root + '/startPolicy');
     if (policy?.enabled === false) return { skipped: 'disabled' };
-    const windowMinutes = Number.isInteger(policy?.windowMinutes) && policy.windowMinutes >= 0 && policy.windowMinutes <= 60
-        ? policy.windowMinutes : DEFAULT_WINDOW_MINUTES;
+    const windowMinutes = DEFAULT_WINDOW_MINUTES;
 
     const projectRef = event.projectId ?? event.projectKey ?? event.projectReference;
     if (!projectRef) return { skipped: 'no-project' };

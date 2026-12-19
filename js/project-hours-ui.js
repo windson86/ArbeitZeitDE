@@ -49,6 +49,11 @@
 
     function weekDate(day) { return new Date(day + "T00:00:00Z"); }
     function editableDayCell(cell,row,day,dateFormat,editDay,...content) {
+        const late=row.days[day].lateness;
+        if(late?.offset>0){
+            const badge=el("span","+"+late.offset+" min","project-hour-offset project-hour-badge");
+            badge.dataset.level=late.level;content.push(badge);
+        }
         const permission=editDay?.(row,day);
         if(!permission){cell.append(...content);return;}
         cell.classList.add("project-day-edit-cell");
@@ -94,7 +99,7 @@
                 const cell=tr.insertCell(), data=row.days[day];
                 if (!data) { cell.textContent="—"; continue; }
                 daily[day]+=data.netMinutes;
-                const sessions=data.sessions.map(session=>el("span",session.start+"-"+session.end,"project-week-session"));
+                const sessions=(data.rawSessions?.length?data.rawSessions:data.sessions).map(session=>el("span",session.start+"-"+session.end,"project-week-session"));
                 editableDayCell(cell,row,day,weekday,editDay,...sessions,el("strong",formatMinutes(data.netMinutes)));
             }
             tr.insertCell().textContent=formatMinutes(row.pauseMinutes);
@@ -147,7 +152,8 @@
                 const cell=tr.insertCell(), data=row.days[day];
                 if (weekDate(day).getUTCDay() % 6 === 0) cell.className="project-month-weekend";
                 if (!data) continue;
-                editableDayCell(cell,row,day,dateFormat,editDay,el("span",formatMinutes(data.netMinutes)));
+                const sessions=(data.rawSessions?.length?data.rawSessions:data.sessions).map(s=>el("span",s.start+"-"+s.end,"project-week-session"));
+                editableDayCell(cell,row,day,dateFormat,editDay,...sessions,el("strong",formatMinutes(data.netMinutes)));
             }
         }
         scroll.append(table); preview.append(scroll);
@@ -223,7 +229,7 @@
                 const model = window.ProjectReportData.build({kind:selectedKind,value:selectedValue,company:{...current,edits},
                     project:currentProject,projectId,overrides,hourAllocations,language});
                 const openWorker=row=>{if(active())void openWorkerCard({companyId,projectId,
-                    row,month:selectedValue.slice(0,7),language,isCurrent:active,renderEmployeeProfile});};
+                    row,company:{...current,edits},month:selectedValue.slice(0,7),language,isCurrent:active,renderEmployeeProfile});};
                 const reportByWeek=new Map(weeks.map((week,i)=>[week,reportWeeks[i]]));
                 const editDay=approvalEnabled(companyId) || role==="programer" ? (row,day)=>{
                     const info=reportByWeek.get(window.ProjectReportData.monday(day));
@@ -232,7 +238,7 @@
                     const legacyRequest=role==="voditelj" && !Array.isArray(info?.directEditEmployeeIds);
                     if(!direct && !legacyRequest && role!=="programer")return null;
                     return ()=>{if(active())void openAllocationEdit({companyId,projectId,row,day,language,isCurrent:active,
-                        scheduled:(edits?.projects?.[projectId]?.schedule ?? currentProject.schedule)?.workStart,
+                        scheduled:row.days[day].scheduledStart,
                         canSave:approvalEnabled(companyId) && Boolean(info),
                         onSave:()=>{const left=preview.querySelector(".project-week-scroll")?.scrollLeft || 0;
                             void display(false).then(()=>{const scroll=preview.querySelector(".project-week-scroll");if(scroll)scroll.scrollLeft=left;});
@@ -265,14 +271,26 @@
     const stateLabel = value => tx(statuses[value] || "Draft");
     let activeDialog;
     function close() { activeDialog?.close(); }
-    function openWorkerCard({companyId,row,month,language,isCurrent,renderEmployeeProfile}) {
+    function openWorkerCard({companyId,company,row,month,language,isCurrent,renderEmployeeProfile}) {
         close();
         const dialog=el("dialog",undefined,"project-hours-dialog project-worker-card");
         activeDialog=dialog;
         dialog.setAttribute("aria-label",tx("WorkerCard")+" · "+row.name);
         const section=el("div");
         const done=btn("Close",()=>dialog.close());
-        dialog.append(section,done);
+        const stats=el("section",undefined,"project-worker-lateness");
+        const labels={hr:["Kašnjenja po mjesecu","Žuto","Crveno","dana"],de:["Verspätungen pro Monat","Gelb","Rot","Tage"],en:["Monthly lateness","Yellow","Red","days"]}[language] || ["Monthly lateness","Yellow","Red","days"];
+        stats.append(el("h3",labels[0]));
+        const pick=el("input");pick.type="month";pick.value=month;
+        const totals=el("div");
+        const update=()=>{
+            const t=window.ProjectReportData.monthlyLateness(company,row.employeeId,pick.value);
+            const yellow=el("p",labels[1]+": "+t.yellowMinutes+" min · "+t.yellowDays+" "+labels[3],"project-hour-offset");yellow.dataset.level="yellow";
+            const red=el("p",labels[2]+": "+t.redMinutes+" min · "+t.redDays+" "+labels[3],"project-hour-offset");red.dataset.level="red";
+            totals.replaceChildren(yellow,red);
+        };
+        pick.addEventListener("change",update);stats.append(pick,totals);update();
+        dialog.append(section,stats,done);
         dialog.addEventListener("close",()=>{if(activeDialog===dialog)activeDialog=null;dialog.remove();});
         document.body.append(dialog);dialog.showModal();
         const active=()=>dialog.open && isCurrent();
@@ -439,7 +457,7 @@
         const actual=minutes(data.actualStart), planned=minutes(scheduled);
         const offset=actual===null || planned===null ? null : actual-planned;
         const badge=el("p",w[3]+": "+(offset===null?"—":(offset>0?"+":"")+offset+" min"),"project-hour-offset");
-        badge.dataset.level=offset===null || offset===0?"neutral":Math.abs(offset)>15?"red":"yellow";
+        badge.dataset.level=offset===null || offset<=0?"neutral":offset>=15?"red":"yellow";
         dialog.append(badge);
         const offsets=Object.values(row.days).map(d=>minutes(d.actualStart)).filter(n=>n!==null && planned!==null).map(n=>n-planned);
         dialog.append(el("p",w[10]+": "+offsets.filter(n=>n>0).length+" / "+offsets.length));
@@ -465,14 +483,14 @@
         const label=el("label");label.append(el("span",w[4]),reason);form.append(label);
         const save=el("button",w[5],"demo-project-button");save.type="submit";save.disabled=!canSave;form.append(save);
         const status=el("p",canSave?"":w[14],"project-hours-status");status.setAttribute("role","status");
-        if(offset>0 || allocation?.status==="pending") dialog.append(el("p",w[8],"project-hour-offset project-hour-warning"));
+        if(offset>=15 && !allocation?.approvedAt) dialog.append(el("p",w[8],"project-hour-offset project-hour-warning"));
         dialog.append(form,status);
         let sending=false;
         const send=async action=>{
             if(sending || !isCurrent() || !canSave || !form.reportValidity())return;
             const total=Number(hours.value)*60+Number(mins.value);
             if(total>1440){status.textContent=w[15];return;}
-            if(action==="approveProjectHours" && total!==allocation.minutes){status.textContent=w[15];return;}
+            if(action==="approveProjectHours" && allocation && total!==allocation.minutes){status.textContent=w[15];return;}
             sending=true;save.disabled=true;status.textContent=w[13];
             try{
                 await request(companyId,action,{projectId,weekStart:window.ProjectReportData.monday(day),employeeId:row.employeeId,day,
@@ -482,7 +500,7 @@
             finally{sending=false;save.disabled=!canSave;}
         };
         form.addEventListener("submit",e=>{e.preventDefault();void send("saveProjectHours");});
-        if(allocation?.status==="pending" && allocation.requestedBy!==window.currentUser?.uid &&
+        if(offset>=15 && !allocation?.approvedAt && allocation?.requestedBy!==window.currentUser?.uid &&
             ["supervizor","moderator","direktor","admin","programer"].includes(window.currentUserRole)){
             const approve=el("button",w[9],"demo-project-button");approve.type="button";
             approve.addEventListener("click",()=>void send("approveProjectHours"));dialog.append(approve);
@@ -758,6 +776,24 @@
                     card.append(row);
                 }
                 body.append(card);
+            }
+            if(state.lateArrivals?.length){
+                const heading={hr:"Crvena kašnjenja za odobrenje",de:"Rote Verspätungen zur Freigabe",en:"Red lateness awaiting approval"}[window.currentLanguage] || "Red lateness awaiting approval";
+                body.append(el("h3",heading));
+                for(const late of state.lateArrivals){
+                    const card=el("section",undefined,"project-hours-card");
+                    card.append(el("strong",(names.get(late.employeeId)||late.employeeId)+" · "+late.day),
+                        el("p",late.actualStart+" / "+late.scheduledStart+" · +"+late.offset+" min","project-hour-offset project-hour-badge"));
+                    card.lastChild.dataset.level="red";
+                    if(late.canApprove)card.append(btn("Approve",()=>withNote(card,"Reason",async reason=>{
+                        try{
+                            await request(companyId,"approveProjectHours",{...scope,employeeId:late.employeeId,day:late.day,
+                                minutes:late.minutes,allocationId:late.allocationId,reason});
+                            await send("get",{},scope);
+                        }catch(error){status.textContent=errorLabel(error);}
+                    })));
+                    body.append(card);
+                }
             }
             if(state.corrections?.length)body.append(el("h3",tx("Corrections")));
             for(const change of state.corrections || []){

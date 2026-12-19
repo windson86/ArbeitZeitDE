@@ -14,6 +14,20 @@ function fixture() {
  c:{"2026-12":{[day2]:{events:{in1:ev(day2,"07:00","START")}}}}}};
 }
 const build=(kind,value,overrides=[])=>r.build({kind,value,company:fixture(),projectId:"p",project:{name:"München"},overrides});
+test("scheduled hours and monthly yellow/red lateness remain independent",()=>{
+ const schedule={enabled:true,workStart:"07:00",workEnd:"17:00",breaks:{Midday:{start:"12:00",end:"12:30",paid:true}}};
+ assert.deepEqual(r.scheduledDay(schedule,"2026-12-01"),{start:"07:00",minutes:600});
+ assert.deepEqual(r.lateness("07:14","07:00"),{offset:14,level:"yellow"});
+ assert.deepEqual(r.lateness("07:15","07:00"),{offset:15,level:"red"});
+ const company={employees:{a:{displayName:"Ana"}},projects:{p:{schedule}},worktime:{a:{"2026-12":{
+  "2026-12-01":{events:{s:ev("2026-12-01","07:04","START"),e:ev("2026-12-01","16:55","STOP")}},
+  "2026-12-02":{events:{s:ev("2026-12-02","07:15","START"),e:ev("2026-12-02","17:00","STOP")}}
+ }}}};
+ assert.deepEqual(r.monthlyLateness(company,"a","2026-12"),{yellowMinutes:4,redMinutes:15,yellowDays:1,redDays:1});
+ const model=r.build({kind:"month",value:"2026-12",company,project:schedule && {schedule},projectId:"p"});
+ assert.equal(model.rows[0].days["2026-12-01"].netMinutes,600);
+ assert.equal(model.rows[0].days["2026-12-02"].netMinutes,600);
+});
 test("same recorded totals, split shifts, two projects and calendar boundary",()=>{
  const w=build("week",week), m=build("month","2026-11"), d=build("month","2026-12");
  assert.deepEqual(w.days,["2026-11-30","2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05","2026-12-06"]);

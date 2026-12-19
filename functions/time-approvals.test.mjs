@@ -69,14 +69,26 @@ function fixture(){
     return {call,act,get,set,state,record,writes,root};
 }
 
+test('red lateness is listed automatically and can be approved without changing project hours',async()=>{
+    const f=fixture();
+    f.set('managedCompanies/demo/projects/p/schedule',{enabled:true,workStart:'07:00',workEnd:'17:00'});
+    const view=await f.call('director','get');
+    const late=view.lateArrivals.find(v=>v.employeeId==='w' && v.day===MON);
+    assert.equal(late.offset,33);
+    assert.equal(late.minutes,297); // Multiple projects share the day.
+    const result=await f.call('director','approveProjectHours',{employeeId:'w',day:MON,minutes:297,reason:'Reviewed'});
+    assert.equal(result.allocation.approvedMinutes,297);
+    assert.ok(!(await f.call('director','get')).lateArrivals.some(v=>v.employeeId==='w' && v.day===MON));
+});
+
 test('late project hours remain pending until approved and preserve raw attendance',async()=>{
     const f=fixture();
-    f.set('managedCompanies/demo/projects/p/schedule',{workStart:'07:00'});
+    f.set('managedCompanies/demo/projects/p/schedule',{enabled:true,workStart:'07:00',workEnd:'17:00'});
     const input={employeeId:'w',day:MON,minutes:600,reason:'Project allocation'};
     const saved=(await f.call('m','saveProjectHours',input)).allocation;
     assert.equal(saved.offset,33);
     assert.equal(saved.status,'pending');
-    assert.equal(saved.approvedMinutes,null);
+    assert.equal(saved.approvedMinutes,600);
     const approved=(await f.call('director','approveProjectHours',{...input,allocationId:saved.id})).allocation;
     assert.equal(approved.approvedMinutes,600);
     assert.equal(approved.status,'approved');

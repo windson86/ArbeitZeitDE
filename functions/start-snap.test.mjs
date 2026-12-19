@@ -11,12 +11,13 @@ test('early within the window is counted at the scheduled start', () => {
     assert.deepEqual(classifyStart({ actualTime: '06:52', workStart: '07:00' }),
         { status: 'auto', actualTime: '06:52', countedTime: '07:00', deltaMinutes: -8 });
 });
-test('window edges: 15 minutes snaps, 16 needs approval', () => {
-    assert.equal(classifyStart({ actualTime: '07:15', workStart: '07:00' }).status, 'auto');
+test('window edges: 15 minutes needs approval and scheduled hours remain counted', () => {
+    assert.equal(classifyStart({ actualTime: '07:14', workStart: '07:00' }).status, 'auto');
+    assert.equal(classifyStart({ actualTime: '07:15', workStart: '07:00' }).status, 'needs-approval');
     assert.equal(classifyStart({ actualTime: '06:45', workStart: '07:00' }).status, 'auto');
     const late = classifyStart({ actualTime: '07:16', workStart: '07:00' });
     assert.equal(late.status, 'needs-approval');
-    assert.equal(late.countedTime, '07:16');
+    assert.equal(late.countedTime, '07:00');
 });
 test('early outside the window is counted as worked, not snapped', () => {
     const r = classifyStart({ actualTime: '06:30', workStart: '07:00' });

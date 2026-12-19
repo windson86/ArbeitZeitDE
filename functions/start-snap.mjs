@@ -25,8 +25,10 @@ export function classifyStart({ actualTime, workStart, windowMinutes = DEFAULT_W
     }
     const deltaMinutes = minutesOf(actualTime) - minutesOf(workStart);
     if (deltaMinutes === 0) return { status: 'on-time', actualTime, countedTime: workStart, deltaMinutes };
+    if (deltaMinutes > 0) return { status: deltaMinutes < windowMinutes ? 'auto' : 'needs-approval',
+        actualTime, countedTime: workStart, deltaMinutes };
     if (Math.abs(deltaMinutes) <= windowMinutes) return { status: 'auto', actualTime, countedTime: workStart, deltaMinutes };
-    return { status: deltaMinutes > 0 ? 'needs-approval' : 'early-outside', actualTime, countedTime: actualTime, deltaMinutes };
+    return { status: 'early-outside', actualTime, countedTime: actualTime, deltaMinutes };
 }
 
 /** Only a person ranked above the worker may approve; nobody approves their own start. */

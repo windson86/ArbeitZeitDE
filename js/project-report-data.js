@@ -57,6 +57,46 @@
         return day && schedule?.enabled === true && (!schedule.workDays || schedule.workDays[day] === true) &&
             schedule.breaks?.Midday?.paid === true ? "paidLunch" : "lunch";
     }
+    function clockMinutes(time) {
+        return /^([01]\d|2[0-3]):[0-5]\d$/.test(time || "") ? Number(time.slice(0,2))*60+Number(time.slice(3)) : null;
+    }
+    function scheduledDay(schedule, day) {
+        if (schedule?.enabled !== true || parseDay(day) === null) return null;
+        const key = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date(day+"T00:00:00Z").getUTCDay()];
+        const weekend = key === "Sat" || key === "Sun";
+        if (schedule.workDays ? schedule.workDays[key] !== true : weekend) return null;
+        const period = weekend ? schedule.weekend?.[key] : {start:schedule.workStart,end:schedule.workEnd,breaks:schedule.breaks};
+        const start = clockMinutes(period?.start), end = clockMinutes(period?.end);
+        if (start === null || end === null || end <= start) return null;
+        let net = end-start;
+        for (const pause of Object.values(period.breaks || {})) {
+            const a=clockMinutes(pause?.start), b=clockMinutes(pause?.end);
+            if (pause?.paid !== true && a !== null && b !== null && a >= start && b <= end && b > a) net -= b-a;
+        }
+        return {start:period.start, minutes:Math.max(0,net)};
+    }
+    function lateness(actual, planned) {
+        const a=clockMinutes(actual), p=clockMinutes(planned);
+        const offset=a===null || p===null ? null : a-p;
+        return {offset, level:offset===null || offset<=0 ? "neutral" : offset<15 ? "yellow" : "red"};
+    }
+    function monthlyLateness(company, employeeId, month) {
+        const totals={yellowMinutes:0,redMinutes:0,yellowDays:0,redDays:0};
+        if (!periodDays("month",month).length) return totals;
+        const projects=company.projects || {};
+        for (const day of periodDays("month",month)) {
+            const first=readEvents(company,employeeId,day,new Map()).find(e=>e.type === "START");
+            if (!first?.projectId) continue;
+            const id=Object.keys(projects).find(key=>key===first.projectId || projects[key]?.reference===first.projectId);
+            if (!id) continue;
+            const schedule=company.edits?.projects?.[id]?.schedule ?? projects[id].schedule;
+            const planned=scheduledDay(schedule,day);
+            const {offset,level}=lateness(fmtTime(first),planned?.start);
+            if (level === "yellow") { totals.yellowMinutes+=offset; totals.yellowDays++; }
+            if (level === "red") { totals.redMinutes+=offset; totals.redDays++; }
+        }
+        return totals;
+    }
     function summarizeDay(events, projectId, projectReference) {
         const matches = event => event.projectId === projectId ||
             (projectReference && event.projectId === projectReference);
@@ -108,13 +148,17 @@
                 if (!s.work || s.incomplete) continue;
                 const m = Math.round(s.work / 60000), p = Math.round(s.pause / 60000);
                 const allocation = hourAllocations.find(a => a.employeeId === employeeId && a.day === day);
-                const counted = Number.isSafeInteger(allocation?.approvedMinutes) ? allocation.approvedMinutes : m;
                 const rawEvents = readEvents(company, employeeId, day, new Map());
+                const planned=scheduledDay(company.edits?.projects?.[projectId]?.schedule ?? project.schedule,day);
+                const projectCount=new Set(rawEvents.filter(e=>e.type === "START" && e.projectId).map(e=>e.projectId)).size;
+                const counted = Number.isSafeInteger(allocation?.approvedMinutes) ? allocation.approvedMinutes :
+                    projectCount===1 ? planned?.minutes ?? m : m;
                 const rawSummary = summarizeDay(rawEvents, projectId, project.reference || "");
                 const rawStart = rawEvents.find(e =>
                     e.type === "START" && (e.projectId === projectId || e.projectId === project.reference));
                 entries[day] = { start:s.sessions[0].start, end:s.sessions.at(-1).end, sessions:s.sessions,
                     rawSessions:rawSummary.sessions, actualStart:rawStart ? fmtTime(rawStart) : null,
+                    scheduledStart:planned?.start || null, lateness:lateness(rawStart ? fmtTime(rawStart) : null,planned?.start),
                     actualMinutes:rawSummary.sessions.length ? Math.round(rawSummary.work/60000) : m,
                     netMinutes:counted, pauseMinutes:p, allocation };
                 netMinutes += counted;
@@ -138,7 +182,7 @@
                 address: typeof addr === "string" ? addr : ""
             }};
     }
-    const api = {periodDays, monday, currentDay, lunchKind, summarizeDay, build};
+    const api = {periodDays, monday, currentDay, lunchKind, scheduledDay, lateness, monthlyLateness, summarizeDay, build};
     if (typeof module !== "undefined" && module.exports) module.exports = api;
     else root.ProjectReportData = api;
 })(typeof window !== "undefined" ? window : globalThis);

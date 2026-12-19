@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { roles } from './employee-credentials.mjs';
+import { scheduledDay } from './project-schedule.mjs';
 
 export class ApprovalError extends Error {
     constructor(code, detail = code) { super(detail); this.code = code; }
@@ -187,7 +188,7 @@ function correctionEvents(byDay,projectId) {
         .map(event=>({day,id:event.id,source:event.source,type:event.type,time:event.time,timestamp:event.timestamp,
             originalTimestamp:event.originalTimestamp,projectId:event.projectId}))) : [];
 }
-function materialize({ scope, schedules, state, days, projectId, actor, policy, allowedProjectIds, archive }) {
+function materialize({ scope, schedules, state, days, projectId, projectSchedule, actor, policy, allowedProjectIds, archive }) {
     const acceptedByEmployee = new Map();
     for (const value of Object.values(state.corrections || {})) {
         if (value.status !== 'approved') continue;
@@ -204,6 +205,9 @@ function materialize({ scope, schedules, state, days, projectId, actor, policy, 
         for (const day of days) {
             const events = getEffective(rawByDay.get(day) || [], acceptedByEmployee.get(employeeId), day);
             const summary = tracking(events, projectId);
+            const planned=scheduledDay(projectSchedule,day);
+            const projectCount=new Set(events.filter(e=>e.type==='START' && e.projectId).map(e=>e.projectId)).size;
+            if(planned && projectCount===1 && summary.netMs>0 && !summary.open) summary.netMs=planned.minutes*minuteMs;
             const allocation=own(state.hourAllocations,employeeId+'_'+day);
             if(Number.isSafeInteger(allocation?.approvedMinutes)) summary.netMs=allocation.approvedMinutes*minuteMs;
             if (summary.matched.size) byDay.set(day,{ ...summary, events });
@@ -238,8 +242,7 @@ function materialize({ scope, schedules, state, days, projectId, actor, policy, 
         const current = own(state.groups,group.id);
         const status = current?.fingerprint === fingerprint ? current.status :
             current && ['approved','submitted'].includes(current.status) ? 'stale' : current?.status || 'draft';
-        const pending = Object.values(state.corrections || {}).some(v=>v.groupId===group.id && v.status==='pending') ||
-            Object.values(state.hourAllocations || {}).some(v=>group.members.includes(v.employeeId) && v.status==='pending');
+        const pending = Object.values(state.corrections || {}).some(v=>v.groupId===group.id && v.status==='pending');
         const open = workers.some(worker=>worker.days.some(d=>d.open));
         const hasWork = workers.some(worker=>worker.days.some(d=>d.netMs>0));
         const hasRecords = workers.some(worker=>worker.days.length>0);
@@ -391,7 +394,8 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
             schedules.set(employeeId,new Map(days.map(day=>[day,dayEvents(own(portions[months.indexOf(day.slice(0,7))],day))])));
         }));
     }
-    const compute=state=>materialize({scope,schedules,state,days,projectId,actor,policy,allowedProjectIds:employees,archive});
+    const compute=state=>materialize({scope,schedules,state,days,projectId,projectSchedule:patch?.schedule ?? project.schedule,
+        actor,policy,allowedProjectIds:employees,archive});
     const [managerWeb,supervisorWeb,moderatorWeb,managerApproval]=await Promise.all([
         ...['voditelj','supervizor','moderator'].map(role=>read(root+'/accessPolicy/'+role+'/web')),
         read(root+'/accessPolicy/voditelj/approveHours')
@@ -408,6 +412,23 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
             : higher(actor.role) && policy?.approveHours!==false);
     const present=(state, live=compute(state))=>{
         const groups=live.groupStates.filter(g=>visibleIds.has(g.id));
+        const lateArrivals=[];
+        const visibleWorkers=new Set(groups.flatMap(g=>g.workers.map(w=>w.id)));
+        for(const [employeeId,byDay] of live.byWorker){
+            if(!visibleWorkers.has(employeeId)) continue;
+            for(const [day,value] of byDay){
+                const start=schedules.get(employeeId)?.get(day)?.find(e=>e.type==='START' && e.projectId===projectId);
+                const planned=scheduledDay(patch?.schedule ?? project.schedule,day);
+                if(!start || !hm(start.time) || !planned) continue;
+                const offset=minutesOf(start.time)-minutesOf(planned.start);
+                const allocation=own(state.hourAllocations,employeeId+'_'+day);
+                if(offset<15 || allocation?.approvedAt && allocation.actualStart===start.time && allocation.scheduledStart===planned.start) continue;
+                lateArrivals.push({employeeId,day,actualStart:start.time,scheduledStart:planned.start,offset,
+                    minutes:Math.round(value.netMs/minuteMs),allocationId:allocation?.id || null,
+                    canApprove:actor.web && higher(actor.role) && actor.uid!==allocation?.requestedBy &&
+                        (actor.role==='programer' || canDirectCorrect(actor,scope,employeeId,employees,archive))});
+            }
+        }
         const corrections=Object.values(state.corrections||{}).filter(v=>
             (visibleIds.has(v.groupId) || v.groupId==='@ungrouped' && ['direktor','moderator','voditelj'].includes(actor.role)) &&
             (v.requestedRole!=='grupovodja' || v.status!=='pending' || v.requestedBy===actor.uid || canReviewCorrection(v,live)));
@@ -416,7 +437,7 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
                 events:correctionEvents(byDay,projectId)}));
         const revision=digest([state.version||0,groups.map(g=>[g.id,g.fingerprint]),live.finalStatus,editableWorkers,
             reviewer.role,reviewer.employeeIds || reviewer.employeeId || null]);
-        return {revision,editableWorkers,approvalVersion:state.version||0,
+        return {revision,editableWorkers,lateArrivals,approvalVersion:state.version||0,
             ...(actor.role==='grupovodja' ? {correctionReviewerRole:reviewer.role} : {}),
             groups:groups.map(({fingerprint,...group})=>({...group,revision})),
             corrections:corrections.sort((a,b)=>b.requestedAt-a.requestedAt).map(({requestedBy,reviewedBy,...v})=>({
@@ -437,7 +458,7 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
         check(Number.isSafeInteger(minutes) && minutes>=0 && minutes<=1440,bad);
         const dayData=live.byWorker.get(employeeId).get(day);
         const start=dayData.events.find(e=>e.type==='START' && e.projectId===projectId);
-        const scheduled=(patch?.schedule ?? project.schedule)?.workStart;
+        const scheduled=scheduledDay(patch?.schedule ?? project.schedule,day)?.start;
         check(start,bad,'missing-start');
         const rawStart=await read(root+'/worktime/'+employeeId+'/'+day.slice(0,7)+'/'+day+'/'+start.source+'/'+start.id);
         const actual=hm(rawStart?.time)?rawStart.time:
@@ -451,15 +472,20 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
             const value=own(state.hourAllocations,key) || {};
             const history=value.history || {};
             if(action==='approveProjectHours'){
-                if(value.status!=='pending' || value.id!==allocationId || value.requestedBy===actor.uid || !higher(actor.role)) return;
-                const updated={...value,status:'approved',approvedMinutes:value.minutes,approvedBy:actor.uid,approvedAt:stamp,
+                if(offset===null || offset<15 || !higher(actor.role) || value.approvedAt ||
+                    (value.id && (value.id!==allocationId || value.requestedBy===actor.uid))) return;
+                const updated={...value,id:value.id || entryId,employeeId,day,minutes:value.minutes??minutes,
+                    offset,actualStart:actual,scheduledStart:scheduled,status:'approved',approvedMinutes:value.minutes??minutes,
+                    approvedBy:actor.uid,approvedAt:stamp,
                     history:{...history,[entryId]:{action,at:stamp,by:actor.uid,
                         requestedByName:displayName(own(employees,actor.employeeId),actor.role),reason,allocationId}}};
                 return {...state,version:(state.version||0)+1,hourAllocations:{...state.hourAllocations,[key]:updated}};
             }
-            const status=offset===null || offset>0?'pending':'approved';
+            const alreadyApproved=value.approvedAt && value.actualStart===actual && value.scheduledStart===scheduled;
+            const status=offset!==null && offset>=15 && !alreadyApproved?'pending':'approved';
             const record={id:entryId,employeeId,day,minutes,offset,actualStart:actual,scheduledStart:hm(scheduled)?scheduled:null,
-                status,approvedMinutes:status==='approved'?minutes:(value.approvedMinutes??null),
+                status,approvedMinutes:minutes,
+                ...(alreadyApproved?{approvedAt:value.approvedAt,approvedBy:value.approvedBy}:{}),
                 requestedBy:actor.uid,requestedByName:displayName(own(employees,actor.employeeId),actor.role),
                 requestedAt:stamp,reason};
             const updated={...record,history:{...history,[entryId]:{...record,at:stamp,previousMinutes:value.minutes??null}}};
