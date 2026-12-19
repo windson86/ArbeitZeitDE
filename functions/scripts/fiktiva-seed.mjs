@@ -1,13 +1,10 @@
 // Plans and applies fake working-time data for ONE test company. Pure logic, no Firebase import.
-import { recordStartAdjustment } from '../start-adjustments.mjs';
-import { roles } from '../employee-credentials.mjs';
 
 export const SEED_TAG = 'fiktiva-2026-12';
 const pad = n => String(n).padStart(2, '0');
 const hm = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const toMin = v => +v.slice(0, 2) * 60 + +v.slice(3);
 const toHm = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
-const level = role => roles.indexOf(role);
 const own = (map, key) => map && Object.hasOwn(map, key) ? map[key] : undefined;
 
 export function mulberry32(seed) {
@@ -96,49 +93,17 @@ export function planSeed({ companyId, data, from, to, seed = 1, utcOffset = '+01
         profiles: Object.fromEntries(ordered.map(id => [id, profileOf(id)])) };
 }
 
-function pickApprover(plan, data, workerId) {
-    const workerLevel = level(plan.roleOf(workerId));
-    const candidates = Object.keys(data.employees || {}).filter(id => plan.active(id) && level(plan.roleOf(id)) > workerLevel);
-    const supervisor = plan.supervisorOf.get(workerId);
-    if (supervisor && candidates.includes(supervisor) && plan.roleOf(supervisor) === 'supervizor') return supervisor;
-    for (const role of ['supervizor', 'moderator', 'direktor'])
-        { const found = candidates.sort().find(id => plan.roleOf(id) === role); if (found) return found; }
-    return null;
-}
-
-/** Writes adjustments first (so the live trigger never overwrites them), then the events. */
-export async function applyPlan({ db, plan, data, companyId, seed = 1 }) {
-    const rand = mulberry32(seed + 7919), root = 'managedCompanies/' + companyId;
-    const stats = { events: 0, adjustments: {}, approved: 0, pending: 0, skippedDays: 0 };
-    let lateCases = 0; // every second late case is approved, the others stay pending, so both states exist
+/** Writes the events of every planned day. Days that already contain data are left alone. */
+export async function applyPlan({ db, plan, companyId }) {
+    const root = 'managedCompanies/' + companyId, stats = { events: 0, skippedDays: 0 };
     const byDay = new Map();
     for (const e of plan.events) { const k = e.employeeId + '|' + e.day; (byDay.get(k) || byDay.set(k, []).get(k)).push(e); }
     for (const group of byDay.values()) {
         const { employeeId, day } = group[0], month = day.slice(0, 7);
-        const existing = (await db.ref(`${root}/worktime/${employeeId}/${month}/${day}`).get()).val();
-        if (existing) { stats.skippedDays++; continue; }
-        const start = group.find(e => e.value.type === 'START');
-        await recordStartAdjustment({ db, params: { companyId, employeeId, month, day, source: 'mobileEvents', eventId: start.eventId },
-            event: start.value, now: () => start.value.timestamp });
-        const adjPath = `${root}/startAdjustments/${employeeId}/${day}/${start.eventId}`;
-        const record = (await db.ref(adjPath).get()).val();
-        if (record) {
-            const patch = { seed: SEED_TAG };
-            if (record.status === 'needs-approval' && lateCases++ % 2 === 0) {
-                const approver = pickApprover(plan, data, employeeId);
-                if (approver) {
-                    Object.assign(patch, { status: 'approved', countedTime: record.scheduledStart, approval: {
-                        by: approver, byName: plan.nameOf(approver), role: plan.roleOf(approver),
-                        at: plan.stamp(day, toHm(8 * 60 + between(rand, 0, 210))), note: 'Late start accepted (test data)' } });
-                    stats.approved++;
-                }
-            }
-            if (record.status === 'needs-approval' && !patch.approval) stats.pending++;
-            await db.ref(adjPath).update(patch);
-            const status = patch.status || record.status;
-            stats.adjustments[status] = (stats.adjustments[status] || 0) + 1;
+        if ((await db.ref(`${root}/worktime/${employeeId}/${month}/${day}`).get()).val()) { stats.skippedDays++; continue; }
+        for (const e of group) {
+            await db.ref(`${root}/worktime/${employeeId}/${month}/${day}/mobileEvents/${e.eventId}`).set(e.value); stats.events++;
         }
-        for (const e of group) { await db.ref(`${root}/worktime/${employeeId}/${month}/${day}/mobileEvents/${e.eventId}`).set(e.value); stats.events++; }
     }
     return stats;
 }
@@ -152,6 +117,7 @@ export async function removeSeed({ db, companyId, employeeIds, months, tag = SEE
                 for (const [id, ev] of Object.entries(evs || {})) if (ev?.seed === tag) {
                     await db.ref(`${root}/worktime/${employeeId}/${month}/${day}/${source}/${id}`).remove(); removed++; }
         }
+        // Records written by an earlier version of this tool (tagged the same way).
         const adj = (await db.ref(`${root}/startAdjustments/${employeeId}`).get()).val() || {};
         for (const [day, items] of Object.entries(adj)) for (const [id, rec] of Object.entries(items || {}))
             if (rec?.seed === tag) { await db.ref(`${root}/startAdjustments/${employeeId}/${day}/${id}`).remove(); removed++; }

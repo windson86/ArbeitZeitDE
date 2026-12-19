@@ -1281,13 +1281,17 @@
             const monthValue = getMonth();
             const projectId = projectPick.value;
             const assigned = projectId && company.projects[projectId] ? knownAssignments(company.projects[projectId]) : new Set();
+            const daysFor = id => Object.entries(company.worktime?.[id]?.[monthValue] || {})
+                .sort(([a], [b]) => a.localeCompare(b));
+            const summarize = (day = {}) => summarizeDay(recordedEvents(day).sort((a, b) => a.timestamp - b.timestamp), projectId);
+            // Archived workers are listed only when they have hours in the shown month.
+            const hasHours = id => daysFor(id).some(([, records]) => summarize(records).intervals.length);
             const roster = sortedEmployees(company).filter(([id]) => !projectId ||
-                assigned.has(id) || recordedProjectIds(company, id).has(projectId));
+                assigned.has(id) || recordedProjectIds(company, id).has(projectId))
+                .filter(([id]) => company.employeeArchive?.[id] !== true || hasHours(id));
             const selectedEmployee = employeePick.value;
             setOptions(employeePick, [["", allEmployees], ...roster.map(([id, employee]) => [id, employeeLabel(company, id, employee)])]);
             if (roster.some(([id]) => id === selectedEmployee)) employeePick.value = selectedEmployee;
-            const daysFor = id => Object.entries(company.worktime?.[id]?.[monthValue] || {})
-                .sort(([a], [b]) => a.localeCompare(b));
             const totalTypes = ["work", "pause", "travel"];
             const totals = { work: 0, pause: 0, travel: 0 };
             const table = node("table");
@@ -1295,7 +1299,6 @@
             [employeePick.value ? dateText : employeeText, work, pause, travel]
                 .forEach(text => heading.appendChild(node("th", text)));
             const body = table.createTBody();
-            const summarize = (day = {}) => summarizeDay(recordedEvents(day).sort((a, b) => a.timestamp - b.timestamp), projectId);
 
             if (!employeePick.value) {
                 for (const [id, person] of roster) {

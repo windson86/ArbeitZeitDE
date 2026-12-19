@@ -2202,3 +2202,17 @@ dialog.werkregie-notice h2 {
     margin: 0;
     padding: 0;
 }
+
+/* Worker card: lateness per project and per month */
+.project-lateness-scroll { overflow-x: auto; max-width: 100%; }
+.project-lateness-table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+.project-lateness-table th, .project-lateness-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #d9e0e8; white-space: nowrap; }
+.project-lateness-table .project-hour-offset { padding: 2px 8px; font-weight: 600; }
+
+/* Report tables: keep the date row visible while scrolling down through the workers.
+   The container scrolls vertically itself (a sticky header needs a scrolling parent). */
+.project-week-scroll { max-height: 75vh; max-height: 75dvh; overflow-y: auto; }
+.project-week-table thead th { position: sticky; top: 0; z-index: 4; background: #eaf0f8; }
+.project-month-table thead th.project-month-weekend { background: #dfe9f6; }
+.project-month-table thead .project-month-total { top: 0; z-index: 5; background: #e4edf9; }
+.project-month-table thead th:first-child { top: 0; z-index: 6; background: #eaf0f8; }

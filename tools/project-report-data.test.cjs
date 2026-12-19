@@ -82,3 +82,28 @@ test("only actual paid lunch counts in both paid working totals and visible paus
  assert.equal(r.lunchKind({enabled:true,workDays:{Tue:true},breaks:{Midday:{paid:true}}},1),"lunch");
  assert.equal(r.lunchKind({enabled:false,breaks:{Midday:{paid:true}}},1),"lunch");
 });
+
+test("lateness per project, on-time days and a month-by-month history",()=>{
+ const sched=(start)=>({enabled:true,workStart:start,workEnd:"16:00",workDays:{Mon:true,Tue:true,Wed:true,Thu:true,Fri:true},breaks:{}});
+ const e=(d,t,pid)=>({[d+t]:{timestamp:Date.parse(d+"T"+t+":00+01:00"),time:t,type:"START",projectId:pid}});
+ const company={employees:{a:{displayName:"Ana"}},projects:{p:{name:"Hall A",schedule:sched("07:00")},q:{name:"Yard B",schedule:sched("08:00")},n:{name:"No plan"}},
+  worktime:{a:{
+   "2026-12":{"2026-12-01":{events:e("2026-12-01","07:00","p")},"2026-12-02":{events:e("2026-12-02","07:09","p")},
+    "2026-12-03":{events:e("2026-12-03","06:55","p")},"2026-12-04":{events:e("2026-12-04","08:20","q")},
+    "2026-12-07":{events:e("2026-12-07","08:00","q")},"2026-12-08":{events:e("2026-12-08","09:00","n")},
+    "2026-12-05":{events:e("2026-12-05","07:30","p")}},
+   "2026-11":{"2026-11-30":{events:e("2026-11-30","07:15","p")}}}}};
+ const d=r.latenessDetail(company,"a","2026-12");
+ assert.deepEqual([d.days,d.onTimeDays,d.yellowDays,d.yellowMinutes,d.redDays,d.redMinutes],[5,3,1,9,1,20]);
+ assert.deepEqual(d.byProject.p,{name:"Hall A",days:3,onTimeDays:2,yellowMinutes:9,redMinutes:0,yellowDays:1,redDays:0});
+ assert.deepEqual(d.byProject.q,{name:"Yard B",days:2,onTimeDays:1,yellowMinutes:0,redMinutes:20,yellowDays:0,redDays:1});
+ assert.equal(d.byProject.n,undefined,"a project without schedule cannot be measured");
+ assert.deepEqual(r.monthlyLateness(company,"a","2026-12"),{yellowMinutes:9,redMinutes:20,yellowDays:1,redDays:1},"old totals unchanged");
+ const h=r.latenessHistory(company,"a","2026-12",3);
+ assert.deepEqual(h.map(x=>x.month),["2026-12","2026-11","2026-10"]);
+ assert.deepEqual([h[1].days,h[1].redDays,h[1].redMinutes,h[2].days],[1,1,15,0]);
+ assert.equal(h[0].byProject,undefined);
+ assert.deepEqual(r.latenessHistory(company,"a","2026-13",3),[]);
+ assert.deepEqual(r.latenessHistory(company,"a","2026-01",2).map(x=>x.month),["2026-01","2025-12"]);
+ assert.deepEqual(r.latenessDetail(company,"nobody","2026-12"),{yellowMinutes:0,redMinutes:0,yellowDays:0,redDays:0,days:0,onTimeDays:0,byProject:{}});
+});

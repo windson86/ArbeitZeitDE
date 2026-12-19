@@ -3,15 +3,12 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { onValueCreated } from 'firebase-functions/v2/database';
 import { runCredentialAction, CredentialError } from './employee-credentials.mjs';
 import { runTimeApprovalAction, ApprovalError } from './time-approvals.mjs';
 
 import { runProjectTeamAssignment } from './project-team-assignments.mjs';
 
 import { saveWorkerOccupation } from './worker-occupation.mjs';
-
-import { recordStartAdjustment } from './start-adjustments.mjs';
 
 const projectId = process.env.GCLOUD_PROJECT || 'arbeitzeitde';
 const app = initializeApp({
@@ -115,18 +112,5 @@ export const workerOccupation = onCall({
     } catch (error) {
         if (error instanceof ApprovalError) throw new HttpsError(error.code,error.message);
         throw new HttpsError('internal','worker-occupation-operation-failed');
-    }
-});
-
-// Compares every new START with the project's scheduled start and stores the result per company.
-export const startAdjustmentOnCreate = onValueCreated({
-    ref: '/managedCompanies/{companyId}/worktime/{employeeId}/{month}/{day}/{source}/{eventId}',
-    region: 'europe-west1', timeoutSeconds: 30, maxInstances: 5
-}, async event => {
-    try {
-        await recordStartAdjustment({ db, params: event.params, event: event.data.val() });
-    } catch (error) {
-        // Never log event content. A failure here must not affect the worker's START.
-        console.error('start-adjustment-failed', error?.code || error?.name || 'error');
     }
 });

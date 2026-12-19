@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planSeed, applyPlan, removeSeed, createMemoryDb, isFiktivaMont, weekdaysBetween, SEED_TAG } from './fiktiva-seed.mjs';
-import { roles } from '../employee-credentials.mjs';
 
 const data = {
     employees: { lead: { accessRoleId: 'grupovodja', displayName: 'Lea Lead' }, w1: { accessRoleId: 'radnik', displayName: 'Worker One' },
@@ -41,28 +40,22 @@ test('each worked day is ordered and complete with a lunch pause', () => {
         assert.ok(evs.every((e, i) => i === 0 || e.timestamp > evs[i - 1].timestamp));
     }
 });
-test('apply writes adjustments with all statuses, approvals only by higher roles, and leaves existing days alone', async () => {
-    const db = createMemoryDb(root()), p = planSeed({ companyId: 'FM', data, from: '2026-09-01', to: '2026-12-19', seed: 1 });
-    const stats = await applyPlan({ db, plan: p, data, companyId: 'FM', seed: 1 });
-    assert.ok(stats.events > 500 && stats.approved > 0 && stats.pending > 0);
-    assert.ok(stats.adjustments.auto > 0 && stats.adjustments['needs-approval'] === stats.pending && stats.adjustments.approved === stats.approved);
-    let checked = 0;
-    for (const [emp, days] of Object.entries(db.root.managedCompanies.FM.startAdjustments)) for (const items of Object.values(days)) for (const r of Object.values(items)) {
-        assert.equal(r.seed, SEED_TAG); assert.notEqual(r.clockSuspect, true);
-        if (r.approval) { checked++;
-            assert.ok(roles.indexOf(r.approval.role) > roles.indexOf(data.employees[emp].accessRoleId));
-            assert.equal(r.countedTime, r.scheduledStart); assert.equal(r.actualTime > r.scheduledStart, true); }
-    }
-    assert.ok(checked > 0);
+test('apply writes the planned events, leaves existing days alone, and a second run adds nothing', async () => {
+    const db = createMemoryDb(root()), p = plan();
+    const stats = await applyPlan({ db, plan: p, companyId: 'FM' });
+    assert.equal(stats.events, p.events.length); assert.ok(stats.events > 150);
+    assert.equal(db.root.managedCompanies.FM.startAdjustments, undefined, 'no comparison records are written any more');
     assert.deepEqual(db.root.managedCompanies.FM.worktime.w1['2026-12']['2026-11-30'], {});
-    const again = await applyPlan({ db, plan: p, data, companyId: 'FM', seed: 1 });
-    assert.equal(again.events, 0, 'a second run adds nothing');
+    const again = await applyPlan({ db, plan: p, companyId: 'FM' });
+    assert.equal(again.events, 0); assert.ok(again.skippedDays > 40);
 });
 test('remove deletes only tagged items', async () => {
     const r = root(); r.managedCompanies.FM.worktime.w1['2026-12']['2026-12-30'] = { mobileEvents: { real: { type: 'START', time: '07:00' } } };
-    const db = createMemoryDb(r); await applyPlan({ db, plan: plan(), data, companyId: 'FM', seed: 1 });
+    r.managedCompanies.FM.startAdjustments = { w1: { '2026-12-01': { old: { seed: SEED_TAG, status: 'auto' }, keep: { status: 'auto' } } } };
+    const db = createMemoryDb(r); await applyPlan({ db, plan: plan(), companyId: 'FM' });
     const removed = await removeSeed({ db, companyId: 'FM', employeeIds: Object.keys(data.employees), months: ['2026-12'] });
     assert.ok(removed > 150);
+    assert.deepEqual(Object.keys(db.root.managedCompanies.FM.startAdjustments.w1['2026-12-01']), ['keep'], 'only tagged legacy records go');
     assert.deepEqual(db.root.managedCompanies.FM.worktime.w1['2026-12']['2026-12-30'].mobileEvents.real, { type: 'START', time: '07:00' });
     assert.deepEqual(Object.values(db.root.managedCompanies.FM.worktime.w1['2026-12']).flatMap(d => Object.values(d.mobileEvents || {})).filter(e => e.seed), []);
 });

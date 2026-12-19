@@ -630,7 +630,7 @@ function updateWebView(role) {
     const isWebView = isCompanyDirector || (isPlatformAdmin && new URLSearchParams(location.search).get("view") !== "mobile");
     document.documentElement.classList.toggle("ea-web-view", isWebView);
     document.documentElement.classList.toggle("ea-company-director", isCompanyDirector);
-    const canSwitchView = isPlatformAdmin || Boolean(window.linkedEmployeeWeb);
+    const canSwitchView = window.ViewSwitch.canSwitch(role || window.currentUserRole, window.linkedEmployeeWeb);
     if (localHoursRun) {
         for (const [id, view] of [["openWebView", "web"], ["openMobileView", "mobile"]]) {
             const next = new URL(location.href);
@@ -1184,7 +1184,7 @@ onAuthStateChanged(auth, async user => {
             if (auth.currentUser?.uid !== user.uid) return;
             window.linkedEmployeeWeb = Boolean(access?.employeeId);
             const explicitMobile = new URLSearchParams(location.search).get("view") === "mobile";
-            if (access?.employeeId && explicitMobile && await openMobileAccount(user)) return;
+            if (access?.employeeId && explicitMobile && window.ViewSwitch.canSwitch(access.role, true) && await openMobileAccount(user)) return;
             if (access) await showCompanyAccount(user, access);
             else {
                 const isProgrammer = await readCompanyPath(`companyPlatformAdmins/${encodeURIComponent(user.uid)}`);

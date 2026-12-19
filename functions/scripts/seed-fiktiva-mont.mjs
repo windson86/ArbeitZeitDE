@@ -29,8 +29,8 @@ const root = 'managedCompanies/' + companyId;
 const name = await read(root + '/name');
 if (!isFiktivaMont(name)) { console.error(`Company ${companyId} is named "${name}", not "Fiktiva Mont". Nothing was done.`); process.exit(3); }
 
-const [employees, editEmployees, archive, projects, editProjects, startPolicy] = await Promise.all(
-    ['employees', 'edits/employees', 'employeeArchive', 'projects', 'edits/projects', 'startPolicy'].map(p => read(root + '/' + p)));
+const [employees, editEmployees, archive, projects, editProjects] = await Promise.all(
+    ['employees', 'edits/employees', 'employeeArchive', 'projects', 'edits/projects'].map(p => read(root + '/' + p)));
 const data = { employees, editEmployees, archive, projects, editProjects };
 const plan = planSeed({ companyId, data, from, to, seed });
 plan.warnings.forEach(w => console.warn('WARNING:', w));
@@ -39,9 +39,8 @@ if (flag('remove')) {
     console.log('Removed', await removeSeed({ db, companyId, employeeIds: Object.keys(employees || {}), months }), `items tagged ${SEED_TAG}.`);
     process.exit(0);
 }
-const target = flag('write') ? db : createMemoryDb({ managedCompanies: { [companyId]: { projects, edits: { projects: editProjects },
-    ...(startPolicy ? { startPolicy } : {}), worktime: {} } } });
-const stats = await applyPlan({ db: target, plan, data, companyId, seed });
+const target = flag('write') ? db : createMemoryDb({ managedCompanies: { [companyId]: { worktime: {} } } });
+const stats = await applyPlan({ db: target, plan, companyId });
 console.log(flag('write') ? 'WRITTEN to ' + (emulator ? 'emulator' : 'LIVE database') : 'DRY RUN (nothing written, add --write)');
 console.log({ company: name, workers: plan.workers, profiles: plan.profiles, ...stats, absences: plan.absences.length });
 process.exit(0);

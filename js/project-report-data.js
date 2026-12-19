@@ -80,22 +80,61 @@
         const offset=a===null || p===null ? null : a-p;
         return {offset, level:offset===null || offset<=0 ? "neutral" : offset<15 ? "yellow" : "red"};
     }
-    function monthlyLateness(company, employeeId, month) {
-        const totals={yellowMinutes:0,redMinutes:0,yellowDays:0,redDays:0};
-        if (!periodDays("month",month).length) return totals;
-        const projects=company.projects || {};
-        for (const day of periodDays("month",month)) {
-            const first=readEvents(company,employeeId,day,new Map()).find(e=>e.type === "START");
+    // One entry per day with a START on a known project: how late the first start was (offset is null when
+    // the project has no schedule for that day, so the day cannot be measured).
+    function latenessDays(company, employeeId, month) {
+        const out = [];
+        if (!periodDays("month", month).length) return out;
+        const projects = company.projects || {};
+        for (const day of periodDays("month", month)) {
+            const first = readEvents(company, employeeId, day, new Map()).find(e => e.type === "START");
             if (!first?.projectId) continue;
-            const id=Object.keys(projects).find(key=>key===first.projectId || projects[key]?.reference===first.projectId);
+            const id = Object.keys(projects).find(key => key === first.projectId || projects[key]?.reference === first.projectId);
             if (!id) continue;
-            const schedule=company.edits?.projects?.[id]?.schedule ?? projects[id].schedule;
-            const planned=scheduledDay(schedule,day);
-            const {offset,level}=lateness(fmtTime(first),planned?.start);
-            if (level === "yellow") { totals.yellowMinutes+=offset; totals.yellowDays++; }
-            if (level === "red") { totals.redMinutes+=offset; totals.redDays++; }
+            const schedule = company.edits?.projects?.[id]?.schedule ?? projects[id].schedule;
+            const planned = scheduledDay(schedule, day);
+            const { offset, level } = lateness(fmtTime(first), planned?.start);
+            out.push({ day, projectId: id, projectName: projects[id].name || id, offset, level });
         }
+        return out;
+    }
+    const blankLateness = () => ({ yellowMinutes: 0, redMinutes: 0, yellowDays: 0, redDays: 0 });
+    function addLateness(totals, entry) {
+        if (entry.level === "yellow") { totals.yellowMinutes += entry.offset; totals.yellowDays++; }
+        if (entry.level === "red") { totals.redMinutes += entry.offset; totals.redDays++; }
+    }
+    function monthlyLateness(company, employeeId, month) {
+        const totals = blankLateness();
+        for (const entry of latenessDays(company, employeeId, month)) addLateness(totals, entry);
         return totals;
+    }
+    // Same totals plus measurable days, on-time days and a split per project.
+    function latenessDetail(company, employeeId, month) {
+        const detail = { ...blankLateness(), days: 0, onTimeDays: 0, byProject: {} };
+        for (const entry of latenessDays(company, employeeId, month)) {
+            if (entry.offset === null) continue;
+            const project = detail.byProject[entry.projectId] ||= { name: entry.projectName, ...blankLateness(), days: 0, onTimeDays: 0 };
+            for (const bucket of [detail, project]) {
+                bucket.days++;
+                if (entry.level === "neutral") bucket.onTimeDays++;
+                addLateness(bucket, entry);
+            }
+        }
+        return detail;
+    }
+    // The last `count` months up to and including `endMonth`, newest first.
+    function latenessHistory(company, employeeId, endMonth, count = 6) {
+        const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(endMonth || "");
+        if (!match || !Number.isInteger(count) || count < 1 || count > 24) return [];
+        let year = Number(match[1]), month = Number(match[2]);
+        const out = [];
+        for (let i = 0; i < count; i++) {
+            const key = year + "-" + String(month).padStart(2, "0");
+            const { byProject, ...totals } = latenessDetail(company, employeeId, key);
+            out.push({ month: key, ...totals });
+            if (--month === 0) { month = 12; year--; }
+        }
+        return out;
     }
     function summarizeDay(events, projectId, projectReference) {
         const matches = event => event.projectId === projectId ||
@@ -213,7 +252,7 @@
         }
         return {...model,rows,exportMode:mode};
     }
-    const api = {periodDays, monday, currentDay, lunchKind, scheduledDay, lateness, monthlyLateness, summarizeDay, build, prepareExport};
+    const api = {periodDays, monday, currentDay, lunchKind, scheduledDay, lateness, monthlyLateness, latenessDetail, latenessHistory, summarizeDay, build, prepareExport};
     if (typeof module !== "undefined" && module.exports) module.exports = api;
     else root.ProjectReportData = api;
 })(typeof window !== "undefined" ? window : globalThis);
