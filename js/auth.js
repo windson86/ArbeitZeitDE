@@ -542,6 +542,44 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
             listElement.innerHTML = "";
             listElement.appendChild(table);
 
+            const activity = new Map();
+            for (const event of events) {
+                if (!Number.isFinite(event.timestamp)) continue;
+                const previous = activity.get(event.uid);
+                if (!previous || event.timestamp > previous.timestamp) {
+                    activity.set(event.uid, event);
+                }
+            }
+            if (activity.size) {
+                const section = document.createElement("section");
+                const heading = document.createElement("h3");
+                heading.textContent = usageText("Posljednja aktivnost", "Letzte Aktivität", "Last activity");
+                section.appendChild(heading);
+                const activityTable = document.createElement("table");
+                const header = activityTable.createTHead().insertRow();
+                for (const label of [
+                    usageText("Korisnik", "Benutzer", "User"),
+                    usageText("Tvrtka", "Firma", "Company"),
+                    usageText("Vrijeme", "Zeit", "Time")
+                ]) {
+                    const cell = document.createElement("th");
+                    cell.scope = "col";
+                    cell.textContent = label;
+                    header.appendChild(cell);
+                }
+                const body = activityTable.createTBody();
+                const locale = {hr:"hr-HR", de:"de-DE", en:"en-GB"}[window.currentLanguage] || "de-DE";
+                const format = new Intl.DateTimeFormat(locale, {dateStyle:"short", timeStyle:"short"});
+                for (const event of [...activity.values()].sort((a,b) => b.timestamp-a.timestamp)) {
+                    const row = body.insertRow();
+                    for (const value of [event.displayName || event.uid, event.company || "—", format.format(new Date(event.timestamp))]) {
+                        row.insertCell().textContent = String(value);
+                    }
+                }
+                section.appendChild(activityTable);
+                listElement.appendChild(section);
+            }
+
         } catch (error) {
             console.error("Usage statistics error:", error);
             listElement.textContent = usageText(
