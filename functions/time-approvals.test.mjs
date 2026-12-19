@@ -69,6 +69,23 @@ function fixture(){
     return {call,act,get,set,state,record,writes,root};
 }
 
+test('late project hours remain pending until approved and preserve raw attendance',async()=>{
+    const f=fixture();
+    f.set('managedCompanies/demo/projects/p/schedule',{workStart:'07:00'});
+    const input={employeeId:'w',day:MON,minutes:600,reason:'Project allocation'};
+    const saved=(await f.call('m','saveProjectHours',input)).allocation;
+    assert.equal(saved.offset,33);
+    assert.equal(saved.status,'pending');
+    assert.equal(saved.approvedMinutes,null);
+    const approved=(await f.call('director','approveProjectHours',{...input,allocationId:saved.id})).allocation;
+    assert.equal(approved.approvedMinutes,600);
+    assert.equal(approved.status,'approved');
+    assert.equal(Object.keys(approved.history).length,2);
+    assert.equal(f.get('managedCompanies/demo/worktime/w/2026-11/'+MON+'/mobileEvents/start').time,'07:33');
+    const view=await f.call('m','get');
+    assert.equal(view.groups[0].workers.find(w=>w.id==='w').days[0].netMs/60000,600);
+});
+
 test('foreman -> assigned manager -> scoped superior, exact daily data and no cross-project/member visibility',async()=>{
     const f=fixture();
     assert.deepEqual((await f.call('a','projects')).projects,[{id:'p',name:'Test project'}]);

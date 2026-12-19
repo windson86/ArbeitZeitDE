@@ -219,8 +219,9 @@
                     request(companyId,"report",{projectId,weekStart}))) : [];
                 const overrides=reportWeeks.flatMap(o=>o.overrides || []);
                 if (!active()) return;
+                const hourAllocations=reportWeeks.flatMap(o=>o.hourAllocations || []);
                 const model = window.ProjectReportData.build({kind:selectedKind,value:selectedValue,company:{...current,edits},
-                    project:currentProject,projectId,overrides,language});
+                    project:currentProject,projectId,overrides,hourAllocations,language});
                 const openWorker=row=>{if(active())void openWorkerCard({companyId,projectId,
                     row,month:selectedValue.slice(0,7),language,isCurrent:active,renderEmployeeProfile});};
                 const reportByWeek=new Map(weeks.map((week,i)=>[week,reportWeeks[i]]));
@@ -230,7 +231,9 @@
                         (!info.directEditEmployeeIds || info.directEditEmployeeIds.includes(row.employeeId));
                     const legacyRequest=role==="voditelj" && !Array.isArray(info?.directEditEmployeeIds);
                     if(!direct && !legacyRequest && role!=="programer")return null;
-                    return ()=>{if(active())void openDayEdit({companyId,projectId,row,day,language,isCurrent:active,previewOnly:role==="programer",
+                    return ()=>{if(active())void openAllocationEdit({companyId,projectId,row,day,language,isCurrent:active,
+                        scheduled:(edits?.projects?.[projectId]?.schedule ?? currentProject.schedule)?.workStart,
+                        canSave:approvalEnabled(companyId) && Boolean(info),
                         onSave:()=>{const left=preview.querySelector(".project-week-scroll")?.scrollLeft || 0;
                             void display(false).then(()=>{const scroll=preview.querySelector(".project-week-scroll");if(scroll)scroll.scrollLeft=left;});
                         }});};
@@ -416,6 +419,85 @@
             return tx("LocationNotRecorded");
         return lat.toFixed(6)+", "+lon.toFixed(6);
     };
+    function openAllocationEdit({companyId,projectId,row,day,language,isCurrent,onSave,scheduled,canSave}) {
+        if (!isCurrent()) return;
+        close();
+        const words={
+            hr:["Projektni sati","Izvorni dolazak i odlazak","Planirani dolazak","Odstupanje","Razlog","Spremi","Zatvori","Povijest","Potrebno odobrenje kašnjenja","Odobri kašnjenje i sate","Kašnjenja u razdoblju","Sati","Minute","Spremanje…","Spremanje nije dostupno za ovu tvrtku.","Nije moguće spremiti.","Nema rasporeda"],
+            de:["Projektstunden","Erfasste Ankunft und Abfahrt","Geplanter Beginn","Abweichung","Grund","Speichern","Schließen","Verlauf","Verspätung muss genehmigt werden","Verspätung und Stunden genehmigen","Verspätungen im Zeitraum","Stunden","Minuten","Speichern…","Speichern für diese Firma nicht verfügbar.","Speichern nicht möglich.","Kein Zeitplan"],
+            en:["Project hours","Recorded arrival and departure","Scheduled start","Offset","Reason","Save","Close","History","Lateness requires approval","Approve lateness and hours","Late arrivals in period","Hours","Minutes","Saving…","Saving is unavailable for this company.","Could not save.","No schedule"]
+        }[language] || null;
+        const w=words || ["Project hours","Recorded arrival and departure","Scheduled start","Offset","Reason","Save","Close","History","Lateness requires approval","Approve lateness and hours","Late arrivals in period","Hours","Minutes","Saving…","Saving is unavailable for this company.","Could not save.","No schedule"];
+        const data=row.days[day], allocation=data.allocation;
+        const dialog=el("dialog",undefined,"project-hours-dialog project-hours-audit-dialog");
+        activeDialog=dialog;
+        const date=new Intl.DateTimeFormat(language || "en",{dateStyle:"full",timeZone:"UTC"}).format(weekDate(day));
+        dialog.append(el("h2",w[0]+" · "+row.name+" · "+date));
+        dialog.append(el("p",w[1]+": "+(data.rawSessions?.length?data.rawSessions:data.sessions).map(s=>s.start+" – "+s.end).join(", ")));
+        dialog.append(el("p",w[2]+": "+(/^\d{2}:\d{2}$/.test(scheduled || "")?scheduled:w[16])));
+        const minutes=t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t || "") ? Number(t.slice(0,2))*60+Number(t.slice(3)) : null;
+        const actual=minutes(data.actualStart), planned=minutes(scheduled);
+        const offset=actual===null || planned===null ? null : actual-planned;
+        const badge=el("p",w[3]+": "+(offset===null?"—":(offset>0?"+":"")+offset+" min"),"project-hour-offset");
+        badge.dataset.level=offset===null || offset===0?"neutral":Math.abs(offset)>15?"red":"yellow";
+        dialog.append(badge);
+        const offsets=Object.values(row.days).map(d=>minutes(d.actualStart)).filter(n=>n!==null && planned!==null).map(n=>n-planned);
+        dialog.append(el("p",w[10]+": "+offsets.filter(n=>n>0).length+" / "+offsets.length));
+        const changes=Object.values(row.days).flatMap(d=>Object.values(d.allocation?.history || {}))
+            .filter(entry=>entry.offset>0 && Number.isSafeInteger(entry.minutes)).length;
+        const changeLabel={hr:"Izmjene zbog kašnjenja",de:"Änderungen wegen Verspätung",en:"Changes for late arrivals"}[language] || "Changes for late arrivals";
+        dialog.append(el("p",changeLabel+": "+changes));
+        const form=el("form",undefined,"project-hours-controls");
+        const value=allocation?.minutes ?? data.netMinutes;
+        const field=(label,value,max)=>{const labelNode=el("label");const input=el("input");input.type="number";input.min="0";input.max=String(max);input.step="1";input.required=true;input.value=String(value);labelNode.append(el("span",label),input);form.append(labelNode);return input;};
+        const hours=field(w[11],Math.floor(value/60),24), mins=field(w[12],value%60,59);
+        const difference=el("p",undefined,"project-hours-status");
+        const differenceLabel={hr:"Razlika prema stvarnom trajanju",de:"Differenz zur erfassten Dauer",en:"Difference from recorded duration"}[language] || "Difference from recorded duration";
+        const updateDifference=()=>{
+            const total=Number(hours.value)*60+Number(mins.value);
+            if(!Number.isSafeInteger(total) || total<0 || total>1440){difference.textContent="";return;}
+            const delta=window.ProjectHourAllocation.summarize(data.actualMinutes,[{projectId,minutes:total}]).differenceMinutes;
+            difference.textContent=differenceLabel+": "+(delta>0?"+":delta<0?"−":"")+Math.abs(delta)+" min";
+        };
+        hours.addEventListener("input",updateDifference);mins.addEventListener("input",updateDifference);updateDifference();
+        form.append(difference);
+        const reason=el("input");reason.required=true;reason.maxLength=500;
+        const label=el("label");label.append(el("span",w[4]),reason);form.append(label);
+        const save=el("button",w[5],"demo-project-button");save.type="submit";save.disabled=!canSave;form.append(save);
+        const status=el("p",canSave?"":w[14],"project-hours-status");status.setAttribute("role","status");
+        if(offset>0 || allocation?.status==="pending") dialog.append(el("p",w[8],"project-hour-offset project-hour-warning"));
+        dialog.append(form,status);
+        let sending=false;
+        const send=async action=>{
+            if(sending || !isCurrent() || !canSave || !form.reportValidity())return;
+            const total=Number(hours.value)*60+Number(mins.value);
+            if(total>1440){status.textContent=w[15];return;}
+            if(action==="approveProjectHours" && total!==allocation.minutes){status.textContent=w[15];return;}
+            sending=true;save.disabled=true;status.textContent=w[13];
+            try{
+                await request(companyId,action,{projectId,weekStart:window.ProjectReportData.monday(day),employeeId:row.employeeId,day,
+                    minutes:total,reason:reason.value,allocationId:allocation?.id});
+                dialog.close();onSave?.();
+            }catch(error){status.textContent=errorLabel(error);}
+            finally{sending=false;save.disabled=!canSave;}
+        };
+        form.addEventListener("submit",e=>{e.preventDefault();void send("saveProjectHours");});
+        if(allocation?.status==="pending" && allocation.requestedBy!==window.currentUser?.uid &&
+            ["supervizor","moderator","direktor","admin","programer"].includes(window.currentUserRole)){
+            const approve=el("button",w[9],"demo-project-button");approve.type="button";
+            approve.addEventListener("click",()=>void send("approveProjectHours"));dialog.append(approve);
+        }
+        const history=Object.values(allocation?.history || {}).sort((a,b)=>a.at-b.at);
+        if(history.length){dialog.append(el("h3",w[7]));for(const entry of history){
+            dialog.append(el("p",[formatAuditTime(entry.at),entry.requestedByName || entry.by || "",entry.minutes==null?"":formatMinutes(entry.minutes),entry.reason || ""].filter(Boolean).join(" · ")));
+        }}
+        const closeButton=el("button",w[6],"demo-project-button");closeButton.type="button";
+        closeButton.addEventListener("click",()=>dialog.close());dialog.append(closeButton);
+        dialog.addEventListener("cancel",e=>{if(sending)e.preventDefault();});
+        dialog.addEventListener("close",()=>{if(activeDialog===dialog)activeDialog=null;dialog.remove();});
+        document.body.append(dialog);dialog.showModal();
+    }
+
     async function openDayEdit({companyId,projectId,row,day,language,isCurrent,onSave,previewOnly=false}) {
         const role=window.currentUserRole;
         if(!isCurrent() || (previewOnly ? role!=="programer" :

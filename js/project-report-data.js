@@ -91,7 +91,7 @@
         const incomplete = Boolean(last && matches(last) && ["START", "PAUSE", "ENDE_PAUSE", "REISE_START"].includes(last.type));
         return { work, pause, sessions, incomplete };
     }
-    function build({kind, value, company, project, projectId, overrides = [], language = "hr"}) {
+    function build({kind, value, company, project, projectId, overrides = [], hourAllocations = [], language = "hr"}) {
         const days = periodDays(kind, value);
         const corrections = new Map(overrides.map(o => [keyOf(o.employeeId, o.day, o.source, o.eventId), o]));
         let incomplete = 0;
@@ -107,8 +107,17 @@
                 // Don't show an unfinished day as an approved/final number.
                 if (!s.work || s.incomplete) continue;
                 const m = Math.round(s.work / 60000), p = Math.round(s.pause / 60000);
-                entries[day] = { start:s.sessions[0].start, end:s.sessions.at(-1).end, sessions:s.sessions, netMinutes:m, pauseMinutes:p };
-                netMinutes += m;
+                const allocation = hourAllocations.find(a => a.employeeId === employeeId && a.day === day);
+                const counted = Number.isSafeInteger(allocation?.approvedMinutes) ? allocation.approvedMinutes : m;
+                const rawEvents = readEvents(company, employeeId, day, new Map());
+                const rawSummary = summarizeDay(rawEvents, projectId, project.reference || "");
+                const rawStart = rawEvents.find(e =>
+                    e.type === "START" && (e.projectId === projectId || e.projectId === project.reference));
+                entries[day] = { start:s.sessions[0].start, end:s.sessions.at(-1).end, sessions:s.sessions,
+                    rawSessions:rawSummary.sessions, actualStart:rawStart ? fmtTime(rawStart) : null,
+                    actualMinutes:rawSummary.sessions.length ? Math.round(rawSummary.work/60000) : m,
+                    netMinutes:counted, pauseMinutes:p, allocation };
+                netMinutes += counted;
                 pauseMinutes += p;
             }
             if (Object.keys(entries).length) rows.push({

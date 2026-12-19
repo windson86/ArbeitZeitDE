@@ -204,6 +204,8 @@ function materialize({ scope, schedules, state, days, projectId, actor, policy, 
         for (const day of days) {
             const events = getEffective(rawByDay.get(day) || [], acceptedByEmployee.get(employeeId), day);
             const summary = tracking(events, projectId);
+            const allocation=own(state.hourAllocations,employeeId+'_'+day);
+            if(Number.isSafeInteger(allocation?.approvedMinutes)) summary.netMs=allocation.approvedMinutes*minuteMs;
             if (summary.matched.size) byDay.set(day,{ ...summary, events });
         }
         if (byDay.size) byWorker.set(employeeId,byDay);
@@ -229,12 +231,15 @@ function materialize({ scope, schedules, state, days, projectId, actor, policy, 
                 ...(e.pauseKind === "paidLunch" ? [e.pauseKind] : [])])])]);
         const corrections = Object.values(state.corrections || {})
             .filter(value=>value.groupId===group.id && value.status==='approved').map(value=>value.id).sort();
-        const fingerprint = digest(group.direct ? ['direct',scope.manager,scope.supervisor,fingerprints,corrections] :
-            [scope.manager,fingerprints,corrections]);
+        const allocations=Object.values(state.hourAllocations || {}).filter(a=>group.members.includes(a.employeeId))
+            .map(a=>[a.id,a.status]).sort();
+        const fingerprint = digest([...(group.direct ? ['direct',scope.manager,scope.supervisor,fingerprints,corrections] :
+            [scope.manager,fingerprints,corrections]),...(allocations.length ? [allocations] : [])]);
         const current = own(state.groups,group.id);
         const status = current?.fingerprint === fingerprint ? current.status :
             current && ['approved','submitted'].includes(current.status) ? 'stale' : current?.status || 'draft';
-        const pending = Object.values(state.corrections || {}).some(v=>v.groupId===group.id && v.status==='pending');
+        const pending = Object.values(state.corrections || {}).some(v=>v.groupId===group.id && v.status==='pending') ||
+            Object.values(state.hourAllocations || {}).some(v=>group.members.includes(v.employeeId) && v.status==='pending');
         const open = workers.some(worker=>worker.days.some(d=>d.open));
         const hasWork = workers.some(worker=>worker.days.some(d=>d.netMs>0));
         const hasRecords = workers.some(worker=>worker.days.length>0);
@@ -274,7 +279,8 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
     const {action, companyId, projectId, weekStart} = data || {};
     const validActions=['projects','get','version','report','submit','approve','return','finalize',
         'requestCorrection','saveCorrection','approveCorrection','returnCorrection',
-        'directSubmit','directApprove','directAccept','directReturn','listWorkerNotes','addWorkerNote','listWorkerAdvances','addWorkerAdvance'];
+        'directSubmit','directApprove','directAccept','directReturn','listWorkerNotes','addWorkerNote','listWorkerAdvances','addWorkerAdvance',
+        'saveProjectHours','approveProjectHours'];
     check(validActions.includes(action) && id(companyId),bad);
     const actor=await getActor(read,token,companyId);
     const root='managedCompanies/'+companyId;
@@ -365,7 +371,11 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
         }));
         const directEditEmployeeIds=actor.role==='voditelj' ? [...scope.correctionMembers]
             .filter(employeeId=>canDirectCorrect(actor,scope,employeeId,employees,archive)) : null;
-        return {overrides:overrides.filter(Boolean),canEditDirectly:actor.web && visibleTo(actor,scope) &&
+        const hourAllocations=Object.values(before.hourAllocations || {}).map(a=>
+            actor.web && (actor.role==='programer' || canDirectCorrect(actor,scope,a.employeeId,employees,archive)) ? a :
+                {employeeId:a.employeeId,day:a.day,approvedMinutes:a.approvedMinutes});
+        return {overrides:overrides.filter(Boolean),...(before.hourAllocations ? {hourAllocations} : {}),
+            canEditDirectly:actor.web && visibleTo(actor,scope) &&
             (['moderator','direktor'].includes(actor.role) || Boolean(directEditEmployeeIds?.length)),
             ...(directEditEmployeeIds ? {directEditEmployeeIds} : {})};
     }
@@ -420,6 +430,44 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
     const live=compute(before);
     const initial=present(before,live);
     if(action==='get')return initial;
+    if(action==='saveProjectHours' || action==='approveProjectHours'){
+        const {employeeId,day,minutes,allocationId}=data;
+        check(actor.web && (actor.role==='programer' || canDirectCorrect(actor,scope,employeeId,employees,archive)));
+        check(id(employeeId) && days.includes(day) && live.byWorker.get(employeeId)?.get(day)?.netMs>0,bad);
+        check(Number.isSafeInteger(minutes) && minutes>=0 && minutes<=1440,bad);
+        const dayData=live.byWorker.get(employeeId).get(day);
+        const start=dayData.events.find(e=>e.type==='START' && e.projectId===projectId);
+        const scheduled=(patch?.schedule ?? project.schedule)?.workStart;
+        check(start,bad,'missing-start');
+        const rawStart=await read(root+'/worktime/'+employeeId+'/'+day.slice(0,7)+'/'+day+'/'+start.source+'/'+start.id);
+        const actual=hm(rawStart?.time)?rawStart.time:
+            typeof rawStart?.dateTime==='string' && hm(rawStart.dateTime.slice(-5))?rawStart.dateTime.slice(-5):null;
+        const offset=actual && hm(scheduled)?minutesOf(actual)-minutesOf(scheduled):null;
+        const key=employeeId+'_'+day;
+        const stamp=now(), entryId=generateId();
+        const reason=noteText(data.reason,true);
+        const result=await stateRef.transaction(current=>{
+            const state=current || {};
+            const value=own(state.hourAllocations,key) || {};
+            const history=value.history || {};
+            if(action==='approveProjectHours'){
+                if(value.status!=='pending' || value.id!==allocationId || value.requestedBy===actor.uid || !higher(actor.role)) return;
+                const updated={...value,status:'approved',approvedMinutes:value.minutes,approvedBy:actor.uid,approvedAt:stamp,
+                    history:{...history,[entryId]:{action,at:stamp,by:actor.uid,
+                        requestedByName:displayName(own(employees,actor.employeeId),actor.role),reason,allocationId}}};
+                return {...state,version:(state.version||0)+1,hourAllocations:{...state.hourAllocations,[key]:updated}};
+            }
+            const status=offset===null || offset>0?'pending':'approved';
+            const record={id:entryId,employeeId,day,minutes,offset,actualStart:actual,scheduledStart:hm(scheduled)?scheduled:null,
+                status,approvedMinutes:status==='approved'?minutes:(value.approvedMinutes??null),
+                requestedBy:actor.uid,requestedByName:displayName(own(employees,actor.employeeId),actor.role),
+                requestedAt:stamp,reason};
+            const updated={...record,history:{...history,[entryId]:{...record,at:stamp,previousMinutes:value.minutes??null}}};
+            return {...state,version:(state.version||0)+1,hourAllocations:{...state.hourAllocations,[key]:updated}};
+        },undefined,false);
+        check(result.committed,stale,'allocation-conflict');
+        return {allocation:result.snapshot.val().hourAllocations[key]};
+    }
     check(data.revision===initial.revision,stale,'stale-revision');
     const group=live.groupStates.find(g=>g.id===data.groupId);
     let groupId=group?.id;
