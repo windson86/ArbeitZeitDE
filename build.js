@@ -12,6 +12,7 @@ if (!sources.has("js/auth.js") || !sources.has("js/demo-worktime.js")) {
     throw new Error("Missing Werkregie entry points");
 }
 for (const name of ["demo/index.html", "demo/demo.css", "demo/demo.js", "demo/project-editing.html", "demo/project-editing.js",
+    "demo/bautagebuch-concept.html", "demo/bautagebuch-concept.css", "demo/bautagebuch-concept.js",
     "demo/project-details.png", "demo/project-team.png", "demo/project-reports.png", "demo/uvod.webm", "demo/uvod.mp4"]) {
     if (!(name.endsWith(".webm") || name.endsWith(".mp4")) || fs.existsSync(path.join(__dirname, name))) {
         sources.add(name);

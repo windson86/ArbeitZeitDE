@@ -798,6 +798,14 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
         return;
     }
 
+    const stopClickedAt = type === "STOP" ? Date.now() : null;
+    let workDiary = null;
+    if (type === "STOP") {
+        workDiary = await window.WorkDiaryForm.open();
+        if (!workDiary) return;
+        if (workActionPending || !workActive || window.currentUser?.uid !== user.uid) return;
+    }
+
     workActionPending = true;
     workStateRevision += 1;
     updateWorkButtons();
@@ -821,7 +829,7 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
                     return;
                 }
             }
-            const now = new Date();
+            const now = new Date(stopClickedAt ?? Date.now());
 
             const day = String(now.getDate()).padStart(2, "0");
             const month = String(now.getMonth() + 1).padStart(2, "0");
@@ -923,6 +931,7 @@ const record = {
     projectKey,
     projectReference,
     projectCompanyKey,
+    ...(workDiary ? { workDiary } : {}),
     ...(type === "PAUSE" && pauseKind ? { pauseKind } : {})
 };
 

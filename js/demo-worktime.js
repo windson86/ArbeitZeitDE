@@ -1094,6 +1094,18 @@
                 });
                 results.appendChild(scopedTeam);
             }
+            const hasManager = [savedTeam?.manager, savedTeam?.secondManager].some(id =>
+                id && company.employees[id] && company.employeeArchive?.[id] !== true &&
+                project.assignments?.[id]?.active !== false);
+            const diaryAvailable = canCreateProjects() || (canDelegateTeam(companyId, company, project) &&
+                (window.currentUserRole !== "supervizor" || !hasManager));
+            if (window.Bautagebuch && diaryAvailable) {
+                const diary = node("button", "Bautagebuch");
+                diary.type = "button";
+                diary.className = "demo-project-button";
+                diary.addEventListener("click", () => window.Bautagebuch.open({companyId, projectId, project}));
+                results.appendChild(diary);
+            }
             if (window.ProjectHoursUI) results.append(window.ProjectHoursUI.reportControls({companyId,company,projectId,project,
                 renderEmployeeProfile:(employeeId,target,close,month)=>showEmployeeProfile(company,employeeId,undefined,projectId,{target,close,month})}));
             results.appendChild(content);

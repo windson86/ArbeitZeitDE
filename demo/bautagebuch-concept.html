@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Werkregie · Bautagebuch koncept</title>
+  <link rel="stylesheet" href="bautagebuch-concept.css">
+  <script defer src="bautagebuch-concept.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a href="./" class="brand">Werkregie</a>
+    <span class="tag">Prototip · Bautagebuch</span>
+  </header>
+  <main>
+    <div class="intro">
+      <p class="eyebrow">Projekti · Dnevnik radova</p>
+      <h1>Radna ploča voditelja</h1>
+      <p>Pripremi zasebne knjige za isti dan. Svaku možeš popuniti ručno ili dodati opis radnika.</p>
+    </div>
+    <section class="toolbar" aria-label="Podaci dnevnika">
+      <label>Projekt <input id="project" value="Test Project Labos"></label>
+      <label>Datum <input id="day" type="date"></label>
+      <button id="sample" type="button">Učitaj ogledne zapise</button>
+      <button id="save" type="button" class="primary">Spremi lokalni nacrt</button>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div class="workspace">
+      <aside class="inbox">
+        <p class="eyebrow">Ulazni zapisi</p>
+        <h2>Opisi radnika</h2>
+        <p class="muted">Povuci zapis u knjigu ili odaberi knjigu i dodaj ga.</p>
+        <div id="workerEntries"></div>
+      </aside>
+      <section class="board" aria-label="Knjige dnevnika">
+        <div class="board-heading">
+          <div><p class="eyebrow">Dnevni dokumenti</p><h2>Knjige radova</h2></div>
+          <span id="count" class="tag">0 / 6 popunjeno</span>
+        </div>
+        <div id="books" class="books"></div>
+      </section>
+    </div>
+    <p class="footnote">Koncept koristi ogledne podatke. Nacrt se sprema samo u ovom pregledniku.</p>
+  </main>
+</body>
+</html>
