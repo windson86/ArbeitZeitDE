@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Werkregie | Uređivanje projekta</title>
+  <link rel="stylesheet" href="/demo/demo.css">
+  <script defer src="/demo/project-editing.js"></script>
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="/demo/">Werkregie</a>
+  <div class="langs" role="group" aria-label="Language">
+    <button type="button" data-lang="hr" aria-pressed="true">HR</button>
+    <button type="button" data-lang="de" aria-pressed="false">DE</button>
+    <button type="button" data-lang="en" aria-pressed="false">EN</button>
+  </div>
+</header>
+<main class="wrap project-demo">
+  <a class="demo-back" href="/demo/" data-text="back">← Svi demo vodiči</a>
+  <p class="eyebrow" data-text="eyebrow">WERKREGIE · DEMO VODIČ</p>
+  <h1 data-text="title">Uređivanje projekta</h1>
+  <p class="lead" data-text="lead">Od postavljanja projekta i rasporeda ekipe do pregleda radnih sati.</p>
+  <section class="slideshow" aria-label="Uređivanje projekta" aria-roledescription="slideshow" tabindex="0">
+    <div class="slide-top"><span id="slideCount">01 / 03</span><span id="slideTopic"></span></div>
+    <figure>
+      <a id="slideImageLink" target="_blank" rel="noopener" title="Otvori sliku u punoj veličini"><img id="slideImage" alt=""></a>
+      <figcaption class="slide-caption" aria-live="polite" aria-atomic="true">
+        <h2 id="slideTitle"></h2>
+        <p id="slideDescription"></p>
+        <ul id="slidePoints"></ul>
+      </figcaption>
+    </figure>
+    <div class="slide-controls">
+      <button id="previous" type="button" data-text="previous">← Prethodno</button>
+      <div id="slideSteps" class="slide-steps" role="group" aria-label="Slajdovi"></div>
+      <button id="next" type="button" data-text="next">Sljedeće →</button>
+    </div>
+  </section>
+  <p class="demo-note" data-text="note">Snimke prikazuju primjer s izmišljenim podacima. Klikni sliku za puni prikaz.</p>
+</main>
+<footer class="wrap bottom"><a href="/" data-text="app">Otvori Werkregie →</a></footer>
+</body>
+</html>
