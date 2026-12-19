@@ -83,6 +83,19 @@ test('red lateness is listed automatically and can be approved without changing 
     assert.ok(refreshed.approvedLateness.some(v=>v.employeeId==='w' && v.day===MON && v.approvedAt));
 });
 
+test('the editor can explicitly approve a worker’s lateness after saving hours',async()=>{
+    const f=fixture();
+    f.set('managedCompanies/demo/projects/p/schedule',{enabled:true,workStart:'07:00',workEnd:'17:00'});
+    const input={employeeId:'w',day:MON,minutes:300,reason:'Project hours'};
+    const saved=(await f.call('director','saveProjectHours',input)).allocation;
+    assert.equal(saved.status,'pending');
+    const approved=(await f.call('director','approveProjectHours',{...input,minutes:310,allocationId:saved.id})).allocation;
+    assert.equal(approved.status,'approved');
+    assert.equal(approved.approvedMinutes,310);
+    assert.equal(approved.minutes,310);
+    assert.ok(approved.approvedAt);
+});
+
 test('late project hours remain pending until approved and preserve raw attendance',async()=>{
     const f=fixture();
     f.set('managedCompanies/demo/projects/p/schedule',{enabled:true,workStart:'07:00',workEnd:'17:00'});

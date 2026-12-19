@@ -430,7 +430,7 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
                 if(offset<15 || allocation?.approvedAt && allocation.actualStart===start.time && allocation.scheduledStart===planned.start) continue;
                 lateArrivals.push({employeeId,day,actualStart:start.time,scheduledStart:planned.start,offset,
                     minutes:Math.round(value.netMs/minuteMs),allocationId:allocation?.id || null,
-                    canApprove:actor.web && higher(actor.role) && actor.uid!==allocation?.requestedBy &&
+                    canApprove:actor.web && higher(actor.role) && actor.employeeId!==employeeId &&
                         (actor.role==='programer' || canDirectCorrect(actor,scope,employeeId,employees,archive))});
             }
         }
@@ -477,13 +477,15 @@ export async function runTimeApprovalAction({ db,token,data,now=Date.now,generat
             const value=own(state.hourAllocations,key) || {};
             const history=value.history || {};
             if(action==='approveProjectHours'){
-                if(offset===null || offset<15 || !higher(actor.role) || value.approvedAt ||
-                    (value.id && (value.id!==allocationId || value.requestedBy===actor.uid))) return;
-                const updated={...value,id:value.id || entryId,employeeId,day,minutes:value.minutes??minutes,
-                    offset,actualStart:actual,scheduledStart:scheduled,status:'approved',approvedMinutes:value.minutes??minutes,
+                const validApproval=value.approvedAt && value.actualStart===actual && value.scheduledStart===scheduled;
+                if(offset===null || offset<15 || !higher(actor.role) || actor.employeeId===employeeId || validApproval ||
+                    (value.id && value.id!==allocationId)) return;
+                const updated={...value,id:value.id || entryId,employeeId,day,minutes,
+                    offset,actualStart:actual,scheduledStart:scheduled,status:'approved',approvedMinutes:minutes,
                     approvedBy:actor.uid,approvedAt:stamp,approvedByName:displayName(own(employees,actor.employeeId),actor.role),
                     history:{...history,[entryId]:{action,at:stamp,by:actor.uid,
-                        requestedByName:displayName(own(employees,actor.employeeId),actor.role),reason,allocationId}}};
+                        requestedByName:displayName(own(employees,actor.employeeId),actor.role),reason,
+                        minutes,previousMinutes:value.minutes??null,...(allocationId?{allocationId}:{})}}};
                 return {...state,version:(state.version||0)+1,hourAllocations:{...state.hourAllocations,[key]:updated}};
             }
             const alreadyApproved=value.approvedAt && value.actualStart===actual && value.scheduledStart===scheduled;

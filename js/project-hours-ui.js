@@ -490,10 +490,13 @@
         form.append(difference);
         const reason=el("input");reason.required=true;reason.maxLength=500;
         const label=el("label");label.append(el("span",w[4]),reason);form.append(label);
-        const save=el("button",w[5],"demo-project-button");save.type="submit";save.disabled=!canSave;form.append(save);
+        const validApproval=Boolean(allocation?.approvedAt && allocation.actualStart===data.actualStart && allocation.scheduledStart===scheduled);
+        const canApprove=offset>=15 && !validApproval &&
+            ["supervizor","moderator","direktor","admin","programer"].includes(window.currentUserRole);
+        const save=el("button",canApprove?w[9]:w[5],"demo-project-button");save.type="submit";save.disabled=!canSave;form.append(save);
         const status=el("p",canSave?"":w[14],"project-hours-status");status.setAttribute("role","status");
-        if(offset>=15 && !allocation?.approvedAt) dialog.append(el("p",w[8],"project-hour-offset project-hour-warning"));
-        if(offset>=15 && allocation?.approvedAt){
+        if(offset>=15 && !validApproval) dialog.append(el("p",w[8],"project-hour-offset project-hour-warning"));
+        if(offset>=15 && validApproval){
             dialog.append(el("p",approvalText(true)+" · "+(allocation.approvedByName || "")+" · "+formatAuditTime(allocation.approvedAt),"project-hours-status"));
         }
         dialog.append(form,status);
@@ -502,7 +505,6 @@
             if(sending || !isCurrent() || !canSave || !form.reportValidity())return;
             const total=Number(hours.value)*60+Number(mins.value);
             if(total>1440){status.textContent=w[15];return;}
-            if(action==="approveProjectHours" && allocation && total!==allocation.minutes){status.textContent=w[15];return;}
             sending=true;save.disabled=true;status.textContent=w[13];
             try{
                 await request(companyId,action,{projectId,weekStart:window.ProjectReportData.monday(day),employeeId:row.employeeId,day,
@@ -511,12 +513,7 @@
             }catch(error){status.textContent=errorLabel(error);}
             finally{sending=false;save.disabled=!canSave;}
         };
-        form.addEventListener("submit",e=>{e.preventDefault();void send("saveProjectHours");});
-        if(offset>=15 && !allocation?.approvedAt && allocation?.requestedBy!==window.currentUser?.uid &&
-            ["supervizor","moderator","direktor","admin","programer"].includes(window.currentUserRole)){
-            const approve=el("button",w[9],"demo-project-button");approve.type="button";
-            approve.addEventListener("click",()=>void send("approveProjectHours"));dialog.append(approve);
-        }
+        form.addEventListener("submit",e=>{e.preventDefault();void send(canApprove?"approveProjectHours":"saveProjectHours");});
         const history=Object.values(allocation?.history || {}).sort((a,b)=>a.at-b.at);
         if(history.length){dialog.append(el("h3",w[7]));for(const entry of history){
             dialog.append(el("p",[formatAuditTime(entry.at),entry.requestedByName || entry.by || "",entry.minutes==null?"":formatMinutes(entry.minutes),entry.reason || ""].filter(Boolean).join(" · ")));
