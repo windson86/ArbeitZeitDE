@@ -2074,6 +2074,16 @@ dialog.werkregie-notice h2 {
 .project-hour-offset[data-level="yellow"], .project-hour-warning { background: #fff0ba; color: #694900; }
 .project-hour-offset[data-level="red"] { background: #ffe0df; color: #8d1717; }
 .project-hour-offset[data-level="neutral"] { background: #e8f2ed; color: #24543b; }
+.project-week-table .project-hour-badge {
+    display: block;
+    width: fit-content;
+    margin: 4px auto 0;
+    padding: 2px 6px;
+    font-size: .75rem;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+.project-day-edit > strong, .project-day-edit > .project-week-session { display: block; }
 .project-hours-dialog h2 { margin: 0 0 12px; }
 .project-hours-card { border: 1px solid #d6e0ed; border-radius: 12px; padding: 12px; margin: 10px 0; }
 .project-hours-card p { margin: 5px 0; overflow-wrap: anywhere; }
