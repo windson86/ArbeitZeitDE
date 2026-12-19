@@ -187,7 +187,13 @@ function renderDaySummary(target,records,title){
   const add=(label,value,cls="")=>{
     const row=document.createElement("div");
     row.className=`day-summary-row ${cls}`;
-    row.innerHTML=`<span class="day-summary-label">${label}</span><span class="day-summary-value">${value}</span>`;
+    const labelEl=document.createElement("span");
+    labelEl.className="day-summary-label";
+    labelEl.textContent=label;
+    const valueEl=document.createElement("span");
+    valueEl.className="day-summary-value";
+    valueEl.textContent=value;
+    row.append(labelEl,valueEl);
     target.appendChild(row);
   };
 

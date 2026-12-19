@@ -522,14 +522,18 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
             days.forEach(dayKey => {
                 const day = byDay[dayKey];
                 const row = document.createElement("tr");
-                row.innerHTML = `
-                    <td>${dayKey}.${parts.month}.</td>
-                    <td>${day.users.size}</td>
-                    <td>${day.sessions}</td>
-                    <td>${day.start}</td>
-                    <td>${day.stop}</td>
-                    <td>${day.pause}</td>
-                `;
+                [
+                    `${dayKey}.${parts.month}.`,
+                    day.users.size,
+                    day.sessions,
+                    day.start,
+                    day.stop,
+                    day.pause
+                ].forEach(value => {
+                    const cell = document.createElement("td");
+                    cell.textContent = String(value);
+                    row.appendChild(cell);
+                });
                 tbody.appendChild(row);
             });
 

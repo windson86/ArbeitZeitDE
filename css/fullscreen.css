@@ -1,0 +1,28 @@
+/* Fullscreen / all-displays layer. Loaded last so it only adds on top of the existing styles. */
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Fill the screen on notched phones and when installed fullscreen. */
+.app {
+    padding-top: max(16px, env(safe-area-inset-top)) !important;
+    padding-right: max(16px, env(safe-area-inset-right)) !important;
+    padding-bottom: max(20px, env(safe-area-inset-bottom)) !important;
+    padding-left: max(16px, env(safe-area-inset-left)) !important;
+}
+
+.login-screen,
+.auth-loader {
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* Never let media or wide content push the page sideways on small screens. */
+img, video, canvas, svg { max-width: 100%; }
+
+/* Use the full width on tablets and large phones in landscape instead of a narrow strip. */
+@media (min-width: 721px) {
+    .app { max-width: min(960px, 100%); }
+}

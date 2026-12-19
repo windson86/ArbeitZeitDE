@@ -16,6 +16,9 @@ for (const name of ["demo/index.html", "demo/demo.css", "demo/demo.js", "demo/uv
         sources.add(name);
     }
 }
+for (const name of ["manifest.webmanifest", ...fs.readdirSync(path.join(__dirname, "icons")).map(file => "icons/" + file)]) {
+    if (fs.existsSync(path.join(__dirname, name))) sources.add(name);
+}
 const version = "1.ea." + execFileSync("git", ["rev-list", "--count", "HEAD"], { encoding: "utf8" }).trim();
 fs.mkdirSync(publish, { recursive: true });
 for (const name of sources) {
