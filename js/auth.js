@@ -1049,6 +1049,7 @@ async function openMobileAccount(user) {
     window.mobileCompanySession = { companyId, employeeId, companyPath };
     document.documentElement.classList.add("ea-company-mobile");
     document.documentElement.classList.toggle("ea-worker-mobile", window.currentUserRole === "radnik");
+    document.documentElement.classList.toggle("ea-leader-mobile", window.currentUserRole === "grupovodja");
     window.currentUserData = {
         ...profile, ...edit?.profile, ...preference, company: companyId, companyDisplayName: name
     };
@@ -1251,7 +1252,7 @@ onAuthStateChanged(auth, async user => {
         window.demoCompanySession = null;
         window.mobileCompanySession = null;
         window.linkedEmployeeWeb = false;
-        document.documentElement.classList.remove("ea-company-mobile", "ea-worker-mobile");
+        document.documentElement.classList.remove("ea-company-mobile", "ea-worker-mobile", "ea-leader-mobile");
         document.documentElement.classList.remove("ea-access-only");
         window.closeAccessOverview?.();
         window.closeCompanyInbox?.();
