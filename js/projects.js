@@ -749,8 +749,7 @@ async function addProject() {
         return;
     }
 
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const today = window.AppTime.dayKey(window.AppTime.today());
     const values = await window.openEaForm({
         title: projectText("newProjectTitle", "NEW PROJECT"),
         subtitle: `${selectedProjectCompanyData.name || selectedProjectCompanyKey} · ${companyId}`,

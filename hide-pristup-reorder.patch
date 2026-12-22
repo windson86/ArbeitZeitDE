@@ -1,0 +1,49 @@
+diff --git a/css/ea-final.css b/css/ea-final.css
+index 3195766..42ad280 100644
+--- a/css/ea-final.css
++++ b/css/ea-final.css
+@@ -187,6 +187,11 @@ select {
+     display: block !important;
+ }
+ 
++/* Group leader (grupovodja) must not see Pristup on mobile */
++.ea-leader-mobile .app #openAccessButton {
++    display: none !important;
++}
++
+ .ea-access-only .app .admin-grid button:not(#openAccessButton, .inbox-button) {
+     display: none !important;
+ }
+@@ -529,6 +534,11 @@ select {
+     grid-column: 1 / -1;
+ }
+ 
++/* Mobile button order: Odobravanje sati, Pretinac, Pristup */
++.ea-company-mobile .dashboard-nav .admin-grid #projectHoursApprovalEntry { order: 1; grid-column: 1 / -1; }
++.ea-company-mobile .dashboard-nav .admin-grid .inbox-button { order: 2; grid-column: 1 / -1; }
++.ea-company-mobile .dashboard-nav .admin-grid #openAccessButton { order: 3; }
++
+ .app .dashboard-nav button {
+     width: 100%;
+     min-height: 48px;
+diff --git a/js/auth.js b/js/auth.js
+index 4438d0d..9f80ff9 100644
+--- a/js/auth.js
++++ b/js/auth.js
+@@ -1049,6 +1049,7 @@ async function openMobileAccount(user) {
+     window.mobileCompanySession = { companyId, employeeId, companyPath };
+     document.documentElement.classList.add("ea-company-mobile");
+     document.documentElement.classList.toggle("ea-worker-mobile", window.currentUserRole === "radnik");
++    document.documentElement.classList.toggle("ea-leader-mobile", window.currentUserRole === "grupovodja");
+     window.currentUserData = {
+         ...profile, ...edit?.profile, ...preference, company: companyId, companyDisplayName: name
+     };
+@@ -1251,7 +1252,7 @@ onAuthStateChanged(auth, async user => {
+         window.demoCompanySession = null;
+         window.mobileCompanySession = null;
+         window.linkedEmployeeWeb = false;
+-        document.documentElement.classList.remove("ea-company-mobile", "ea-worker-mobile");
++        document.documentElement.classList.remove("ea-company-mobile", "ea-worker-mobile", "ea-leader-mobile");
+         document.documentElement.classList.remove("ea-access-only");
+         window.closeAccessOverview?.();
+         window.closeCompanyInbox?.();

@@ -9,8 +9,8 @@
 
 let timeCalendarUserId = null;
 let timeCalendarUserName = "";
-let timeCalendarYear = new Date().getFullYear();
-let timeCalendarMonth = new Date().getMonth();
+let timeCalendarYear = window.AppTime.today().year;
+let timeCalendarMonth = window.AppTime.today().month - 1;
 let timeCalendarRecords = [];
 let timeCalendarLoadVersion = 0;
 let timeCalendarCanEdit = false;
@@ -23,9 +23,7 @@ const TIME_LONG_PRESS_MOVE_PX = 12;
 const CALENDAR_QUARTER_HOUR_MS = 15 * 60 * 1000;
 
 function getCalendarLocale() {
-    if (window.currentLanguage === "hr") return "hr-HR";
-    if (window.currentLanguage === "en") return "en-GB";
-    return "de-DE";
+    return window.languageLocale();
 }
 
 function formatCalendarHours(milliseconds, maximumFractionDigits = 1) {
@@ -62,12 +60,14 @@ function getIsoWeekNumber(monday) {
 }
 
 function getDayBounds(year, month, day) {
-    const start = new Date(year, month, day, 0, 0, 0, 0);
-    const end = new Date(year, month, day + 1, 0, 0, 0, 0);
+    // Day boundaries in Central European time (see app-time.js).
+    const date = { year, month: month + 1, day };
+    const start = window.AppTime.startOfDay(date);
+    const end = window.AppTime.startOfDay(window.AppTime.addDays(date, 1));
 
     return {
-        start: start.getTime(),
-        end: end.getTime()
+        start,
+        end
     };
 }
 
@@ -137,13 +137,13 @@ function calculateWorkedMilliseconds(records, year, month, day) {
         }
     });
 
-    const now = new Date();
+    const now = window.AppTime.today();
 
     if (
         sessionStart !== null &&
-        year === now.getFullYear() &&
-        month === now.getMonth() &&
-        day === now.getDate()
+        year === now.year &&
+        month === now.month - 1 &&
+        day === now.day
     ) {
         let sessionPaused = pausedMilliseconds;
 
@@ -181,8 +181,7 @@ function buildCalendarWeekdays(container) {
 
 function formatTimeInput(timestamp) {
     if (!timestamp) return "";
-    const date = new Date(Number(timestamp));
-    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+    return window.AppTime.clock(timestamp);
 }
 
 function attachDayInteraction(cell, day) {
@@ -280,7 +279,7 @@ function renderTimeCalendar() {
 
     let monthTotal = 0;
     let daysWithTime = 0;
-    const now = new Date();
+    const now = window.AppTime.today();
 
     for (const week of getCalendarWeeks(timeCalendarYear, timeCalendarMonth)) {
         let weekTotal = 0;
@@ -292,7 +291,7 @@ function renderTimeCalendar() {
             const cell = document.createElement("div");
             cell.className = "time-calendar-day";
             if (!isCurrentMonth) cell.classList.add("outside-month");
-            if (isCurrentMonth && date.toDateString() === now.toDateString()) cell.classList.add("today");
+            if (isCurrentMonth && year === now.year && month === now.month - 1 && day === now.day) cell.classList.add("today");
 
             const number = document.createElement("span");
             number.className = "time-calendar-day-number";
@@ -562,9 +561,9 @@ async function openTimeCalendar(userId, userName = "", options = {}) {
     timeCalendarEditContext = options.editContext || "personal";
     timeCalendarUserData = options.userData || null;
 
-    const now = new Date();
-    timeCalendarYear = now.getFullYear();
-    timeCalendarMonth = now.getMonth();
+    const now = window.AppTime.today();
+    timeCalendarYear = now.year;
+    timeCalendarMonth = now.month - 1;
 
     const modal = document.getElementById("timeCalendarModal");
     const userElement = document.getElementById("timeCalendarUser");

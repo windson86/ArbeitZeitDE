@@ -2,8 +2,7 @@
    Loaded after auth.js; hooks are installed on window.load so module auth is ready. */
 (function () {
   const lang = () => window.currentLanguage || "de";
-  const txt = (de, hr, en) => lang() === "hr" ? hr : lang() === "en" ? en : de;
-  const hhmm = ts => { const d = new Date(Number(ts)); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` };
+  const hhmm = ts => window.AppTime.clock(ts);
   const duration = ms => { const total = Math.max(0, Math.round(ms / 60000)); const h = Math.floor(total / 60), m = total % 60; return h ? `${h}:${String(m).padStart(2, "0")} h` : `${m} min` };
 
   function hideInternalUserFields() {
@@ -27,7 +26,7 @@
       const positions = entry[1]?.positions || {};
       const current = select.value;
       select.innerHTML = "";
-      const empty = document.createElement("option"); empty.value = ""; empty.textContent = txt("Position auswählen", "Odaberi poziciju", "Choose position"); select.appendChild(empty);
+      const empty = document.createElement("option"); empty.value = ""; empty.textContent = t("choosePosition"); select.appendChild(empty);
       Object.values(positions).forEach(p => {
         const value = typeof p === "object" ? p.value : p;
         if (!value) return;
@@ -56,7 +55,7 @@
       await original();
       await new Promise(r => setTimeout(r, 250));
       if (!window.currentUser) {
-        if (status) { status.textContent = txt("Erfolgreich abgemeldet.", "Uspješno ste odjavljeni.", "Signed out successfully."); status.style.color = "#259c55"; }
+        if (status) { status.textContent = t("signedOutSuccess"); status.style.color = "#259c55"; }
       } else console.warn("Logout did not clear currentUser; mobile browser/Firebase sign-out failure remains active.");
     };
   }
@@ -79,13 +78,14 @@
       const rows = [...table.querySelectorAll("tbody tr")]; if (!rows.length) return r; let users = 0, sessions = 0, starts = 0, stops = 0, pauses = 0;
       rows.forEach(row => { const c = row.querySelectorAll("td"); users += Number(c[1]?.textContent) || 0; sessions += Number(c[2]?.textContent) || 0; starts += Number(c[3]?.textContent) || 0; stops += Number(c[4]?.textContent) || 0; pauses += Number(c[5]?.textContent) || 0 });
       const activeDays = rows.length, k = document.createElement("div"); k.className = "usage-kpis";
-      [[activeDays, txt("Aktive Tage", "Aktivni dani", "Active days")], [(sessions / activeDays).toFixed(1), txt("Sitzungen/Tag", "Sesije/dan", "Sessions/day")], [starts, txt("Arbeitsstarts", "Pokretanja rada", "Work starts")], [pauses, txt("Pausen", "Pauze", "Breaks")]].forEach(([v, l]) => { const d = document.createElement("div"); d.className = "usage-kpi"; d.innerHTML = `<strong>${v}</strong><span>${l}</span>`; k.appendChild(d) });
+      [[activeDays, t("statsActiveDays")], [(sessions / activeDays).toFixed(1), t("statsSessionsPerDay")], [starts, t("statsWorkStarts")], [pauses, t("statsBreaks")]].forEach(([v, l]) => { const d = document.createElement("div"); d.className = "usage-kpi"; d.innerHTML = `<strong>${v}</strong><span>${l}</span>`; k.appendChild(d) });
       summary.insertAdjacentElement("afterend", k); return r;
     }
   }
 
   function getDayRecords(records, year, month, day) {
-    const from = new Date(year, month, day, 0, 0, 0, 0).getTime(), to = new Date(year, month, day + 1, 0, 0, 0, 0).getTime();
+    const date = { year, month: month + 1, day };
+    const from = window.AppTime.startOfDay(date), to = window.AppTime.startOfDay(window.AppTime.addDays(date, 1));
     return records.filter(r => Number(r.timestamp) >= from && Number(r.timestamp) < to).sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
   }
 
@@ -166,7 +166,7 @@ function sessionWorkedMilliseconds(session) {
 
   function decimalHours(milliseconds) {
     if (milliseconds === null) return "";
-    const locale = lang() === "hr" ? "hr-HR" : lang() === "en" ? "en-GB" : "de-DE";
+    const locale = window.languageLocale();
     return new Intl.NumberFormat(locale, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
@@ -198,9 +198,9 @@ function renderDaySummary(target,records,title){
   };
 
   if(!sessions.length){
-    add(txt("Arbeitsbeginn","Dolazak","Arrival"),"—","arrival");
-    add(txt("Pause","Pauza","Break"),"—","break");
-    add(txt("Arbeitsende","Odlazak","Departure"),"—","departure");
+    add(t("dayArrival"),"—","arrival");
+    add(t("dayBreak"),"—","break");
+    add(t("dayDeparture"),"—","departure");
     return;
   }
 
@@ -215,7 +215,7 @@ function renderDaySummary(target,records,title){
     // The summary shows only events that actually exist in memory.
     if (session.stop) {
       add(
-        `${txt("Arbeitsende","Odlazak","Departure")}${number}${workedSuffix}`,
+        `${t("dayDeparture")}${number}${workedSuffix}`,
         hhmm(session.stop.timestamp),
         "departure"
       );
@@ -229,7 +229,7 @@ function renderDaySummary(target,records,title){
       middle.push({
         timestamp:Number(p.end?.timestamp ?? p.start?.timestamp ?? 0),
         startTimestamp:Number(p.start?.timestamp ?? 0),
-        label:`${isCigarette ? txt("Zigarette","Cigareta","Cigarette") : txt("Pause","Pauza","Break")}${pauseNumber}`,
+        label:`${isCigarette ? t("dayCigarette") : t("dayBreak")}${pauseNumber}`,
         value:p.end
           ? `${hhmm(p.start.timestamp)} · ${duration(Number(p.end.timestamp)-Number(p.start.timestamp))}`
           : `${hhmm(p.start.timestamp)} · …`,
@@ -243,7 +243,7 @@ function renderDaySummary(target,records,title){
       middle.push({
         timestamp:Number(r.end?.timestamp ?? r.start?.timestamp ?? 0),
         startTimestamp:Number(r.start?.timestamp ?? 0),
-        label:`${txt("Reisezeit","Putovanje","Travel time")}${reiseNumber}`,
+        label:`${t("dayTravel")}${reiseNumber}`,
         value:r.end
           ? `${hhmm(r.start.timestamp)} · ${duration(Number(r.end.timestamp)-Number(r.start.timestamp))}`
           : `${hhmm(r.start.timestamp)} · …`,
@@ -257,7 +257,7 @@ function renderDaySummary(target,records,title){
       .forEach(row=>add(row.label,row.value,row.cls));
 
     add(
-      `${txt("Arbeitsbeginn","Dolazak","Arrival")}${number}`,
+      `${t("dayArrival")}${number}`,
       session.start ? hhmm(session.start.timestamp) : "—",
       "arrival"
     );
@@ -273,9 +273,9 @@ function renderDaySummary(target,records,title){
   function renderRichTodaySummaryFromRecords(records) {
     const card = prepareTodayCard();
     if (!card) return;
-    const n = new Date();
-    const today = getDayRecords(records || [], n.getFullYear(), n.getMonth(), n.getDate());
-    renderDaySummary(card, today, txt("HEUTE", "DANAS", "TODAY"));
+    const n = window.AppTime.today();
+    const today = getDayRecords(records || [], n.year, n.month - 1, n.day);
+    renderDaySummary(card, today, t("dayToday"));
   }
 
   async function loadRichTodaySummary() {
@@ -302,9 +302,9 @@ function renderDaySummary(target,records,title){
     const box = ensureCalendarDetails(); if (!box || !userId) return;
     try {
       const records = await window.WorktimeStore.getDay(userId, year, month, day);
-      const title = new Intl.DateTimeFormat(lang() === "hr" ? "hr-HR" : lang() === "en" ? "en-GB" : "de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(year, month, day));
+      const title = new Intl.DateTimeFormat(window.languageLocale(), { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(year, month, day));
       renderDaySummary(box, records, title); box.classList.add("visible");
-    } catch (e) { console.error("Day details:", e); box.textContent = txt("Tag konnte nicht geladen werden.", "Dan nije moguće učitati.", "Day could not be loaded.") }
+    } catch (e) { console.error("Day details:", e); box.textContent = t("dayLoadError") }
   };
 
   window.addEventListener("load", () => {

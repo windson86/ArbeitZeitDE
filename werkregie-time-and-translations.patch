@@ -1,0 +1,1126 @@
+diff --git a/index.html b/index.html
+index 826f2dc..71f437a 100644
+--- a/index.html
++++ b/index.html
+@@ -389,7 +389,9 @@
+         </div>
+     </div>
+ 
++    <script src="js/app-time.js"></script>
+     <script src="languages.js"></script>
++    <script src="js/translations-extra.js"></script>
+     <script src="js/row-actions.js"></script>
+     <script src="js/config.js"></script>
+     <script src="js/ea-forms.js"></script>
+diff --git a/js/app-time.js b/js/app-time.js
+new file mode 100644
+index 0000000..ce6122c
+--- /dev/null
++++ b/js/app-time.js
+@@ -0,0 +1,54 @@
++/* One place for "what time and which day is it" in Werkregie.
++   All time records are kept in Central European time, whatever time zone the phone or laptop is set to.
++   Europe/Berlin and Europe/Zagreb share the same rules (CET/CEST, switch on the same days), so one zone
++   covers both. To change the zone for the whole app, change TIME_ZONE below.
++   A "civil date" is { year, month (1-12), day }. Timestamps are milliseconds since 1970 (UTC). */
++(function (root) {
++    "use strict";
++    const TIME_ZONE = "Europe/Berlin";
++    const pad = n => String(n).padStart(2, "0");
++    const formatter = new Intl.DateTimeFormat("en-GB", {
++        timeZone: TIME_ZONE, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
++        hour: "2-digit", minute: "2-digit", second: "2-digit"
++    });
++
++    function parts(timestamp) {
++        const ms = Number(timestamp);
++        if (!Number.isFinite(ms)) throw new Error("Invalid timestamp.");
++        const p = {};
++        for (const { type, value } of formatter.formatToParts(new Date(ms))) if (type !== "literal") p[type] = Number(value);
++        const year = p.year, month = p.month, day = p.day;
++        return { year, month, day, hour: p.hour % 24, minute: p.minute, second: p.second,
++            weekday: new Date(Date.UTC(year, month - 1, day)).getUTCDay() };   // 0 = Sunday
++    }
++    const offsetMs = ms => {   // how far the zone is ahead of UTC at this moment
++        const p = parts(ms);
++        return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
++    };
++    // Local wall-clock time in the zone -> timestamp. A time that does not exist (clocks jump forward)
++    // lands just after the jump; a time that happens twice (clocks go back) returns the first one.
++    function toTimestamp(year, month, day, hour = 0, minute = 0) {
++        const wall = Date.UTC(year, month - 1, day, hour, minute);
++        let guess = wall - offsetMs(wall);
++        guess = wall - offsetMs(guess);
++        const earlier = guess - 3600000;
++        return wall - offsetMs(earlier) === earlier ? earlier : guess;
++    }
++    const today = (now = Date.now()) => { const { year, month, day } = parts(now); return { year, month, day }; };
++    const addDays = (date, days) => {
++        const d = new Date(Date.UTC(date.year, date.month - 1, date.day + days));
++        return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
++    };
++    const startOfDay = date => toTimestamp(date.year, date.month, date.day, 0, 0);
++    const dayKey = date => `${date.year}-${pad(date.month)}-${pad(date.day)}`;
++    const dayKeyOf = timestamp => dayKey(today(timestamp));
++    const api = {
++        TIME_ZONE, parts, toTimestamp, today, addDays, startOfDay, dayKey, dayKeyOf,
++        monthKeyOf: timestamp => dayKeyOf(timestamp).slice(0, 7),
++        clock: timestamp => { const p = parts(timestamp); return `${pad(p.hour)}:${pad(p.minute)}`; },
++        dateTime: timestamp => { const p = parts(timestamp); return `${pad(p.day)}/${pad(p.month)}/${p.year} ${pad(p.hour)}:${pad(p.minute)}`; },
++        weekdayOf: timestamp => parts(timestamp).weekday
++    };
++    if (typeof module !== "undefined" && module.exports) module.exports = api;
++    else root.AppTime = api;
++})(typeof window !== "undefined" ? window : globalThis);
+diff --git a/js/auth.js b/js/auth.js
+index 9f80ff9..c9cc220 100644
+--- a/js/auth.js
++++ b/js/auth.js
+@@ -288,19 +288,8 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
+     }
+ 
+     function usageParts(timestamp = Date.now()) {
+-        const date = new Date(timestamp);
+-        return {
+-            year: String(date.getFullYear()),
+-            month: pad2(date.getMonth() + 1),
+-            day: pad2(date.getDate())
+-        };
+-    }
+-
+-    function usageText(hr, de, en) {
+-        const language = window.currentLanguage || "de";
+-        if (language === "hr") return hr;
+-        if (language === "en") return en;
+-        return de;
++        const { year, month, day } = window.AppTime.parts(timestamp);
++        return { year: String(year), month: pad2(month), day: pad2(day) };
+     }
+ 
+     function createUsageUi() {
+@@ -440,11 +429,7 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
+ 
+     async function openStats() {
+         if (window.currentUserRole !== "programer") {
+-            alert(usageText(
+-                "Pristup je dozvoljen samo programeru.",
+-                "Zugriff nur für den Programmierer.",
+-                "Access is limited to the programmer."
+-            ));
++            alert(t("usageProgrammerOnly"));
+             return;
+         }
+ 
+@@ -457,13 +442,13 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
+         const closeButton = document.getElementById("usageCloseButton");
+ 
+         modal.style.display = "flex";
+-        listElement.textContent = usageText("Učitavam...", "Wird geladen...", "Loading...");
++        listElement.textContent = t("usageLoading");
+         summaryElement.textContent = "";
+ 
+         const now = new Date();
+         const parts = usageParts(now.getTime());
+         monthElement.textContent = `${parts.month}/${parts.year}`;
+-        closeButton.textContent = usageText("ZATVORI", "SCHLIESSEN", "CLOSE");
++        closeButton.textContent = t("usageClose");
+ 
+         try {
+             const response = await window.firebaseFetch(
+@@ -485,20 +470,12 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
+             const stops = events.filter(event => event.type === "STOP").length;
+             const pauses = events.filter(event => event.type === "PAUSE").length;
+ 
+-            summaryElement.textContent = usageText(
+-                `Korisnici: ${allUsers.size} · Sesije: ${sessions} · START: ${starts} · STOP: ${stops} · PAUZA: ${pauses}`,
+-                `Benutzer: ${allUsers.size} · Sitzungen: ${sessions} · START: ${starts} · STOP: ${stops} · PAUSE: ${pauses}`,
+-                `Users: ${allUsers.size} · Sessions: ${sessions} · START: ${starts} · STOP: ${stops} · PAUSE: ${pauses}`
+-            );
++            summaryElement.textContent = t("usageSummary", { users: allUsers.size, sessions, starts, stops, pauses });
+ 
+             const days = Object.keys(byDay).sort((a, b) => Number(b) - Number(a));
+ 
+             if (!days.length) {
+-                listElement.textContent = usageText(
+-                    "Još nema podataka za ovaj mjesec.",
+-                    "Für diesen Monat liegen noch keine Daten vor.",
+-                    "No data for this month yet."
+-                );
++                listElement.textContent = t("usageNoData");
+                 return;
+             }
+ 
+@@ -553,14 +530,14 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
+             if (activity.size) {
+                 const section = document.createElement("section");
+                 const heading = document.createElement("h3");
+-                heading.textContent = usageText("Posljednja aktivnost", "Letzte Aktivität", "Last activity");
++                heading.textContent = t("usageLastActivity");
+                 section.appendChild(heading);
+                 const activityTable = document.createElement("table");
+                 const header = activityTable.createTHead().insertRow();
+                 for (const label of [
+-                    usageText("Korisnik", "Benutzer", "User"),
+-                    usageText("Tvrtka", "Firma", "Company"),
+-                    usageText("Vrijeme", "Zeit", "Time")
++                    t("usageUser"),
++                    t("usageCompany"),
++                    t("usageTime")
+                 ]) {
+                     const cell = document.createElement("th");
+                     cell.scope = "col";
+@@ -568,7 +545,7 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
+                     header.appendChild(cell);
+                 }
+                 const body = activityTable.createTBody();
+-                const locale = {hr:"hr-HR", de:"de-DE", en:"en-GB"}[window.currentLanguage] || "de-DE";
++                const locale = window.languageLocale();
+                 const format = new Intl.DateTimeFormat(locale, {dateStyle:"short", timeStyle:"short"});
+                 for (const event of [...activity.values()].sort((a,b) => b.timestamp-a.timestamp)) {
+                     const row = body.insertRow();
+@@ -582,11 +559,7 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
+ 
+         } catch (error) {
+             console.error("Usage statistics error:", error);
+-            listElement.textContent = usageText(
+-                "Statistika se ne može učitati.",
+-                "Statistik konnte nicht geladen werden.",
+-                "Statistics could not be loaded."
+-            );
++            listElement.textContent = t("usageLoadError");
+         }
+     }
+ 
+@@ -1008,7 +981,7 @@ async function openMobileAccount(user) {
+             }
+             try {
+                 const preference = localStorage.getItem('language');
+-                if (['hr', 'en', 'de'].includes(preference)) applyLanguage(preference);
++                if (window.isSupportedLanguage(preference)) applyLanguage(preference);
+             } catch {}
+             showEmployeeFirstPasswordChange(user, state);
+             return true;
+diff --git a/js/demo-worktime.js b/js/demo-worktime.js
+index 4877865..e43769e 100644
+--- a/js/demo-worktime.js
++++ b/js/demo-worktime.js
+@@ -152,12 +152,12 @@
+         ]));
+         const getMonth = () => yearPick.value + "-" + monthPick.value;
+         function setMonth(value, company) {
+-            const today = new Date();
+-            const now = today.getFullYear();
++            const today = window.AppTime.today();
++            const now = today.year;
+             const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(value || "") && Number(value.slice(0, 4)) >= 1900 &&
+                 Number(value.slice(0, 4)) <= 2200;
+             const [year, month] = validMonth ? value.split("-") :
+-                [String(now), String(today.getMonth() + 1).padStart(2, "0")];
++                [String(now), String(today.month).padStart(2, "0")];
+             const years = Object.values(company.worktime || {})
+                 .flatMap(months => Object.keys(months || {}))
+                 .filter(key => /^\d{4}-\d{2}$/.test(key))
+diff --git a/js/ea-final.js b/js/ea-final.js
+index 155b9e8..ac8a84d 100644
+--- a/js/ea-final.js
++++ b/js/ea-final.js
+@@ -2,8 +2,7 @@
+    Loaded after auth.js; hooks are installed on window.load so module auth is ready. */
+ (function () {
+   const lang = () => window.currentLanguage || "de";
+-  const txt = (de, hr, en) => lang() === "hr" ? hr : lang() === "en" ? en : de;
+-  const hhmm = ts => { const d = new Date(Number(ts)); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` };
++  const hhmm = ts => window.AppTime.clock(ts);
+   const duration = ms => { const total = Math.max(0, Math.round(ms / 60000)); const h = Math.floor(total / 60), m = total % 60; return h ? `${h}:${String(m).padStart(2, "0")} h` : `${m} min` };
+ 
+   function hideInternalUserFields() {
+@@ -27,7 +26,7 @@
+       const positions = entry[1]?.positions || {};
+       const current = select.value;
+       select.innerHTML = "";
+-      const empty = document.createElement("option"); empty.value = ""; empty.textContent = txt("Position auswählen", "Odaberi poziciju", "Choose position"); select.appendChild(empty);
++      const empty = document.createElement("option"); empty.value = ""; empty.textContent = t("choosePosition"); select.appendChild(empty);
+       Object.values(positions).forEach(p => {
+         const value = typeof p === "object" ? p.value : p;
+         if (!value) return;
+@@ -56,7 +55,7 @@
+       await original();
+       await new Promise(r => setTimeout(r, 250));
+       if (!window.currentUser) {
+-        if (status) { status.textContent = txt("Erfolgreich abgemeldet.", "Uspješno ste odjavljeni.", "Signed out successfully."); status.style.color = "#259c55"; }
++        if (status) { status.textContent = t("signedOutSuccess"); status.style.color = "#259c55"; }
+       } else console.warn("Logout did not clear currentUser; mobile browser/Firebase sign-out failure remains active.");
+     };
+   }
+@@ -79,13 +78,14 @@
+       const rows = [...table.querySelectorAll("tbody tr")]; if (!rows.length) return r; let users = 0, sessions = 0, starts = 0, stops = 0, pauses = 0;
+       rows.forEach(row => { const c = row.querySelectorAll("td"); users += Number(c[1]?.textContent) || 0; sessions += Number(c[2]?.textContent) || 0; starts += Number(c[3]?.textContent) || 0; stops += Number(c[4]?.textContent) || 0; pauses += Number(c[5]?.textContent) || 0 });
+       const activeDays = rows.length, k = document.createElement("div"); k.className = "usage-kpis";
+-      [[activeDays, txt("Aktive Tage", "Aktivni dani", "Active days")], [(sessions / activeDays).toFixed(1), txt("Sitzungen/Tag", "Sesije/dan", "Sessions/day")], [starts, txt("Arbeitsstarts", "Pokretanja rada", "Work starts")], [pauses, txt("Pausen", "Pauze", "Breaks")]].forEach(([v, l]) => { const d = document.createElement("div"); d.className = "usage-kpi"; d.innerHTML = `<strong>${v}</strong><span>${l}</span>`; k.appendChild(d) });
++      [[activeDays, t("statsActiveDays")], [(sessions / activeDays).toFixed(1), t("statsSessionsPerDay")], [starts, t("statsWorkStarts")], [pauses, t("statsBreaks")]].forEach(([v, l]) => { const d = document.createElement("div"); d.className = "usage-kpi"; d.innerHTML = `<strong>${v}</strong><span>${l}</span>`; k.appendChild(d) });
+       summary.insertAdjacentElement("afterend", k); return r;
+     }
+   }
+ 
+   function getDayRecords(records, year, month, day) {
+-    const from = new Date(year, month, day, 0, 0, 0, 0).getTime(), to = new Date(year, month, day + 1, 0, 0, 0, 0).getTime();
++    const date = { year, month: month + 1, day };
++    const from = window.AppTime.startOfDay(date), to = window.AppTime.startOfDay(window.AppTime.addDays(date, 1));
+     return records.filter(r => Number(r.timestamp) >= from && Number(r.timestamp) < to).sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
+   }
+ 
+@@ -166,7 +166,7 @@ function sessionWorkedMilliseconds(session) {
+ 
+   function decimalHours(milliseconds) {
+     if (milliseconds === null) return "";
+-    const locale = lang() === "hr" ? "hr-HR" : lang() === "en" ? "en-GB" : "de-DE";
++    const locale = window.languageLocale();
+     return new Intl.NumberFormat(locale, {
+       minimumFractionDigits: 2,
+       maximumFractionDigits: 2
+@@ -198,9 +198,9 @@ function renderDaySummary(target,records,title){
+   };
+ 
+   if(!sessions.length){
+-    add(txt("Arbeitsbeginn","Dolazak","Arrival"),"—","arrival");
+-    add(txt("Pause","Pauza","Break"),"—","break");
+-    add(txt("Arbeitsende","Odlazak","Departure"),"—","departure");
++    add(t("dayArrival"),"—","arrival");
++    add(t("dayBreak"),"—","break");
++    add(t("dayDeparture"),"—","departure");
+     return;
+   }
+ 
+@@ -215,7 +215,7 @@ function renderDaySummary(target,records,title){
+     // The summary shows only events that actually exist in memory.
+     if (session.stop) {
+       add(
+-        `${txt("Arbeitsende","Odlazak","Departure")}${number}${workedSuffix}`,
++        `${t("dayDeparture")}${number}${workedSuffix}`,
+         hhmm(session.stop.timestamp),
+         "departure"
+       );
+@@ -229,7 +229,7 @@ function renderDaySummary(target,records,title){
+       middle.push({
+         timestamp:Number(p.end?.timestamp ?? p.start?.timestamp ?? 0),
+         startTimestamp:Number(p.start?.timestamp ?? 0),
+-        label:`${isCigarette ? txt("Zigarette","Cigareta","Cigarette") : txt("Pause","Pauza","Break")}${pauseNumber}`,
++        label:`${isCigarette ? t("dayCigarette") : t("dayBreak")}${pauseNumber}`,
+         value:p.end
+           ? `${hhmm(p.start.timestamp)} · ${duration(Number(p.end.timestamp)-Number(p.start.timestamp))}`
+           : `${hhmm(p.start.timestamp)} · …`,
+@@ -243,7 +243,7 @@ function renderDaySummary(target,records,title){
+       middle.push({
+         timestamp:Number(r.end?.timestamp ?? r.start?.timestamp ?? 0),
+         startTimestamp:Number(r.start?.timestamp ?? 0),
+-        label:`${txt("Reisezeit","Putovanje","Travel time")}${reiseNumber}`,
++        label:`${t("dayTravel")}${reiseNumber}`,
+         value:r.end
+           ? `${hhmm(r.start.timestamp)} · ${duration(Number(r.end.timestamp)-Number(r.start.timestamp))}`
+           : `${hhmm(r.start.timestamp)} · …`,
+@@ -257,7 +257,7 @@ function renderDaySummary(target,records,title){
+       .forEach(row=>add(row.label,row.value,row.cls));
+ 
+     add(
+-      `${txt("Arbeitsbeginn","Dolazak","Arrival")}${number}`,
++      `${t("dayArrival")}${number}`,
+       session.start ? hhmm(session.start.timestamp) : "—",
+       "arrival"
+     );
+@@ -273,9 +273,9 @@ function renderDaySummary(target,records,title){
+   function renderRichTodaySummaryFromRecords(records) {
+     const card = prepareTodayCard();
+     if (!card) return;
+-    const n = new Date();
+-    const today = getDayRecords(records || [], n.getFullYear(), n.getMonth(), n.getDate());
+-    renderDaySummary(card, today, txt("HEUTE", "DANAS", "TODAY"));
++    const n = window.AppTime.today();
++    const today = getDayRecords(records || [], n.year, n.month - 1, n.day);
++    renderDaySummary(card, today, t("dayToday"));
+   }
+ 
+   async function loadRichTodaySummary() {
+@@ -302,9 +302,9 @@ function renderDaySummary(target,records,title){
+     const box = ensureCalendarDetails(); if (!box || !userId) return;
+     try {
+       const records = await window.WorktimeStore.getDay(userId, year, month, day);
+-      const title = new Intl.DateTimeFormat(lang() === "hr" ? "hr-HR" : lang() === "en" ? "en-GB" : "de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(year, month, day));
++      const title = new Intl.DateTimeFormat(window.languageLocale(), { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(year, month, day));
+       renderDaySummary(box, records, title); box.classList.add("visible");
+-    } catch (e) { console.error("Day details:", e); box.textContent = txt("Tag konnte nicht geladen werden.", "Dan nije moguće učitati.", "Day could not be loaded.") }
++    } catch (e) { console.error("Day details:", e); box.textContent = t("dayLoadError") }
+   };
+ 
+   window.addEventListener("load", () => {
+diff --git a/js/meinezeit.js b/js/meinezeit.js
+index 58eba3a..013e100 100644
+--- a/js/meinezeit.js
++++ b/js/meinezeit.js
+@@ -9,8 +9,8 @@
+ 
+ let timeCalendarUserId = null;
+ let timeCalendarUserName = "";
+-let timeCalendarYear = new Date().getFullYear();
+-let timeCalendarMonth = new Date().getMonth();
++let timeCalendarYear = window.AppTime.today().year;
++let timeCalendarMonth = window.AppTime.today().month - 1;
+ let timeCalendarRecords = [];
+ let timeCalendarLoadVersion = 0;
+ let timeCalendarCanEdit = false;
+@@ -23,9 +23,7 @@ const TIME_LONG_PRESS_MOVE_PX = 12;
+ const CALENDAR_QUARTER_HOUR_MS = 15 * 60 * 1000;
+ 
+ function getCalendarLocale() {
+-    if (window.currentLanguage === "hr") return "hr-HR";
+-    if (window.currentLanguage === "en") return "en-GB";
+-    return "de-DE";
++    return window.languageLocale();
+ }
+ 
+ function formatCalendarHours(milliseconds, maximumFractionDigits = 1) {
+@@ -62,12 +60,14 @@ function getIsoWeekNumber(monday) {
+ }
+ 
+ function getDayBounds(year, month, day) {
+-    const start = new Date(year, month, day, 0, 0, 0, 0);
+-    const end = new Date(year, month, day + 1, 0, 0, 0, 0);
++    // Day boundaries in Central European time (see app-time.js).
++    const date = { year, month: month + 1, day };
++    const start = window.AppTime.startOfDay(date);
++    const end = window.AppTime.startOfDay(window.AppTime.addDays(date, 1));
+ 
+     return {
+-        start: start.getTime(),
+-        end: end.getTime()
++        start,
++        end
+     };
+ }
+ 
+@@ -137,13 +137,13 @@ function calculateWorkedMilliseconds(records, year, month, day) {
+         }
+     });
+ 
+-    const now = new Date();
++    const now = window.AppTime.today();
+ 
+     if (
+         sessionStart !== null &&
+-        year === now.getFullYear() &&
+-        month === now.getMonth() &&
+-        day === now.getDate()
++        year === now.year &&
++        month === now.month - 1 &&
++        day === now.day
+     ) {
+         let sessionPaused = pausedMilliseconds;
+ 
+@@ -181,8 +181,7 @@ function buildCalendarWeekdays(container) {
+ 
+ function formatTimeInput(timestamp) {
+     if (!timestamp) return "";
+-    const date = new Date(Number(timestamp));
+-    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
++    return window.AppTime.clock(timestamp);
+ }
+ 
+ function attachDayInteraction(cell, day) {
+@@ -280,7 +279,7 @@ function renderTimeCalendar() {
+ 
+     let monthTotal = 0;
+     let daysWithTime = 0;
+-    const now = new Date();
++    const now = window.AppTime.today();
+ 
+     for (const week of getCalendarWeeks(timeCalendarYear, timeCalendarMonth)) {
+         let weekTotal = 0;
+@@ -292,7 +291,7 @@ function renderTimeCalendar() {
+             const cell = document.createElement("div");
+             cell.className = "time-calendar-day";
+             if (!isCurrentMonth) cell.classList.add("outside-month");
+-            if (isCurrentMonth && date.toDateString() === now.toDateString()) cell.classList.add("today");
++            if (isCurrentMonth && year === now.year && month === now.month - 1 && day === now.day) cell.classList.add("today");
+ 
+             const number = document.createElement("span");
+             number.className = "time-calendar-day-number";
+@@ -562,9 +561,9 @@ async function openTimeCalendar(userId, userName = "", options = {}) {
+     timeCalendarEditContext = options.editContext || "personal";
+     timeCalendarUserData = options.userData || null;
+ 
+-    const now = new Date();
+-    timeCalendarYear = now.getFullYear();
+-    timeCalendarMonth = now.getMonth();
++    const now = window.AppTime.today();
++    timeCalendarYear = now.year;
++    timeCalendarMonth = now.month - 1;
+ 
+     const modal = document.getElementById("timeCalendarModal");
+     const userElement = document.getElementById("timeCalendarUser");
+diff --git a/js/project-hours-ui.js b/js/project-hours-ui.js
+index 20f980a..a03d44d 100644
+--- a/js/project-hours-ui.js
++++ b/js/project-hours-ui.js
+@@ -292,8 +292,7 @@
+         if (allowed) queueMicrotask(()=>{if(block.isConnected)void display(false);});
+         return block;
+     }
+-    const formatter = new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Europe/Zagreb"});
+-    const clock = stamp => formatter.format(new Date(stamp));
++    const clock = stamp => window.AppTime.clock(stamp);
+     const eventClock = e => /^\d{2}:\d{2}$/.test(e.time || "") ? e.time : clock(e.timestamp);
+     const formatMinutes = minutes => Math.floor(minutes/60) + ":" + String(minutes%60).padStart(2,"0");
+     const statuses = {draft:"Draft",pending:"Pending",submitted:"Sent",approved:"Approved",returned:"Returned",
+@@ -309,22 +308,15 @@
+         const section=el("div");
+         const done=btn("Close",()=>dialog.close());
+         const stats=el("section",undefined,"project-worker-lateness");
+-        const labels={hr:["Kašnjenja po mjesecu","Žuto","Crveno","dana"],de:["Verspätungen pro Monat","Gelb","Rot","Tage"],en:["Monthly lateness","Yellow","Red","days"]}[language] || ["Monthly lateness","Yellow","Red","days"];
+-        const more={
+-            hr:{project:"Projekt",month:"Mjesec",onTime:"Na vrijeme",byProject:"Po projektu (odabrani mjesec)",history:"Zadnjih 6 mjeseci",none:"Nema mjerljivih dolazaka."},
+-            de:{project:"Projekt",month:"Monat",onTime:"Pünktlich",byProject:"Pro Projekt (gewählter Monat)",history:"Letzte 6 Monate",none:"Keine messbaren Ankünfte."},
+-            en:{project:"Project",month:"Month",onTime:"On time",byProject:"By project (selected month)",history:"Last 6 months",none:"No measurable arrivals."}
+-        }[language] || {project:"Project",month:"Month",onTime:"On time",byProject:"By project (selected month)",history:"Last 6 months",none:"No measurable arrivals."};
+-        stats.append(el("h3",labels[0]));
++        stats.append(el("h3",window.t("lateTitle")));
+         const pick=el("input");pick.type="month";pick.value=month;
+         const totals=el("div");
+         const update=()=>{
+             const t=window.ProjectReportData.monthlyLateness(company,row.employeeId,pick.value);
+-            const yellow=el("p",labels[1]+": "+durationMinutes(t.yellowMinutes)+" · "+t.yellowDays+" "+labels[3],"project-hour-offset");yellow.dataset.level="yellow";
+-            const red=el("p",labels[2]+": "+durationMinutes(t.redMinutes)+" · "+t.redDays+" "+labels[3],"project-hour-offset");red.dataset.level="red";
++            const yellow=el("p",window.t("lateLine",{label:window.t("lateYellow"),duration:durationMinutes(t.yellowMinutes),days:window.t("lateDaysCount",{count:t.yellowDays})}),"project-hour-offset");yellow.dataset.level="yellow";
++            const red=el("p",window.t("lateLine",{label:window.t("lateRed"),duration:durationMinutes(t.redMinutes),days:window.t("lateDaysCount",{count:t.redDays})}),"project-hour-offset");red.dataset.level="red";
+             const detail=window.ProjectReportData.latenessDetail(company,row.employeeId,pick.value);
+             const history=window.ProjectReportData.latenessHistory(company,row.employeeId,pick.value,6);
+-            const m=more;
+             const cell=(minutes,days,level)=>{const td=el("td");if(days){const chip=el("span",durationMinutes(minutes)+" · "+days,"project-hour-offset");chip.dataset.level=level;td.append(chip);}else td.textContent="–";return td;};
+             const table=(headers,rows)=>{
+                 const wrap=el("div",undefined,"project-lateness-scroll"),tbl=el("table",undefined,"project-lateness-table"),head=tbl.createTHead().insertRow();
+@@ -333,13 +325,13 @@
+                 for(const cells of rows){const tr=body.insertRow();cells.forEach(c=>tr.append(c instanceof Node?c:el("td",String(c))));}
+                 wrap.append(tbl);return wrap;
+             };
+-            const summary=el("p",m.onTime+": "+detail.onTimeDays+" / "+detail.days+" "+labels[3]);
++            const summary=el("p",window.t("onTimeSummary",{onTime:detail.onTimeDays,count:detail.days}));
+             const projects=Object.values(detail.byProject).sort((a,b)=>a.name.localeCompare(b.name,language));
+-            const projectBlock=projects.length?table([m.project,m.onTime,labels[1],labels[2]],
+-                projects.map(x=>[x.name,x.onTimeDays+" / "+x.days,cell(x.yellowMinutes,x.yellowDays,"yellow"),cell(x.redMinutes,x.redDays,"red")])):el("p",m.none);
++            const projectBlock=projects.length?table([window.t("lateProject"),window.t("lateOnTime"),window.t("lateYellow"),window.t("lateRed")],
++                projects.map(x=>[x.name,x.onTimeDays+" / "+x.days,cell(x.yellowMinutes,x.yellowDays,"yellow"),cell(x.redMinutes,x.redDays,"red")])):el("p",window.t("lateNone"));
+             const monthRows=history.filter(x=>x.days).map(x=>[x.month,x.onTimeDays+" / "+x.days,cell(x.yellowMinutes,x.yellowDays,"yellow"),cell(x.redMinutes,x.redDays,"red")]);
+-            const historyBlock=monthRows.length?table([m.month,m.onTime,labels[1],labels[2]],monthRows):el("p",m.none);
+-            totals.replaceChildren(yellow,red,summary,el("h4",m.byProject),projectBlock,el("h4",m.history),historyBlock);
++            const historyBlock=monthRows.length?table([window.t("lateMonth"),window.t("lateOnTime"),window.t("lateYellow"),window.t("lateRed")],monthRows):el("p",window.t("lateNone"));
++            totals.replaceChildren(yellow,red,summary,el("h4",window.t("lateByProject")),projectBlock,el("h4",window.t("lateHistory")),historyBlock);
+         };
+         pick.addEventListener("change",update);stats.append(pick,totals);update();
+         dialog.append(section,stats,done);
+diff --git a/js/project-report-data.js b/js/project-report-data.js
+index 6d0d821..a39bb21 100644
+--- a/js/project-report-data.js
++++ b/js/project-report-data.js
+@@ -1,6 +1,7 @@
+ /* Reports use the existing managed-company day buckets and recorded events. */
+ (function (root) {
+     "use strict";
++    const appTime = typeof module !== "undefined" && module.exports ? require("./app-time.js") : root.AppTime;
+     const dayMs = 86400000;
+     const isoDay = ms => new Date(ms).toISOString().slice(0, 10);
+     function parseDay(key) {
+@@ -26,8 +27,7 @@
+         return days;
+     }
+     function currentDay() {
+-        const d = new Date();
+-        return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
++        return appTime.dayKey(appTime.today());
+     }
+     const orderOf = { ENDE_PAUSE:0, REISE_STOP:1, STOP:2, START:3, PAUSE:4, REISE_START:5 };
+     const eventTypes = new Set(["START", "STOP", "PAUSE", "ENDE_PAUSE", "REISE_START", "REISE_STOP"]);
+@@ -48,9 +48,7 @@
+     }
+     const fmtTime = record => {
+         if (/^\d{2}:\d{2}$/.test(record.time || "")) return record.time;
+-        const date = new Date(record.timestamp);
+-        return new Intl.DateTimeFormat("en-GB", {hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+-            timeZone: "Europe/Zagreb"}).format(date);
++        return appTime.clock(record.timestamp);
+     };
+     function lunchKind(schedule, weekday) {
+         const day = [null, "Mon", "Tue", "Wed", "Thu", "Fri", null][weekday];
+diff --git a/js/projects.js b/js/projects.js
+index 03eda5b..faf0ce2 100644
+--- a/js/projects.js
++++ b/js/projects.js
+@@ -749,8 +749,7 @@ async function addProject() {
+         return;
+     }
+ 
+-    const now = new Date();
+-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
++    const today = window.AppTime.dayKey(window.AppTime.today());
+     const values = await window.openEaForm({
+         title: projectText("newProjectTitle", "NEW PROJECT"),
+         subtitle: `${selectedProjectCompanyData.name || selectedProjectCompanyKey} · ${companyId}`,
+diff --git a/js/reports.js b/js/reports.js
+index 1b5d13b..9d3a919 100644
+--- a/js/reports.js
++++ b/js/reports.js
+@@ -7,8 +7,8 @@
+ (function () {
+     "use strict";
+ 
+-    let reportsYear = new Date().getFullYear();
+-    let reportsMonth = new Date().getMonth();
++    let reportsYear = window.AppTime.today().year;
++    let reportsMonth = window.AppTime.today().month - 1;
+     let activeReportsCompany = null;
+     let reportsView = "companies";
+     let accessSyncTimer = null;
+@@ -115,9 +115,7 @@
+         const month = getReportsParts().month;
+         if (!month) return;
+ 
+-        const locale = typeof window.getCalendarLocale === "function"
+-            ? window.getCalendarLocale()
+-            : "de-DE";
++        const locale = window.languageLocale();
+ 
+         month.textContent = new Intl.DateTimeFormat(locale, {
+             month: "long",
+@@ -327,9 +325,9 @@
+         const parts = getReportsParts();
+         if (!parts.modal) return;
+ 
+-        const now = new Date();
+-        reportsYear = now.getFullYear();
+-        reportsMonth = now.getMonth();
++        const now = window.AppTime.today();
++        reportsYear = now.year;
++        reportsMonth = now.month - 1;
+         parts.modal.style.display = "flex";
+ 
+         if (window.currentUserRole === "programer") {
+diff --git a/js/translations-extra.js b/js/translations-extra.js
+new file mode 100644
+index 0000000..77af583
+--- /dev/null
++++ b/js/translations-extra.js
+@@ -0,0 +1,145 @@
++/* Extra translations: complete expressions, one text per sentence.
++   Loaded after languages.js. Each key exists once and has a text for every language.
++
++   Write whole sentences, never pieces that the code glues together:
++     "usageSummary": "Users: {users} · Sessions: {sessions}"       <- one text, values go into {placeholders}
++     "lateDaysCount": { "one": "{count} day", "other": "{count} days" }   <- plural forms, picked by {count}
++   Use them with:  t("usageSummary", { users: 4, sessions: 9 })   and   t("lateDaysCount", { count: 3 })
++   Plural forms are the standard ones: zero, one, two, few, many, other (every text needs at least "other").
++
++   To add a language, for example Polish ("pl"): add it to window.languages in languages.js, then copy the
++   "en" block below, rename it "pl" and translate. Run `node tools/translations.test.cjs`: it lists every
++   text that is still missing. Missing texts show up in German until they are translated. */
++window.addTranslations({
++    "de": {
++        "choosePosition": "Position auswählen",
++        "signedOutSuccess": "Erfolgreich abgemeldet.",
++        "statsActiveDays": "Aktive Tage",
++        "statsSessionsPerDay": "Sitzungen/Tag",
++        "statsWorkStarts": "Arbeitsstarts",
++        "statsBreaks": "Pausen",
++        "dayArrival": "Arbeitsbeginn",
++        "dayBreak": "Pause",
++        "dayDeparture": "Arbeitsende",
++        "dayCigarette": "Zigarette",
++        "dayTravel": "Reisezeit",
++        "dayToday": "HEUTE",
++        "dayLoadError": "Tag konnte nicht geladen werden.",
++        "usageProgrammerOnly": "Zugriff nur für den Programmierer.",
++        "usageLoading": "Wird geladen...",
++        "usageClose": "SCHLIESSEN",
++        "usageSummary": "Benutzer: {users} · Sitzungen: {sessions} · START: {starts} · STOP: {stops} · PAUSE: {pauses}",
++        "usageNoData": "Für diesen Monat liegen noch keine Daten vor.",
++        "usageLastActivity": "Letzte Aktivität",
++        "usageUser": "Benutzer",
++        "usageCompany": "Firma",
++        "usageTime": "Zeit",
++        "usageLoadError": "Statistik konnte nicht geladen werden.",
++        "lateTitle": "Verspätungen pro Monat",
++        "lateYellow": "Gelb",
++        "lateRed": "Rot",
++        "lateProject": "Projekt",
++        "lateMonth": "Monat",
++        "lateOnTime": "Pünktlich",
++        "lateByProject": "Pro Projekt (gewählter Monat)",
++        "lateHistory": "Letzte 6 Monate",
++        "lateNone": "Keine messbaren Ankünfte.",
++        "lateDaysCount": {
++            "one": "{count} Tag",
++            "other": "{count} Tage"
++        },
++        "lateLine": "{label}: {duration} · {days}",
++        "onTimeSummary": {
++            "one": "Pünktlich: {onTime} / {count} Tag",
++            "other": "Pünktlich: {onTime} / {count} Tage"
++        }
++    },
++    "hr": {
++        "choosePosition": "Odaberi poziciju",
++        "signedOutSuccess": "Uspješno ste odjavljeni.",
++        "statsActiveDays": "Aktivni dani",
++        "statsSessionsPerDay": "Sesije/dan",
++        "statsWorkStarts": "Pokretanja rada",
++        "statsBreaks": "Pauze",
++        "dayArrival": "Dolazak",
++        "dayBreak": "Pauza",
++        "dayDeparture": "Odlazak",
++        "dayCigarette": "Cigareta",
++        "dayTravel": "Putovanje",
++        "dayToday": "DANAS",
++        "dayLoadError": "Dan nije moguće učitati.",
++        "usageProgrammerOnly": "Pristup je dozvoljen samo programeru.",
++        "usageLoading": "Učitavam...",
++        "usageClose": "ZATVORI",
++        "usageSummary": "Korisnici: {users} · Sesije: {sessions} · START: {starts} · STOP: {stops} · PAUZA: {pauses}",
++        "usageNoData": "Još nema podataka za ovaj mjesec.",
++        "usageLastActivity": "Posljednja aktivnost",
++        "usageUser": "Korisnik",
++        "usageCompany": "Tvrtka",
++        "usageTime": "Vrijeme",
++        "usageLoadError": "Statistika se ne može učitati.",
++        "lateTitle": "Kašnjenja po mjesecu",
++        "lateYellow": "Žuto",
++        "lateRed": "Crveno",
++        "lateProject": "Projekt",
++        "lateMonth": "Mjesec",
++        "lateOnTime": "Na vrijeme",
++        "lateByProject": "Po projektu (odabrani mjesec)",
++        "lateHistory": "Zadnjih 6 mjeseci",
++        "lateNone": "Nema mjerljivih dolazaka.",
++        "lateDaysCount": {
++            "one": "{count} dan",
++            "few": "{count} dana",
++            "other": "{count} dana"
++        },
++        "lateLine": "{label}: {duration} · {days}",
++        "onTimeSummary": {
++            "one": "Na vrijeme: {onTime} / {count} dan",
++            "few": "Na vrijeme: {onTime} / {count} dana",
++            "other": "Na vrijeme: {onTime} / {count} dana"
++        }
++    },
++    "en": {
++        "choosePosition": "Choose position",
++        "signedOutSuccess": "Signed out successfully.",
++        "statsActiveDays": "Active days",
++        "statsSessionsPerDay": "Sessions/day",
++        "statsWorkStarts": "Work starts",
++        "statsBreaks": "Breaks",
++        "dayArrival": "Arrival",
++        "dayBreak": "Break",
++        "dayDeparture": "Departure",
++        "dayCigarette": "Cigarette",
++        "dayTravel": "Travel time",
++        "dayToday": "TODAY",
++        "dayLoadError": "Day could not be loaded.",
++        "usageProgrammerOnly": "Access is limited to the programmer.",
++        "usageLoading": "Loading...",
++        "usageClose": "CLOSE",
++        "usageSummary": "Users: {users} · Sessions: {sessions} · START: {starts} · STOP: {stops} · PAUSE: {pauses}",
++        "usageNoData": "No data for this month yet.",
++        "usageLastActivity": "Last activity",
++        "usageUser": "User",
++        "usageCompany": "Company",
++        "usageTime": "Time",
++        "usageLoadError": "Statistics could not be loaded.",
++        "lateTitle": "Monthly lateness",
++        "lateYellow": "Yellow",
++        "lateRed": "Red",
++        "lateProject": "Project",
++        "lateMonth": "Month",
++        "lateOnTime": "On time",
++        "lateByProject": "By project (selected month)",
++        "lateHistory": "Last 6 months",
++        "lateNone": "No measurable arrivals.",
++        "lateDaysCount": {
++            "one": "{count} day",
++            "other": "{count} days"
++        },
++        "lateLine": "{label}: {duration} · {days}",
++        "onTimeSummary": {
++            "one": "On time: {onTime} / {count} day",
++            "other": "On time: {onTime} / {count} days"
++        }
++    }
++});
+diff --git a/js/worktime-store.js b/js/worktime-store.js
+index faa8d1a..0ecf4b4 100644
+--- a/js/worktime-store.js
++++ b/js/worktime-store.js
+@@ -39,27 +39,23 @@
+         }
+     }
+ 
++    // Day, time and date always follow Central European time (see app-time.js), not the device's time zone.
+     function datePartsFromTimestamp(timestamp) {
+-        const date = new Date(Number(timestamp));
+-        if (Number.isNaN(date.getTime())) {
++        if (!Number.isFinite(Number(timestamp))) {
+             throw new Error("Invalid worktime timestamp.");
+         }
+-        return {
+-            year: String(date.getFullYear()),
+-            month: pad2(date.getMonth() + 1),
+-            day: pad2(date.getDate())
+-        };
++        const { year, month, day } = window.AppTime.parts(timestamp);
++        return { year: String(year), month: pad2(month), day: pad2(day) };
+     }
+ 
+     function formatDateTime(timestamp) {
+-        const date = new Date(Number(timestamp));
+-        return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
++        return window.AppTime.dateTime(timestamp);
+     }
+ 
+     function timestampForTime(year, monthIndex, day, timeValue) {
+         if (!/^\d{2}:\d{2}$/.test(String(timeValue || ""))) return null;
+         const [hours, minutes] = String(timeValue).split(":").map(Number);
+-        return new Date(year, monthIndex, day, hours, minutes, 0, 0).getTime();
++        return window.AppTime.toTimestamp(year, monthIndex + 1, day, hours, minutes);
+     }
+ 
+     async function waitForTokenProvider() {
+diff --git a/js/worktime.js b/js/worktime.js
+index 0c6108c..5201cd9 100644
+--- a/js/worktime.js
++++ b/js/worktime.js
+@@ -445,23 +445,12 @@ async function getRecentStateRecords(userId) {
+     if (!userId) return [];
+ 
+     if (window.WorktimeStore && typeof window.WorktimeStore.getDay === "function") {
+-        const today = new Date();
+-        const yesterday = new Date(today);
+-        yesterday.setDate(today.getDate() - 1);
++        const today = window.AppTime.today();
++        const yesterday = window.AppTime.addDays(today, -1);
+ 
+         const [yesterdayRecords, todayRecords] = await Promise.all([
+-            window.WorktimeStore.getDay(
+-                userId,
+-                yesterday.getFullYear(),
+-                yesterday.getMonth(),
+-                yesterday.getDate()
+-            ),
+-            window.WorktimeStore.getDay(
+-                userId,
+-                today.getFullYear(),
+-                today.getMonth(),
+-                today.getDate()
+-            )
++            window.WorktimeStore.getDay(userId, yesterday.year, yesterday.month - 1, yesterday.day),
++            window.WorktimeStore.getDay(userId, today.year, today.month - 1, today.day)
+         ]);
+ 
+         return [...yesterdayRecords, ...todayRecords]
+@@ -583,8 +572,7 @@ async function checkWorkState(userId) {
+ }
+ 
+ function formatTodayTime(timestamp) {
+-    const date = new Date(Number(timestamp));
+-    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
++    return window.AppTime.clock(timestamp);
+ }
+ 
+ async function loadTodaySummary() {
+@@ -604,16 +592,13 @@ async function loadTodaySummary() {
+     if (!user) return;
+ 
+     try {
+-        const today = new Date();
+-        today.setHours(0, 0, 0, 0);
+-
+-        const tomorrow = new Date(today);
+-        tomorrow.setDate(today.getDate() + 1);
++        const todayStart = window.AppTime.startOfDay(window.AppTime.today());
++        const tomorrowStart = window.AppTime.startOfDay(window.AppTime.addDays(window.AppTime.today(), 1));
+ 
+         const todayRecords = (await getUserRecords(user.uid))
+             .filter(record =>
+-                Number(record.timestamp) >= today.getTime() &&
+-                Number(record.timestamp) < tomorrow.getTime()
++                Number(record.timestamp) >= todayStart &&
++                Number(record.timestamp) < tomorrowStart
+             )
+             .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
+ 
+@@ -831,15 +816,8 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
+             }
+             const now = new Date(stopClickedAt ?? Date.now());
+ 
+-            const day = String(now.getDate()).padStart(2, "0");
+-            const month = String(now.getMonth() + 1).padStart(2, "0");
+-            const year = now.getFullYear();
+-
+-            const hours = String(now.getHours()).padStart(2, "0");
+-            const minutes = String(now.getMinutes()).padStart(2, "0");
+-
+-            const dateTime =
+-                `${day}/${month}/${year} ${hours}:${minutes}`;
++            // Date and time are written in Central European time, whatever the phone's time zone is.
++            const dateTime = window.AppTime.dateTime(now.getTime());
+ 
+             let location = null;
+             let address = null;
+@@ -915,7 +893,7 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
+                 projectReference ||= active?.projectReference || null;
+                 projectCompanyKey ||= active?.companyKey || null;
+                 const schedule = active?.projectKey === projectKey ? active.schedule : (shift?.schedule ?? await getOpenMobileProjectSchedule(projectKey));
+-                pauseKind = window.ProjectReportData?.lunchKind(schedule, now.getDay()) || "lunch";
++                pauseKind = window.ProjectReportData?.lunchKind(schedule, window.AppTime.weekdayOf(now.getTime())) || "lunch";
+             }
+             const timestamp = now.getTime();
+ 
+@@ -1065,7 +1043,7 @@ reisezeitActionPending = true;
+         const now = new Date();
+         const record = {
+             userId: user.uid,
+-            dateTime: `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
++            dateTime: window.AppTime.dateTime(now.getTime()),
+             type,
+             pauseMinutes: null,
+             timestamp: now.getTime(),
+@@ -1165,14 +1143,10 @@ async function loadMemory() {
+             return;
+         }
+ 
+-        const today = new Date();
+-        today.setHours(0, 0, 0, 0);
+-
+-        const fourDaysAgo = new Date(today);
+-        fourDaysAgo.setDate(today.getDate() - 3);
++        const fourDaysAgo = window.AppTime.startOfDay(window.AppTime.addDays(window.AppTime.today(), -3));
+ 
+         const filteredByDate = entries
+-            .filter(record => new Date(Number(record.timestamp)) >= fourDaysAgo)
++            .filter(record => Number(record.timestamp) >= fourDaysAgo)
+             .sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
+ 
+         filteredByDate.forEach(record => {
+diff --git a/languages.js b/languages.js
+index 3b1362f..08854d5 100644
+--- a/languages.js
++++ b/languages.js
+@@ -1956,8 +1956,48 @@ window.translations = {
+ 
+ window.currentLanguage = window.currentLanguage || "de";
+ 
+-function t(key) {
+-    return window.translations[window.currentLanguage]?.[key] ?? window.translations.de?.[key] ?? key;
++/* ---- Languages ----
++   To add a language: 1) add a line here (code, name, locale for dates and numbers, flag = country code
++   for the flag icon), 2) add its texts: a block in languages.js and in js/translations-extra.js,
++   3) run tools/translations.test.cjs, it lists every text that is still missing.
++   Texts that are missing fall back to German. The language button is created automatically. */
++window.languages = [
++    { code: "de", name: "Deutsch", locale: "de-DE", flag: "de" },
++    { code: "hr", name: "Hrvatski", locale: "hr-HR", flag: "hr" },
++    { code: "en", name: "English", locale: "en-GB", flag: "gb" }
++];
++window.isSupportedLanguage = code => window.languages.some(language => language.code === code);
++window.languageLocale = (code = window.currentLanguage) =>
++    (window.languages.find(language => language.code === code) || window.languages[0]).locale;
++
++/* Adds more texts without touching this file's big blocks. Returns the keys that already existed with
++   a different text (those are not overwritten). */
++window.addTranslations = function (dictionaries) {
++    const collisions = [];
++    for (const [code, entries] of Object.entries(dictionaries)) {
++        const target = window.translations[code] ||= {};
++        for (const [key, value] of Object.entries(entries)) {
++            if (key in target && JSON.stringify(target[key]) !== JSON.stringify(value)) { collisions.push(`${code}.${key}`); continue; }
++            target[key] = value;
++        }
++    }
++    if (collisions.length) console.error("Translation keys already exist:", collisions.join(", "));
++    return collisions;
++};
++
++/* t("key")                      -> the text in the current language (German if missing, the key if unknown)
++   t("key", { name: "Ana" })     -> replaces {name} in the text, so a whole sentence is one text
++   t("key", { count: 3 })        -> a text written as { one, few, other } picks the right plural form */
++function t(key, params) {
++    const language = window.currentLanguage;
++    let value = window.translations[language]?.[key] ?? window.translations.de?.[key];
++    if (value === undefined) return key;
++    if (typeof value === "object") {
++        const count = Number(params?.count);
++        const form = Number.isFinite(count) ? new Intl.PluralRules(window.languageLocale(language)).select(count) : "other";
++        value = value[form] ?? value.other ?? "";
++    }
++    return params ? String(value).replace(/\{([A-Za-z0-9_]+)\}/g, (match, name) => name in params ? String(params[name]) : match) : value;
+ }
+ 
+ function localizeText(element, key) {
+@@ -1979,6 +2019,7 @@ function applyLanguage(lang) {
+     document.documentElement.lang = lang;
+ 
+     Object.entries(language).forEach(([id, text]) => {
++        if (typeof text !== "string") return;
+         const element = document.getElementById(id);
+         if (element) element.textContent = text;
+     });
+@@ -2034,3 +2075,24 @@ async function changeLanguage(lang) {
+         }
+     }
+ }
++
++// One button per registered language; the three original ones are already in index.html.
++function ensureLanguageButtons() {
++    const container = document.querySelector?.(".language-flags");
++    if (!container) return;
++    for (const language of window.languages) {
++        const id = `language${language.code[0].toUpperCase()}${language.code.slice(1)}Button`;
++        if (document.getElementById(id)) continue;
++        const button = document.createElement("button");
++        button.id = id;
++        button.type = "button";
++        button.title = language.name;
++        button.addEventListener("click", () => changeLanguage(language.code));
++        const flag = document.createElement("img");
++        flag.src = `https://flagcdn.com/24x18/${language.flag}.png`;
++        flag.alt = language.code.toUpperCase();
++        button.append(flag);
++        container.append(button);
++    }
++}
++ensureLanguageButtons();
+diff --git a/tools/app-time.test.cjs b/tools/app-time.test.cjs
+new file mode 100644
+index 0000000..369f591
+--- /dev/null
++++ b/tools/app-time.test.cjs
+@@ -0,0 +1,40 @@
++// Run on its own and again under other device time zones: the results must be identical.
++const test=require("node:test"),assert=require("node:assert/strict"),{spawnSync}=require("node:child_process");
++const A=require("../js/app-time.js");
++const iso=ts=>new Date(ts).toISOString();
++test("clock, day and date follow Berlin/Zagreb time, not the device",()=>{
++ const ts=Date.UTC(2026,5,15,22,30);                       // 22:30 UTC in summer = 00:30 next day (UTC+2)
++ assert.equal(A.clock(ts),"00:30"); assert.equal(A.dayKeyOf(ts),"2026-06-16"); assert.equal(A.monthKeyOf(ts),"2026-06");
++ assert.equal(A.dateTime(ts),"16/06/2026 00:30");
++ const w=Date.UTC(2026,11,7,6,5);                          // winter = UTC+1
++ assert.equal(A.clock(w),"07:05"); assert.equal(A.dateTime(w),"07/12/2026 07:05");
++ assert.equal(A.parts(Date.UTC(2026,11,6,23,0)).weekday,1,"Monday 7 Dec 2026 starts 23:00 UTC the evening before");
++});
++test("local wall time converts back to the right moment, also around the clock changes",()=>{
++ assert.equal(iso(A.toTimestamp(2026,12,7,7,0)),"2026-12-07T06:00:00.000Z");
++ assert.equal(iso(A.toTimestamp(2026,7,1,7,0)),"2026-07-01T05:00:00.000Z");
++ assert.equal(iso(A.toTimestamp(2026,3,29,1,30)),"2026-03-29T00:30:00.000Z");   // before the jump
++ assert.equal(iso(A.toTimestamp(2026,3,29,3,30)),"2026-03-29T01:30:00.000Z");   // after the jump
++ assert.equal(A.clock(A.toTimestamp(2026,3,29,2,30)),"03:30","a time that does not exist lands after the jump");
++ assert.equal(iso(A.toTimestamp(2026,10,25,2,30)),"2026-10-25T00:30:00.000Z","a repeated time returns the first one");
++ assert.equal(iso(A.toTimestamp(2026,10,25,3,30)),"2026-10-25T02:30:00.000Z");
++});
++test("days are 24 hours, except the two clock-change days",()=>{
++ const len=(y,m,d)=>{const s=A.today(A.toTimestamp(y,m,d,12));return A.startOfDay(A.addDays(s,1))-A.startOfDay(s);};
++ assert.equal(len(2026,12,7)/3600000,24); assert.equal(len(2026,3,29)/3600000,23); assert.equal(len(2026,10,25)/3600000,25);
++ assert.equal(iso(A.startOfDay({year:2026,month:10,day:25})),"2026-10-24T22:00:00.000Z");
++});
++test("civil date helpers",()=>{
++ assert.deepEqual(A.addDays({year:2026,month:12,day:31},1),{year:2027,month:1,day:1});
++ assert.deepEqual(A.addDays({year:2026,month:3,day:1},-1),{year:2026,month:2,day:28});
++ assert.equal(A.dayKey({year:2026,month:2,day:3}),"2026-02-03");
++ assert.deepEqual(A.today(Date.UTC(2026,11,31,23,30)),{year:2027,month:1,day:1});
++ assert.throws(()=>A.parts(NaN));
++});
++test("the same results under other device time zones",()=>{
++ if(process.env.APP_TIME_CHILD) return;
++ for(const tz of ["UTC","America/Los_Angeles","Pacific/Auckland","Asia/Kolkata","Europe/London"]){
++  const r=spawnSync(process.execPath,["--test",__filename],{env:{...process.env,TZ:tz,APP_TIME_CHILD:"1"},encoding:"utf8"});
++  assert.equal(r.status,0,"fails with device zone "+tz+"\n"+r.stdout.slice(-600));
++ }
++});
+diff --git a/tools/translations.test.cjs b/tools/translations.test.cjs
+new file mode 100644
+index 0000000..116e293
+--- /dev/null
++++ b/tools/translations.test.cjs
+@@ -0,0 +1,64 @@
++// Checks every language against German, the placeholders, the plural forms and every t("key") used in the code.
++const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
++const root=path.join(__dirname,"..");
++const read=f=>fs.readFileSync(path.join(root,f),"utf8");
++const errors=[];
++const window={};
++const context=vm.createContext({window,document:{querySelector:()=>null,getElementById:()=>null},console:{error:(...a)=>errors.push(a.join(" ")),log(){},warn(){}}});
++vm.runInContext(read("languages.js"),context);
++vm.runInContext(read("js/translations-extra.js"),context);
++const T=window.translations, registry=window.languages, t=vm.runInContext("t",context);
++const forms=v=>typeof v==="object"&&v!==null?Object.values(v):[v];
++const placeholders=v=>[...new Set(forms(v).flatMap(s=>(String(s).match(/\{[A-Za-z0-9_]+\}/g)||[])))].sort().join(",");
++const use=code=>{window.currentLanguage=code;};
++
++test("the registry and the translations list the same languages, with valid locales",()=>{
++ assert.deepEqual(Array.from(registry,l=>l.code).sort(),Object.keys(T).sort());
++ for(const l of registry){assert.ok(l.name&&l.flag&&/^[a-z]{2}$/.test(l.flag),l.code); assert.equal(Intl.getCanonicalLocales(l.locale).length,1,l.locale);}
++ assert.equal(registry[0].code,"de","German is the fallback and must stay first");
++ assert.deepEqual(errors,[],"no key may exist twice with different texts");
++});
++test("every language has every German text, none empty, with the same {placeholders}",()=>{
++ const problems=[];
++ for(const l of Array.from(registry,l=>l.code)) for(const [key,ref] of Object.entries(T.de)){
++  const v=T[l][key];
++  if(v===undefined){problems.push(`${l}: missing ${key}`);continue;}
++  if(forms(v).some(s=>typeof s!=="string"||!s.trim())) problems.push(`${l}: empty ${key}`);
++  if(typeof v==="object"&&!("other" in v)) problems.push(`${l}: ${key} needs an "other" form`);
++  if(placeholders(v)!==placeholders(ref)) problems.push(`${l}: ${key} placeholders differ (${placeholders(v)} vs ${placeholders(ref)})`);
++ }
++ assert.deepEqual(problems,[]);
++});
++test("t(): placeholders, plural forms, fallback and unknown keys",()=>{
++ use("en"); assert.equal(t("usageSummary",{users:4,sessions:9,starts:1,stops:2,pauses:3}),"Users: 4 · Sessions: 9 · START: 1 · STOP: 2 · PAUSE: 3");
++ assert.equal(t("lateDaysCount",{count:1}),"1 day"); assert.equal(t("lateDaysCount",{count:3}),"3 days");
++ use("de"); assert.equal(t("lateDaysCount",{count:1}),"1 Tag"); assert.equal(t("lateDaysCount",{count:2}),"2 Tage");
++ use("hr"); const hr=n=>t("lateDaysCount",{count:n});
++ assert.deepEqual([1,2,4,5,11,12,21,22,25].map(hr),["1 dan","2 dana","4 dana","5 dana","11 dana","12 dana","21 dan","22 dana","25 dana"]);
++ assert.equal(t("onTimeSummary",{onTime:2,count:5}),"Na vrijeme: 2 / 5 dana");
++ assert.equal(t("usageSummary",{users:1}).includes("{sessions}"),true,"a missing value keeps its {placeholder}");
++ assert.equal(t("no_such_key_anywhere"),"no_such_key_anywhere");
++ window.translations.xx={onlyThis:"nur das"}; use("xx");
++ assert.equal(t("onlyThis"),"nur das"); assert.equal(t("usageClose"),"SCHLIESSEN","a language without the text falls back to German");
++ delete window.translations.xx; use("de");
++});
++test("addTranslations refuses to replace an existing text",()=>{
++ const before=T.de.usageClose;
++ assert.deepEqual([...window.addTranslations({de:{usageClose:"ANDERS"}})],["de.usageClose"]);
++ assert.equal(T.de.usageClose,before); assert.deepEqual([...window.addTranslations({de:{usageClose:before}})],[]);
++ errors.length=0;
++});
++test("language helpers",()=>{
++ assert.equal(window.languageLocale("hr"),"hr-HR"); assert.equal(window.languageLocale("xx"),"de-DE");
++ assert.equal(window.isSupportedLanguage("en"),true); assert.equal(window.isSupportedLanguage("fr"),false);
++});
++test("every t(\"key\") written in the code exists, and no text is hard-coded per language any more",()=>{
++ const files=fs.readdirSync(path.join(root,"js")).filter(f=>f.endsWith(".js")&&f!=="translations-extra.js").map(f=>"js/"+f).concat(["index.html"]);
++ const used=new Map();
++ // A key counts only when the string ends right after it, so t("projectReport" + key) (built at runtime) is skipped.
++ const patterns=[/(?<![\w$.])t\(\s*["']([A-Za-z0-9_]+)["']\s*[,)]/g,/window\.t\(\s*["']([A-Za-z0-9_]+)["']\s*[,)]/g,/localizeText\([^,()]+,\s*["']([A-Za-z0-9_]+)["']\s*\)/g,/data-i18n(?:-[a-z-]+)?="([A-Za-z0-9_]+)"/g];
++ for(const f of files){const src=read(f);for(const re of patterns)for(const m of src.matchAll(re)){if(!used.has(m[1]))used.set(m[1],f);}}
++ const missing=[...used].filter(([k])=>!(k in T.de)).map(([k,f])=>`${k} (${f})`);
++ assert.deepEqual(missing,[],"keys used in code but missing in languages.js / translations-extra.js");
++ for(const f of files){const src=read(f); assert.ok(!/\btxt\(\s*"/.test(src)&&!/\busageText\(/.test(src),f+" still has inline translations");}
++});
+diff --git a/tools/workspace-language.test.cjs b/tools/workspace-language.test.cjs
+index 378dfba..e02ed2c 100644
+--- a/tools/workspace-language.test.cjs
++++ b/tools/workspace-language.test.cjs
+@@ -66,7 +66,9 @@ function boot() {
+     };
+     const context = vm.createContext({ window, document, console, sessionStorage: { getItem() { return null; } },
+         Option: class extends Element { constructor(name, value) { super("option"); this.textContent = name; this.value = value; } } });
++    vm.runInContext(read("js/app-time.js"), context);
+     vm.runInContext(read("languages.js"), context);
++    vm.runInContext(read("js/translations-extra.js"), context);
+     const auth = read("js/auth.js");
+     const start = auth.indexOf("window.isWerkregieProjectActive =");
+     const end = auth.indexOf("window.applyManagedProjectDetails =");

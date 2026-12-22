@@ -445,23 +445,12 @@ async function getRecentStateRecords(userId) {
     if (!userId) return [];
 
     if (window.WorktimeStore && typeof window.WorktimeStore.getDay === "function") {
-        const today = new Date();
-        const yesterday = new Date(today);
-        yesterday.setDate(today.getDate() - 1);
+        const today = window.AppTime.today();
+        const yesterday = window.AppTime.addDays(today, -1);
 
         const [yesterdayRecords, todayRecords] = await Promise.all([
-            window.WorktimeStore.getDay(
-                userId,
-                yesterday.getFullYear(),
-                yesterday.getMonth(),
-                yesterday.getDate()
-            ),
-            window.WorktimeStore.getDay(
-                userId,
-                today.getFullYear(),
-                today.getMonth(),
-                today.getDate()
-            )
+            window.WorktimeStore.getDay(userId, yesterday.year, yesterday.month - 1, yesterday.day),
+            window.WorktimeStore.getDay(userId, today.year, today.month - 1, today.day)
         ]);
 
         return [...yesterdayRecords, ...todayRecords]
@@ -583,8 +572,7 @@ async function checkWorkState(userId) {
 }
 
 function formatTodayTime(timestamp) {
-    const date = new Date(Number(timestamp));
-    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+    return window.AppTime.clock(timestamp);
 }
 
 async function loadTodaySummary() {
@@ -604,16 +592,13 @@ async function loadTodaySummary() {
     if (!user) return;
 
     try {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        const tomorrow = new Date(today);
-        tomorrow.setDate(today.getDate() + 1);
+        const todayStart = window.AppTime.startOfDay(window.AppTime.today());
+        const tomorrowStart = window.AppTime.startOfDay(window.AppTime.addDays(window.AppTime.today(), 1));
 
         const todayRecords = (await getUserRecords(user.uid))
             .filter(record =>
-                Number(record.timestamp) >= today.getTime() &&
-                Number(record.timestamp) < tomorrow.getTime()
+                Number(record.timestamp) >= todayStart &&
+                Number(record.timestamp) < tomorrowStart
             )
             .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
 
@@ -831,15 +816,8 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
             }
             const now = new Date(stopClickedAt ?? Date.now());
 
-            const day = String(now.getDate()).padStart(2, "0");
-            const month = String(now.getMonth() + 1).padStart(2, "0");
-            const year = now.getFullYear();
-
-            const hours = String(now.getHours()).padStart(2, "0");
-            const minutes = String(now.getMinutes()).padStart(2, "0");
-
-            const dateTime =
-                `${day}/${month}/${year} ${hours}:${minutes}`;
+            // Date and time are written in Central European time, whatever the phone's time zone is.
+            const dateTime = window.AppTime.dateTime(now.getTime());
 
             let location = null;
             let address = null;
@@ -915,7 +893,7 @@ async function addRecord(type, pauseMinutes = null, metadata = null) {
                 projectReference ||= active?.projectReference || null;
                 projectCompanyKey ||= active?.companyKey || null;
                 const schedule = active?.projectKey === projectKey ? active.schedule : (shift?.schedule ?? await getOpenMobileProjectSchedule(projectKey));
-                pauseKind = window.ProjectReportData?.lunchKind(schedule, now.getDay()) || "lunch";
+                pauseKind = window.ProjectReportData?.lunchKind(schedule, window.AppTime.weekdayOf(now.getTime())) || "lunch";
             }
             const timestamp = now.getTime();
 
@@ -1065,7 +1043,7 @@ reisezeitActionPending = true;
         const now = new Date();
         const record = {
             userId: user.uid,
-            dateTime: `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+            dateTime: window.AppTime.dateTime(now.getTime()),
             type,
             pauseMinutes: null,
             timestamp: now.getTime(),
@@ -1165,14 +1143,10 @@ async function loadMemory() {
             return;
         }
 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        const fourDaysAgo = new Date(today);
-        fourDaysAgo.setDate(today.getDate() - 3);
+        const fourDaysAgo = window.AppTime.startOfDay(window.AppTime.addDays(window.AppTime.today(), -3));
 
         const filteredByDate = entries
-            .filter(record => new Date(Number(record.timestamp)) >= fourDaysAgo)
+            .filter(record => Number(record.timestamp) >= fourDaysAgo)
             .sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
 
         filteredByDate.forEach(record => {

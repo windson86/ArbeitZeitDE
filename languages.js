@@ -1956,8 +1956,48 @@ window.translations = {
 
 window.currentLanguage = window.currentLanguage || "de";
 
-function t(key) {
-    return window.translations[window.currentLanguage]?.[key] ?? window.translations.de?.[key] ?? key;
+/* ---- Languages ----
+   To add a language: 1) add a line here (code, name, locale for dates and numbers, flag = country code
+   for the flag icon), 2) add its texts: a block in languages.js and in js/translations-extra.js,
+   3) run tools/translations.test.cjs, it lists every text that is still missing.
+   Texts that are missing fall back to German. The language button is created automatically. */
+window.languages = [
+    { code: "de", name: "Deutsch", locale: "de-DE", flag: "de" },
+    { code: "hr", name: "Hrvatski", locale: "hr-HR", flag: "hr" },
+    { code: "en", name: "English", locale: "en-GB", flag: "gb" }
+];
+window.isSupportedLanguage = code => window.languages.some(language => language.code === code);
+window.languageLocale = (code = window.currentLanguage) =>
+    (window.languages.find(language => language.code === code) || window.languages[0]).locale;
+
+/* Adds more texts without touching this file's big blocks. Returns the keys that already existed with
+   a different text (those are not overwritten). */
+window.addTranslations = function (dictionaries) {
+    const collisions = [];
+    for (const [code, entries] of Object.entries(dictionaries)) {
+        const target = window.translations[code] ||= {};
+        for (const [key, value] of Object.entries(entries)) {
+            if (key in target && JSON.stringify(target[key]) !== JSON.stringify(value)) { collisions.push(`${code}.${key}`); continue; }
+            target[key] = value;
+        }
+    }
+    if (collisions.length) console.error("Translation keys already exist:", collisions.join(", "));
+    return collisions;
+};
+
+/* t("key")                      -> the text in the current language (German if missing, the key if unknown)
+   t("key", { name: "Ana" })     -> replaces {name} in the text, so a whole sentence is one text
+   t("key", { count: 3 })        -> a text written as { one, few, other } picks the right plural form */
+function t(key, params) {
+    const language = window.currentLanguage;
+    let value = window.translations[language]?.[key] ?? window.translations.de?.[key];
+    if (value === undefined) return key;
+    if (typeof value === "object") {
+        const count = Number(params?.count);
+        const form = Number.isFinite(count) ? new Intl.PluralRules(window.languageLocale(language)).select(count) : "other";
+        value = value[form] ?? value.other ?? "";
+    }
+    return params ? String(value).replace(/\{([A-Za-z0-9_]+)\}/g, (match, name) => name in params ? String(params[name]) : match) : value;
 }
 
 function localizeText(element, key) {
@@ -1979,6 +2019,7 @@ function applyLanguage(lang) {
     document.documentElement.lang = lang;
 
     Object.entries(language).forEach(([id, text]) => {
+        if (typeof text !== "string") return;
         const element = document.getElementById(id);
         if (element) element.textContent = text;
     });
@@ -2034,3 +2075,24 @@ async function changeLanguage(lang) {
         }
     }
 }
+
+// One button per registered language; the three original ones are already in index.html.
+function ensureLanguageButtons() {
+    const container = document.querySelector?.(".language-flags");
+    if (!container) return;
+    for (const language of window.languages) {
+        const id = `language${language.code[0].toUpperCase()}${language.code.slice(1)}Button`;
+        if (document.getElementById(id)) continue;
+        const button = document.createElement("button");
+        button.id = id;
+        button.type = "button";
+        button.title = language.name;
+        button.addEventListener("click", () => changeLanguage(language.code));
+        const flag = document.createElement("img");
+        flag.src = `https://flagcdn.com/24x18/${language.flag}.png`;
+        flag.alt = language.code.toUpperCase();
+        button.append(flag);
+        container.append(button);
+    }
+}
+ensureLanguageButtons();

@@ -288,19 +288,8 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
     }
 
     function usageParts(timestamp = Date.now()) {
-        const date = new Date(timestamp);
-        return {
-            year: String(date.getFullYear()),
-            month: pad2(date.getMonth() + 1),
-            day: pad2(date.getDate())
-        };
-    }
-
-    function usageText(hr, de, en) {
-        const language = window.currentLanguage || "de";
-        if (language === "hr") return hr;
-        if (language === "en") return en;
-        return de;
+        const { year, month, day } = window.AppTime.parts(timestamp);
+        return { year: String(year), month: pad2(month), day: pad2(day) };
     }
 
     function createUsageUi() {
@@ -440,11 +429,7 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
 
     async function openStats() {
         if (window.currentUserRole !== "programer") {
-            alert(usageText(
-                "Pristup je dozvoljen samo programeru.",
-                "Zugriff nur für den Programmierer.",
-                "Access is limited to the programmer."
-            ));
+            alert(t("usageProgrammerOnly"));
             return;
         }
 
@@ -457,13 +442,13 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
         const closeButton = document.getElementById("usageCloseButton");
 
         modal.style.display = "flex";
-        listElement.textContent = usageText("Učitavam...", "Wird geladen...", "Loading...");
+        listElement.textContent = t("usageLoading");
         summaryElement.textContent = "";
 
         const now = new Date();
         const parts = usageParts(now.getTime());
         monthElement.textContent = `${parts.month}/${parts.year}`;
-        closeButton.textContent = usageText("ZATVORI", "SCHLIESSEN", "CLOSE");
+        closeButton.textContent = t("usageClose");
 
         try {
             const response = await window.firebaseFetch(
@@ -485,20 +470,12 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
             const stops = events.filter(event => event.type === "STOP").length;
             const pauses = events.filter(event => event.type === "PAUSE").length;
 
-            summaryElement.textContent = usageText(
-                `Korisnici: ${allUsers.size} · Sesije: ${sessions} · START: ${starts} · STOP: ${stops} · PAUZA: ${pauses}`,
-                `Benutzer: ${allUsers.size} · Sitzungen: ${sessions} · START: ${starts} · STOP: ${stops} · PAUSE: ${pauses}`,
-                `Users: ${allUsers.size} · Sessions: ${sessions} · START: ${starts} · STOP: ${stops} · PAUSE: ${pauses}`
-            );
+            summaryElement.textContent = t("usageSummary", { users: allUsers.size, sessions, starts, stops, pauses });
 
             const days = Object.keys(byDay).sort((a, b) => Number(b) - Number(a));
 
             if (!days.length) {
-                listElement.textContent = usageText(
-                    "Još nema podataka za ovaj mjesec.",
-                    "Für diesen Monat liegen noch keine Daten vor.",
-                    "No data for this month yet."
-                );
+                listElement.textContent = t("usageNoData");
                 return;
             }
 
@@ -553,14 +530,14 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
             if (activity.size) {
                 const section = document.createElement("section");
                 const heading = document.createElement("h3");
-                heading.textContent = usageText("Posljednja aktivnost", "Letzte Aktivität", "Last activity");
+                heading.textContent = t("usageLastActivity");
                 section.appendChild(heading);
                 const activityTable = document.createElement("table");
                 const header = activityTable.createTHead().insertRow();
                 for (const label of [
-                    usageText("Korisnik", "Benutzer", "User"),
-                    usageText("Tvrtka", "Firma", "Company"),
-                    usageText("Vrijeme", "Zeit", "Time")
+                    t("usageUser"),
+                    t("usageCompany"),
+                    t("usageTime")
                 ]) {
                     const cell = document.createElement("th");
                     cell.scope = "col";
@@ -568,7 +545,7 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
                     header.appendChild(cell);
                 }
                 const body = activityTable.createTBody();
-                const locale = {hr:"hr-HR", de:"de-DE", en:"en-GB"}[window.currentLanguage] || "de-DE";
+                const locale = window.languageLocale();
                 const format = new Intl.DateTimeFormat(locale, {dateStyle:"short", timeStyle:"short"});
                 for (const event of [...activity.values()].sort((a,b) => b.timestamp-a.timestamp)) {
                     const row = body.insertRow();
@@ -582,11 +559,7 @@ Ne spremamo GPS, adresu, email niti ime korisnika.
 
         } catch (error) {
             console.error("Usage statistics error:", error);
-            listElement.textContent = usageText(
-                "Statistika se ne može učitati.",
-                "Statistik konnte nicht geladen werden.",
-                "Statistics could not be loaded."
-            );
+            listElement.textContent = t("usageLoadError");
         }
     }
 
@@ -1008,7 +981,7 @@ async function openMobileAccount(user) {
             }
             try {
                 const preference = localStorage.getItem('language');
-                if (['hr', 'en', 'de'].includes(preference)) applyLanguage(preference);
+                if (window.isSupportedLanguage(preference)) applyLanguage(preference);
             } catch {}
             showEmployeeFirstPasswordChange(user, state);
             return true;

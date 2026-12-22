@@ -152,12 +152,12 @@
         ]));
         const getMonth = () => yearPick.value + "-" + monthPick.value;
         function setMonth(value, company) {
-            const today = new Date();
-            const now = today.getFullYear();
+            const today = window.AppTime.today();
+            const now = today.year;
             const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(value || "") && Number(value.slice(0, 4)) >= 1900 &&
                 Number(value.slice(0, 4)) <= 2200;
             const [year, month] = validMonth ? value.split("-") :
-                [String(now), String(today.getMonth() + 1).padStart(2, "0")];
+                [String(now), String(today.month).padStart(2, "0")];
             const years = Object.values(company.worktime || {})
                 .flatMap(months => Object.keys(months || {}))
                 .filter(key => /^\d{4}-\d{2}$/.test(key))

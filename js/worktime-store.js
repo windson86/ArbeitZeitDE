@@ -39,27 +39,23 @@
         }
     }
 
+    // Day, time and date always follow Central European time (see app-time.js), not the device's time zone.
     function datePartsFromTimestamp(timestamp) {
-        const date = new Date(Number(timestamp));
-        if (Number.isNaN(date.getTime())) {
+        if (!Number.isFinite(Number(timestamp))) {
             throw new Error("Invalid worktime timestamp.");
         }
-        return {
-            year: String(date.getFullYear()),
-            month: pad2(date.getMonth() + 1),
-            day: pad2(date.getDate())
-        };
+        const { year, month, day } = window.AppTime.parts(timestamp);
+        return { year: String(year), month: pad2(month), day: pad2(day) };
     }
 
     function formatDateTime(timestamp) {
-        const date = new Date(Number(timestamp));
-        return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+        return window.AppTime.dateTime(timestamp);
     }
 
     function timestampForTime(year, monthIndex, day, timeValue) {
         if (!/^\d{2}:\d{2}$/.test(String(timeValue || ""))) return null;
         const [hours, minutes] = String(timeValue).split(":").map(Number);
-        return new Date(year, monthIndex, day, hours, minutes, 0, 0).getTime();
+        return window.AppTime.toTimestamp(year, monthIndex + 1, day, hours, minutes);
     }
 
     async function waitForTokenProvider() {

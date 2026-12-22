@@ -7,8 +7,8 @@
 (function () {
     "use strict";
 
-    let reportsYear = new Date().getFullYear();
-    let reportsMonth = new Date().getMonth();
+    let reportsYear = window.AppTime.today().year;
+    let reportsMonth = window.AppTime.today().month - 1;
     let activeReportsCompany = null;
     let reportsView = "companies";
     let accessSyncTimer = null;
@@ -115,9 +115,7 @@
         const month = getReportsParts().month;
         if (!month) return;
 
-        const locale = typeof window.getCalendarLocale === "function"
-            ? window.getCalendarLocale()
-            : "de-DE";
+        const locale = window.languageLocale();
 
         month.textContent = new Intl.DateTimeFormat(locale, {
             month: "long",
@@ -327,9 +325,9 @@
         const parts = getReportsParts();
         if (!parts.modal) return;
 
-        const now = new Date();
-        reportsYear = now.getFullYear();
-        reportsMonth = now.getMonth();
+        const now = window.AppTime.today();
+        reportsYear = now.year;
+        reportsMonth = now.month - 1;
         parts.modal.style.display = "flex";
 
         if (window.currentUserRole === "programer") {

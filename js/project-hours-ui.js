@@ -292,8 +292,7 @@
         if (allowed) queueMicrotask(()=>{if(block.isConnected)void display(false);});
         return block;
     }
-    const formatter = new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Europe/Zagreb"});
-    const clock = stamp => formatter.format(new Date(stamp));
+    const clock = stamp => window.AppTime.clock(stamp);
     const eventClock = e => /^\d{2}:\d{2}$/.test(e.time || "") ? e.time : clock(e.timestamp);
     const formatMinutes = minutes => Math.floor(minutes/60) + ":" + String(minutes%60).padStart(2,"0");
     const statuses = {draft:"Draft",pending:"Pending",submitted:"Sent",approved:"Approved",returned:"Returned",
@@ -309,22 +308,15 @@
         const section=el("div");
         const done=btn("Close",()=>dialog.close());
         const stats=el("section",undefined,"project-worker-lateness");
-        const labels={hr:["Kašnjenja po mjesecu","Žuto","Crveno","dana"],de:["Verspätungen pro Monat","Gelb","Rot","Tage"],en:["Monthly lateness","Yellow","Red","days"]}[language] || ["Monthly lateness","Yellow","Red","days"];
-        const more={
-            hr:{project:"Projekt",month:"Mjesec",onTime:"Na vrijeme",byProject:"Po projektu (odabrani mjesec)",history:"Zadnjih 6 mjeseci",none:"Nema mjerljivih dolazaka."},
-            de:{project:"Projekt",month:"Monat",onTime:"Pünktlich",byProject:"Pro Projekt (gewählter Monat)",history:"Letzte 6 Monate",none:"Keine messbaren Ankünfte."},
-            en:{project:"Project",month:"Month",onTime:"On time",byProject:"By project (selected month)",history:"Last 6 months",none:"No measurable arrivals."}
-        }[language] || {project:"Project",month:"Month",onTime:"On time",byProject:"By project (selected month)",history:"Last 6 months",none:"No measurable arrivals."};
-        stats.append(el("h3",labels[0]));
+        stats.append(el("h3",window.t("lateTitle")));
         const pick=el("input");pick.type="month";pick.value=month;
         const totals=el("div");
         const update=()=>{
             const t=window.ProjectReportData.monthlyLateness(company,row.employeeId,pick.value);
-            const yellow=el("p",labels[1]+": "+durationMinutes(t.yellowMinutes)+" · "+t.yellowDays+" "+labels[3],"project-hour-offset");yellow.dataset.level="yellow";
-            const red=el("p",labels[2]+": "+durationMinutes(t.redMinutes)+" · "+t.redDays+" "+labels[3],"project-hour-offset");red.dataset.level="red";
+            const yellow=el("p",window.t("lateLine",{label:window.t("lateYellow"),duration:durationMinutes(t.yellowMinutes),days:window.t("lateDaysCount",{count:t.yellowDays})}),"project-hour-offset");yellow.dataset.level="yellow";
+            const red=el("p",window.t("lateLine",{label:window.t("lateRed"),duration:durationMinutes(t.redMinutes),days:window.t("lateDaysCount",{count:t.redDays})}),"project-hour-offset");red.dataset.level="red";
             const detail=window.ProjectReportData.latenessDetail(company,row.employeeId,pick.value);
             const history=window.ProjectReportData.latenessHistory(company,row.employeeId,pick.value,6);
-            const m=more;
             const cell=(minutes,days,level)=>{const td=el("td");if(days){const chip=el("span",durationMinutes(minutes)+" · "+days,"project-hour-offset");chip.dataset.level=level;td.append(chip);}else td.textContent="–";return td;};
             const table=(headers,rows)=>{
                 const wrap=el("div",undefined,"project-lateness-scroll"),tbl=el("table",undefined,"project-lateness-table"),head=tbl.createTHead().insertRow();
@@ -333,13 +325,13 @@
                 for(const cells of rows){const tr=body.insertRow();cells.forEach(c=>tr.append(c instanceof Node?c:el("td",String(c))));}
                 wrap.append(tbl);return wrap;
             };
-            const summary=el("p",m.onTime+": "+detail.onTimeDays+" / "+detail.days+" "+labels[3]);
+            const summary=el("p",window.t("onTimeSummary",{onTime:detail.onTimeDays,count:detail.days}));
             const projects=Object.values(detail.byProject).sort((a,b)=>a.name.localeCompare(b.name,language));
-            const projectBlock=projects.length?table([m.project,m.onTime,labels[1],labels[2]],
-                projects.map(x=>[x.name,x.onTimeDays+" / "+x.days,cell(x.yellowMinutes,x.yellowDays,"yellow"),cell(x.redMinutes,x.redDays,"red")])):el("p",m.none);
+            const projectBlock=projects.length?table([window.t("lateProject"),window.t("lateOnTime"),window.t("lateYellow"),window.t("lateRed")],
+                projects.map(x=>[x.name,x.onTimeDays+" / "+x.days,cell(x.yellowMinutes,x.yellowDays,"yellow"),cell(x.redMinutes,x.redDays,"red")])):el("p",window.t("lateNone"));
             const monthRows=history.filter(x=>x.days).map(x=>[x.month,x.onTimeDays+" / "+x.days,cell(x.yellowMinutes,x.yellowDays,"yellow"),cell(x.redMinutes,x.redDays,"red")]);
-            const historyBlock=monthRows.length?table([m.month,m.onTime,labels[1],labels[2]],monthRows):el("p",m.none);
-            totals.replaceChildren(yellow,red,summary,el("h4",m.byProject),projectBlock,el("h4",m.history),historyBlock);
+            const historyBlock=monthRows.length?table([window.t("lateMonth"),window.t("lateOnTime"),window.t("lateYellow"),window.t("lateRed")],monthRows):el("p",window.t("lateNone"));
+            totals.replaceChildren(yellow,red,summary,el("h4",window.t("lateByProject")),projectBlock,el("h4",window.t("lateHistory")),historyBlock);
         };
         pick.addEventListener("change",update);stats.append(pick,totals);update();
         dialog.append(section,stats,done);

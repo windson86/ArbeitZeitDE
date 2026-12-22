@@ -1,6 +1,7 @@
 /* Reports use the existing managed-company day buckets and recorded events. */
 (function (root) {
     "use strict";
+    const appTime = typeof module !== "undefined" && module.exports ? require("./app-time.js") : root.AppTime;
     const dayMs = 86400000;
     const isoDay = ms => new Date(ms).toISOString().slice(0, 10);
     function parseDay(key) {
@@ -26,8 +27,7 @@
         return days;
     }
     function currentDay() {
-        const d = new Date();
-        return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+        return appTime.dayKey(appTime.today());
     }
     const orderOf = { ENDE_PAUSE:0, REISE_STOP:1, STOP:2, START:3, PAUSE:4, REISE_START:5 };
     const eventTypes = new Set(["START", "STOP", "PAUSE", "ENDE_PAUSE", "REISE_START", "REISE_STOP"]);
@@ -48,9 +48,7 @@
     }
     const fmtTime = record => {
         if (/^\d{2}:\d{2}$/.test(record.time || "")) return record.time;
-        const date = new Date(record.timestamp);
-        return new Intl.DateTimeFormat("en-GB", {hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-            timeZone: "Europe/Zagreb"}).format(date);
+        return appTime.clock(record.timestamp);
     };
     function lunchKind(schedule, weekday) {
         const day = [null, "Mon", "Tue", "Wed", "Thu", "Fri", null][weekday];
