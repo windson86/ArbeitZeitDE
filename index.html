@@ -18,6 +18,8 @@
     <link rel="stylesheet" href="css/fullscreen.css">
     <link rel="stylesheet" href="css/work-diary.css">
     <link rel="stylesheet" href="css/bautagebuch.css">
+    <link rel="stylesheet" href="css/header-navigation.css">
+    <link rel="stylesheet" href="css/project-calendar.css">
 </head>
 
 <body>
@@ -120,6 +122,17 @@
     <main class="app">
 
         <div class="app-header">
+            <details class="workspace-menu" id="workspaceMenu">
+                <summary><span class="workspace-menu-label" data-i18n="workspaceMenuLabel">Menü</span></summary>
+                <div class="workspace-menu-items">
+                    <button type="button" data-menu-target="companyWeekButton" data-i18n="companyWeekButton">Wochenübersicht</button>
+                    <button type="button" data-menu-target="companyEmployeesButton" data-i18n="companyEmployeesButton">Mitarbeiter</button>
+                    <button type="button" data-menu-target="companyProjectsButton" data-i18n="companyProjectsButton">Projekte</button>
+                    <button type="button" data-menu-target="companyReportsButton" data-i18n="companyReportsButton">Berichte</button>
+                    <button type="button" data-menu-target="companyRolesButton" data-i18n="companyRolesButton">Rollen</button>
+                    <button type="button" data-menu-target="usageButton" data-i18n="workspaceAppStatistics" hidden>App-Statistik</button>
+                </div>
+            </details>
             <h1>Werkregie</h1>
 
             <div class="header-tools">
@@ -407,6 +420,7 @@
     <script src="js/ea-ui.js"></script>
     <script src="js/reports.js"></script>
     <script src="js/demo-project-board.js"></script>
+    <script src="js/project-calendar.js"></script>
     <script src="js/managed-project-form.js"></script>
     <script src="js/demo-company-roles.js"></script>
     <script src="js/project-report-data.js"></script>
@@ -418,6 +432,7 @@
     <script src="js/demo-worktime.js"></script>
     <script src="js/company-week.js"></script>
     <script src="js/view-switch.js"></script>
+    <script src="js/workspace-menu.js"></script>
     <script src="js/access.js"></script>
     <script src="js/company-inbox.js"></script>
     <script src="js/web-workspace-state.js"></script>

@@ -1094,6 +1094,15 @@
                 });
                 results.appendChild(scopedTeam);
             }
+            const calendar = localizeText(node("button"), "projectCalendarOpen");
+            calendar.type = "button";
+            calendar.className = "demo-project-button";
+            calendar.addEventListener("click", () => {
+                window.renderProjectCalendar(results, project,
+                    [...assigned].map(id => ({ id, name: company.employees[id].displayName })),
+                    () => showProject(company, projectId));
+            });
+            results.appendChild(calendar);
             const hasManager = [savedTeam?.manager, savedTeam?.secondManager].some(id =>
                 id && company.employees[id] && company.employeeArchive?.[id] !== true &&
                 project.assignments?.[id]?.active !== false);
